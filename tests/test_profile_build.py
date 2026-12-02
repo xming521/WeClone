@@ -168,6 +168,7 @@ def test_a_failed_build_keeps_the_error_and_the_shown_run(web, monkeypatch):
         "key": "distill_profile",
         "type": "RuntimeError",
         "message": "fake failure with private text",
+        "status": None,
     }
     assert failed["stages"][1]["state"] == "failed" and failed["stages"][2]["state"] == "pending"
     assert values(client) == ["旧画像"]

@@ -1,3 +1,4 @@
+import contextvars
 import json
 import os
 import re
@@ -5,13 +6,14 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections import deque
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from queue import Queue
 from threading import Condition, Event, Lock, Thread
-from typing import Any, Callable, Iterable, Literal, Protocol
+from typing import Any, Callable, Iterable, Iterator, Literal, Protocol
 
 import httpx
 import pyjson5
@@ -34,7 +36,7 @@ from ._common import (
     project_root,
 )
 from .audit import LLMAuditCall, LLMAuditLogger
-from .usage import METER, UsageLimitReached
+from .usage import METER, RequestsFailing, UsageLimitReached
 
 ProviderName = Literal["codex_exec", "api"]
 Message = dict[str, Any]
@@ -118,6 +120,10 @@ PromptLike = LLMRequest | str | list[Message]
 
 class LLMClient(Protocol):
     provider: str
+    max_workers: int
+
+    @property
+    def stopped(self) -> RuntimeError | None: ...
 
     def chat(self, prompt: PromptLike, **kwargs: Any) -> LLMResponse: ...
 
@@ -351,6 +357,14 @@ class BaseBatchMixin:
         # Set when the service refused for the account's usage limit. No request is sent after it, and a batch raises it.
         self.limit: UsageLimitReached | None = None
 
+    @property
+    def stopped(self) -> RuntimeError | None:
+        """Why this client sends no more requests: the account's usage limit, or the requests of a build that keep
+        failing (usage.Meter.watch)."""
+        if self.limit is not None:
+            return UsageLimitReached(str(self.limit))
+        return METER.failing()
+
     def chat(self, prompt: PromptLike, **kwargs: Any) -> LLMResponse:
         return self.generate(make_request(prompt, **kwargs))
 
@@ -382,7 +396,7 @@ class BaseBatchMixin:
     def generate_batch(
         self, requests: Iterable[LLMRequest], *, callback: Callable[[int, LLMResponse], None] | None = None
     ) -> list[LLMResponse]:
-        self._raise_limit()
+        self._raise_stopped()
         request_list = list(requests)
         results: list[LLMResponse | None] = [None] * len(request_list)
         futures = {self.chat_async(request): i for i, request in enumerate(request_list)}
@@ -408,9 +422,10 @@ class BaseBatchMixin:
         # A batch that met the usage limit returns the answers it got, so they are kept; the next batch raises.
         return [result for result in results if result is not None]
 
-    def _raise_limit(self) -> None:
-        if self.limit is not None:
-            raise UsageLimitReached(str(self.limit))
+    def _raise_stopped(self) -> None:
+        stopped = self.stopped
+        if stopped is not None:
+            raise stopped
 
     def _error_response(self, request: LLMRequest, exc: Exception) -> LLMResponse:
         metadata: dict[str, Any] = {**getattr(exc, "partial_metadata", {}), "error_type": type(exc).__name__}
@@ -426,16 +441,21 @@ class BaseBatchMixin:
             metadata=metadata,
         )
 
-    def _cancelled_response(self, request: LLMRequest) -> LLMResponse:
+    def _cancelled_response(self, request: LLMRequest, reason: Exception | None = None) -> LLMResponse:
         with self.audit_logger.start_call(
             request=request, provider=self.provider, model=request.model or self.model or ""
         ) as call:
-            return _finish_audit(call, self._error_response(request, CancelledError("client is closed")))
+            return _finish_audit(
+                call, self._error_response(request, reason or CancelledError("client is closed"))
+            )
 
     def generate(self, request: LLMRequest) -> LLMResponse:
         with self._condition:
             if self._stop_event.is_set():
                 return self._cancelled_response(request)
+            stopped = METER.failing()
+            if stopped is not None:
+                return self._cancelled_response(request, stopped)
             self._active_calls += 1
         started = time.monotonic()
         try:
@@ -447,6 +467,9 @@ class BaseBatchMixin:
             ) as call:
                 try:
                     result = self._generate(request, call)
+                    METER.ended(
+                        None if result.ok else (result.error or "", result.metadata.get("http_status"))
+                    )
                     if result.ok and (request.json_mode or request.json_schema or request.response_model):
                         try:
                             if result.finish_reason in {"length", "content_filter"}:
@@ -464,6 +487,9 @@ class BaseBatchMixin:
                             result.metadata["error_type"] = type(exc).__name__
                 except Exception as exc:
                     result = self._error_response(request, exc)
+                    # A request stopped before the service answered says nothing about the service.
+                    if not isinstance(exc, (CancelledError, UsageLimitReached, RequestsFailing)):
+                        METER.ended((result.error or "", result.metadata.get("http_status")))
                 result.elapsed_s = round(time.monotonic() - started, 3)
                 return _finish_audit(call, result)
         except KeyboardInterrupt:
@@ -784,7 +810,7 @@ class CodexExecClient(BaseBatchMixin):
     def _wait_for_launch(self) -> None:
         with self._condition:
             while not self._stop_event.is_set():
-                self._raise_limit()
+                self._raise_stopped()
                 remaining = self._next_launch_at - time.monotonic()
                 if remaining <= 0:
                     self._next_launch_at = time.monotonic() + self.request_interval_seconds
@@ -1084,6 +1110,74 @@ class CodexExecClient(BaseBatchMixin):
         )
 
 
+@dataclass
+class Settled:
+    """A job of generate_each once it is settled: the answers its request got, and what `check` made of the last
+    one, or why it was not taken."""
+
+    job: Any
+    attempts: list[LLMResponse] = field(default_factory=list)
+    result: Any = None
+    error: str = ""
+
+
+def generate_each(
+    client: LLMClient,
+    jobs: Iterable[tuple[Any, LLMRequest]],
+    check: Callable[[Any, LLMResponse], Any],
+    *,
+    attempts: int = 2,
+) -> Iterator[Settled]:
+    """Sends each job's request until `check` takes an answer, at most `attempts` times, and yields each job as it is
+    settled. `check` returns what to keep of an answer and raises ValueError for one it cannot use.
+
+    `client.max_workers` requests are out at once, and as one ends the next goes, so a slow answer holds up only its
+    own job. A job sent again goes before new ones. Once the client stops (`client.stopped`), no more requests go
+    out: the ones out are settled, then the reason is raised."""
+    upcoming = iter(jobs)
+    again: deque[tuple[Settled, LLMRequest]] = deque()
+    ended: Queue[tuple[Settled, LLMRequest, Future[LLMResponse]]] = Queue()
+    out = 0
+    pool = ThreadPoolExecutor(max_workers=client.max_workers)
+    try:
+        while True:
+            while out < client.max_workers and client.stopped is None:
+                if again:
+                    settled, request = again.popleft()
+                else:
+                    job = next(upcoming, None)
+                    if job is None:
+                        break
+                    settled, request = Settled(job[0]), job[1]
+                # The request reads and writes storage with the caller's key, as a server request has its own.
+                future = pool.submit(contextvars.copy_context().run, client.generate, request)
+                future.add_done_callback(lambda done, s=settled, r=request: ended.put((s, r, done)))
+                out += 1
+            if not out:
+                break
+            settled, request, future = ended.get()
+            out -= 1
+            try:
+                response = future.result()
+            except Exception as exc:
+                response = LLMResponse(ok=False, error=f"{type(exc).__name__}: {exc}")
+            settled.attempts.append(response)
+            try:
+                settled.result, settled.error = check(settled.job, response), ""
+            except ValueError as exc:
+                settled.result, settled.error = None, str(exc)
+                settled.attempts[-1] = replace(response, ok=False, error=settled.error)
+                if len(settled.attempts) < attempts:
+                    again.append((settled, request))
+                    continue
+            yield settled
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    stopped = client.stopped
+    if stopped is not None:
+        raise stopped
+
+
 def normalize_provider(provider: str) -> str:
     provider = provider.lower().strip().replace("-", "_")
     if provider in {"codex", "codex_exec"}:
@@ -1206,7 +1300,9 @@ __all__ = [
     "RetryPolicy",
     "LLMResponse",
     "OpenAICompatibleClient",
+    "Settled",
     "build_llm_client",
+    "generate_each",
     "load_api_config",
     "make_request",
     "messages_to_prompt",

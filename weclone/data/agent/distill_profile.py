@@ -5,23 +5,23 @@ the samples that have no answer yet: those that failed, and those whose text is 
 """
 
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
-from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Iterable, NamedTuple
 
 import click
 import pyjson5
-from tqdm import tqdm
 
+from weclone.core.inference.llm_client import generate_each
 from weclone.data.agent.distill_windows import (
     ChatSample,
-    generate_window_batch,
+    Window,
+    check_window,
     group_samples,
     make_window_request,
     sample_cache_key,
+    window_prompt,
 )
 from weclone.data.agent.llm_cache import LLMCache
 from weclone.utils import secure_storage
@@ -352,6 +352,183 @@ class FileStats(NamedTuple):
     windows: int = 0  # requests the pending samples were packed into
     failed: int = 0  # pending samples still without an answer after retries
     calls: int = 0  # model calls made, retries included
+    failed_windows: int = 0  # requests of the failed samples
+
+
+class ChatFile:
+    """A chat file under extraction: its samples with the answers they have so far, and the windows of the rest."""
+
+    def __init__(self, source_path: Path, output_path: Path, data: Any, total: int, plan: SamplePlan):
+        self.source_path = source_path
+        self.output_path = output_path
+        self.data = data
+        self.total = total
+        self.keys = plan.keys
+        self.windows = plan.windows
+        self.pending = sum(len(window) for window in plan.windows)
+        self.cached = len(plan.samples) - self.pending
+        self.unsettled = len(plan.windows)
+        self.failed = self.failed_windows = self.calls = 0
+
+    def stats(self) -> FileStats:
+        return FileStats(
+            self.cached, self.pending, len(self.windows), self.failed, self.calls, self.failed_windows
+        )
+
+
+def plan_file(
+    source_path: Path,
+    *,
+    task: str,
+    output_dir: Path,
+    target_role: str,
+    cache: LLMCache,
+    limit_records: int | None,
+    max_samples_per_window: int,
+    max_content_chars: int,
+) -> ChatFile | None:
+    """A chat file with its cached answers filled in, or None when it has no chat records."""
+    field = TASK_OUTPUTS[task][1]
+    source_data = load_json(source_path)
+    all_items = chat_items(source_data)
+    _, current_state_since = current_state_time_window(all_items)
+    items = all_items[:limit_records] if limit_records is not None else all_items
+    if not items:
+        logger.warning(f"Skip {source_path}: no chat records found")
+        return None
+    plan = plan_samples(
+        items,
+        current_state_since,
+        task=task,
+        target_role=target_role,
+        cache=cache,
+        max_samples_per_window=max_samples_per_window,
+        max_content_chars=max_content_chars,
+    )
+    for sample in plan.samples:
+        if plan.keys[sample.source_index] in plan.answers:
+            sample.item[field] = plan.answers[plan.keys[sample.source_index]]
+    chat = ChatFile(
+        source_path, output_path_for(output_dir, source_path, task), source_data, len(items), plan
+    )
+    since = current_state_since.isoformat() if task == "state" and current_state_since else ""
+    log(
+        f"{source_path.name}: total={chat.total} cached={chat.cached} pending={chat.pending} "
+        f"windows={len(chat.windows)} "
+        + (f"current_state_since={since} " if since else "")
+        + f"output={chat.output_path}"
+    )
+    return chat
+
+
+def preview(chat: ChatFile, *, task: str, target_role: str) -> None:
+    """The first request of a chat file, for a dry run."""
+    if not chat.windows:
+        return
+    window = chat.windows[0]
+    logger.info(f"Dry run: {chat.source_path.name}, samples={[s.sample_id for s in window]}")
+    if secure_storage.is_encrypted_mode():
+        logger.info("Encrypted mode: dry-run prompt content is not printed")
+    else:
+        print(window_prompt(window, task=task, target_role=target_role))
+
+
+def save_file(chat: ChatFile, *, indent: int) -> None:
+    """Writes a chat file once all its windows are settled. A sample whose window failed has no answer field, so
+    the stages after extraction leave it out and a later build asks it again."""
+    atomic_save_any_json(chat.output_path, chat.data, indent=indent)
+    logger.info(
+        "{file}: extracted={counts[extracted]} failed={counts[failed]} calls={counts[calls]}",
+        file=chat.source_path.name,
+        counts={
+            "total": chat.total,
+            "cached": chat.cached,
+            "pending": chat.pending,
+            "windows": len(chat.windows),
+            "extracted": chat.pending - chat.failed,
+            "failed": chat.failed,
+            "calls": chat.calls,
+        },
+    )
+
+
+def extract(
+    chats: list[ChatFile],
+    *,
+    task: str,
+    client: Any,
+    cache: LLMCache,
+    target_role: str,
+    provider: str,
+    model: str | None,
+    effort: str | None,
+    max_tokens: int | None,
+    batch_size: int,
+    indent: int,
+    on_window: Callable[[bool], None] | None = None,
+) -> None:
+    """Sends the windows of all the chat files, as many at once as the client allows. A window whose answer fails
+    twice leaves its samples without one, and the others go on. on_window is told, for each window, whether it
+    failed."""
+    field = TASK_OUTPUTS[task][1]
+    for chat in chats:
+        if not chat.windows:
+            save_file(chat, indent=indent)
+    jobs = (
+        (
+            Window(task, window, chat),
+            make_window_request(
+                window,
+                task=task,
+                source_path=chat.source_path,
+                target_role=target_role,
+                provider=provider,
+                model=model,
+                effort=effort,
+                max_tokens=max_tokens,
+            ),
+        )
+        for chat in chats
+        for window in chat.windows
+    )
+    answered, unsaved = [], 0
+    try:
+        for settled in generate_each(client, jobs, check_window):
+            window, chat = settled.job.samples, settled.job.source
+            chat.calls += len(settled.attempts)
+            if settled.error:
+                chat.failed += len(window)
+                chat.failed_windows += 1
+                logger.warning(
+                    "LLM window failed for {file}: {error}",
+                    file=chat.source_path.name,
+                    error=settled.error,
+                    counts={"samples": len(window), "attempts": len(settled.attempts)},
+                )
+            else:
+                for sample in window:
+                    answer = written_answer(task, settled.result[sample.sample_id])
+                    sample.item[field] = answer
+                    answered.append(
+                        (
+                            chat.keys[sample.source_index],
+                            f"{task}_distill",
+                            answer,
+                            settled.attempts[-1].model,
+                        )
+                    )
+                unsaved += 1
+                # Each write of an encrypted cache rewrites all of it, so answers are kept a few at a time.
+                if unsaved >= batch_size:
+                    cache.put_many(answered)
+                    answered, unsaved = [], 0
+            chat.unsettled -= 1
+            if not chat.unsettled:
+                save_file(chat, indent=indent)
+            if on_window is not None:
+                on_window(bool(settled.error))
+    finally:
+        cache.put_many(answered)
 
 
 def process_task_file(
@@ -370,140 +547,43 @@ def process_task_file(
     limit_records: int | None,
     dry_run: bool,
     indent: int,
-    progress_factory: Any = tqdm,
     max_samples_per_window: int = 8,
     max_content_chars: int = 400,
-    on_window: Callable[[int], None] | None = None,
 ) -> FileStats:
-    """on_window is told how many requests were done, after each batch."""
-    field = TASK_OUTPUTS[task][1]
-    output_path = output_path_for(output_dir, source_path, task)
-    source_data = load_json(source_path)
-    all_items = chat_items(source_data)
-    _, current_state_since = current_state_time_window(all_items)
-    items = all_items[:limit_records] if limit_records is not None else all_items
-    if not items:
-        logger.warning(f"Skip {source_path}: no chat records found")
-        return FileStats()
-
-    samples, keys, answers, windows = plan_samples(
-        items,
-        current_state_since,
+    """One chat file, as run_task extracts many."""
+    chat = plan_file(
+        source_path,
         task=task,
+        output_dir=output_dir,
         target_role=target_role,
         cache=cache,
+        limit_records=limit_records,
         max_samples_per_window=max_samples_per_window,
         max_content_chars=max_content_chars,
     )
-    for sample in samples:
-        if keys[sample.source_index] in answers:
-            sample.item[field] = answers[keys[sample.source_index]]
-    pending = [sample for window in windows for sample in window]
-    cached = len(samples) - len(pending)
-    request_rows = [
-        (
-            window,
-            make_window_request(
-                window,
-                task=task,
-                source_path=source_path,
-                target_role=target_role,
-                provider=provider,
-                model=model,
-                effort=effort,
-                max_tokens=max_tokens,
-            ),
-        )
-        for window in windows
-    ]
-    since = current_state_since.isoformat() if task == "state" and current_state_since else ""
-    log(
-        f"{source_path.name}: total={len(items)} cached={cached} pending={len(pending)} windows={len(request_rows)} "
-        + (f"current_state_since={since} " if since else "")
-        + f"output={output_path}"
-    )
+    if chat is None:
+        return FileStats()
     if dry_run:
-        if request_rows:
-            window, request = request_rows[0]
-            logger.info(f"Dry run: {source_path.name}, samples={[s.sample_id for s in window]}")
-            if secure_storage.is_encrypted_mode():
-                logger.info("Encrypted mode: dry-run prompt content is not printed")
-            else:
-                print(request.messages[0]["content"])
-        return FileStats(cached, len(pending), len(request_rows))
-
-    failed = calls = 0
-    progress = progress_factory(total=len(items), initial=cached, desc=source_path.name, unit="sample")
-    try:
-        for batch in batched(request_rows, batch_size):
-            answered = []
-            for outcome in generate_window_batch(client, batch, task=task):
-                calls += len(outcome.attempts)
-                if outcome.error:
-                    failed += len(outcome.samples)
-                    logger.warning(
-                        "LLM window failed for {file}: {error}",
-                        file=source_path.name,
-                        error=outcome.error,
-                        counts={"samples": len(outcome.samples), "attempts": len(outcome.attempts)},
-                    )
-                else:
-                    for sample in outcome.samples:
-                        answer = written_answer(task, outcome.results[sample.sample_id])
-                        sample.item[field] = answer
-                        answered.append(
-                            (keys[sample.source_index], f"{task}_distill", answer, outcome.attempts[-1].model)
-                        )
-                progress.update(len(outcome.samples))
-            cache.put_many(answered)
-            if on_window is not None:
-                on_window(len(batch))
-    finally:
-        progress.close()
-
-    if failed:
-        # An output file holds an answer for every sample or does not exist, so no later stage reads a partial one.
-        secure_storage.resolve_path(output_path).unlink(missing_ok=True)
-    else:
-        atomic_save_any_json(output_path, source_data, indent=indent)
-    logger.info(
-        "{file}: extracted={counts[extracted]} failed={counts[failed]} calls={counts[calls]}",
-        file=source_path.name,
-        counts={
-            "total": len(items),
-            "cached": cached,
-            "pending": len(pending),
-            "windows": len(request_rows),
-            "extracted": len(pending) - failed,
-            "failed": failed,
-            "calls": calls,
-        },
+        preview(chat, task=task, target_role=target_role)
+        return chat.stats()
+    extract(
+        [chat],
+        task=task,
+        client=client,
+        cache=cache,
+        target_role=target_role,
+        provider=provider,
+        model=model,
+        effort=effort,
+        max_tokens=max_tokens,
+        batch_size=batch_size,
+        indent=indent,
     )
-    return FileStats(cached, len(pending), len(request_rows), failed, calls)
+    return chat.stats()
 
 
 def process_file(source_path: Path, **options: Any) -> FileStats:
     return process_task_file(source_path, task=TASK, **options)
-
-
-def count_windows(source_files: list[Path], *, task: str, args: SimpleNamespace, cache: LLMCache) -> int:
-    """The requests extraction will send for these chat files, as process_task_file plans them."""
-    total = 0
-    for source_path in source_files:
-        all_items = chat_items(load_json(source_path))
-        _, current_state_since = current_state_time_window(all_items)
-        items = all_items[: args.limit_records] if args.limit_records is not None else all_items
-        plan = plan_samples(
-            items,
-            current_state_since,
-            task=task,
-            target_role=args.target_role,
-            cache=cache,
-            max_samples_per_window=args.max_samples_per_window,
-            max_content_chars=args.max_content_chars,
-        )
-        total += len(plan.windows)
-    return total
 
 
 def run_task(
@@ -514,10 +594,10 @@ def run_task(
     config_path: Path | None = None,
     confirmed: bool = False,
     dry_run: bool = False,
-    on_progress: Callable[[int, int], None] | None = None,
+    on_progress: Callable[[int, int, int], None] | None = None,
 ) -> FileStats:
-    """on_progress is told how many of the requests are done, and of how many, before the first and after each
-    batch."""
+    """on_progress is told how many of the requests are done, of how many, and how many of them failed, before the
+    first and after each. Raises when every request failed; some failing leave their samples out."""
     args = default_args()
     args.input_dir, args.output_dir = input_dir, output_dir
     if config_path is not None:
@@ -561,7 +641,24 @@ def run_task(
         },
     )
 
-    client = None
+    chats = []
+    for source_path in source_files:
+        chat = plan_file(
+            source_path,
+            task=task,
+            output_dir=args.output_dir,
+            target_role=args.target_role,
+            cache=cache,
+            limit_records=args.limit_records,
+            max_samples_per_window=args.max_samples_per_window,
+            max_content_chars=args.max_content_chars,
+        )
+        if chat is not None:
+            chats.append(chat)
+            if args.dry_run:
+                preview(chat, task=task, target_role=args.target_role)
+    total = sum(len(chat.windows) for chat in chats)
+
     if not args.dry_run:
         from weclone.core.inference.llm_client import build_llm_client
 
@@ -579,78 +676,64 @@ def run_task(
             command=args.codex_command,
             sandbox=args.codex_sandbox,
         )
+        done = failed = 0
 
-    stats = []
-    done = 0
-    total = 0
-    progress_lock = threading.Lock()
-
-    def on_window(count: int) -> None:
-        nonlocal done
-        with progress_lock:
-            done += count
+        def on_window(window_failed: bool) -> None:
+            nonlocal done, failed
+            done += 1
+            failed += window_failed
             if on_progress is not None:
-                on_progress(done, total)
+                on_progress(done, total, failed)
 
-    if on_progress is not None:
-        total = count_windows(source_files, task=task, args=args, cache=cache)
-        on_progress(0, total)
-    # Chat files run side by side and share the client's batch_size workers, so a file waiting on its slowest
-    # window no longer holds back the next. A dry run makes no calls and prints its prompts in file order.
-    files = ThreadPoolExecutor(max_workers=1 if args.dry_run else args.batch_size)
-    try:
-        futures = [
-            files.submit(
-                process_task_file,
-                source_path,
+        if on_progress is not None:
+            on_progress(0, total, 0)
+        try:
+            extract(
+                chats,
                 task=task,
-                output_dir=args.output_dir,
+                client=client,
+                cache=cache,
                 target_role=args.target_role,
                 provider=args.llm_provider,
                 model=request_model,
                 effort=request_effort,
-                client=client,
-                cache=cache,
                 max_tokens=args.max_tokens,
                 batch_size=args.batch_size,
-                max_samples_per_window=args.max_samples_per_window,
-                max_content_chars=args.max_content_chars,
-                limit_records=args.limit_records,
-                dry_run=args.dry_run,
                 indent=args.indent,
-                # Bars of files running at once would overwrite each other; each file logs a line when it ends.
-                progress_factory=partial(tqdm, disable=True),
                 on_window=on_window,
             )
-            for source_path in source_files
-        ]
-        for future in as_completed(futures):
-            stats.append(future.result())
-    finally:
-        files.shutdown(wait=False, cancel_futures=True)
-        if client is not None:
+        finally:
             client.close()
-        # Files still running end at their next call once the client is closed, and none outlives run_task.
-        files.shutdown(wait=True)
 
-    total = FileStats(*(sum(values) for values in zip(*stats))) if stats else FileStats()
+    stats = (
+        FileStats(*(sum(values) for values in zip(*(chat.stats() for chat in chats))))
+        if chats
+        else FileStats()
+    )
     logger.info(
         "完成: cached={counts[cached]} pending={counts[pending]} windows={counts[windows]} failed={counts[failed]} "
         "llm_calls={counts[llm_calls]} dry_run={dry_run}",
         dry_run=args.dry_run,
         counts={
-            "cached": total.cached,
-            "pending": total.pending,
-            "windows": total.windows,
-            "failed": total.failed,
-            "llm_calls": total.calls,
+            "cached": stats.cached,
+            "pending": stats.pending,
+            "windows": stats.windows,
+            "failed": stats.failed,
+            "failed_windows": stats.failed_windows,
+            "llm_calls": stats.calls,
         },
     )
-    if total.failed:
+    if stats.failed_windows and stats.failed_windows == stats.windows:
         raise RuntimeError(
-            f"{label}抽取有 {total.failed} 个样本失败。重新运行 build-profile 只会重抽这些样本，其余从缓存读取：{cache.path}"
+            f"{label}抽取的 {stats.windows} 次请求全部失败。重新运行 build-profile 会再试这些请求，已有的回答从缓存读取：{cache.path}"
         )
-    return total
+    if stats.failed:
+        logger.warning(
+            "{label}抽取有 {counts[failed_windows]} 次请求失败，其中 {counts[failed]} 段对话没有抽取结果，下次构建会再试",
+            label=label,
+            counts={"failed_windows": stats.failed_windows, "failed": stats.failed},
+        )
+    return stats
 
 
 def main(
@@ -660,7 +743,7 @@ def main(
     config_path: Path | None = None,
     confirmed: bool = False,
     dry_run: bool = False,
-    on_progress: Callable[[int, int], None] | None = None,
+    on_progress: Callable[[int, int, int], None] | None = None,
 ) -> FileStats:
     return run_task(
         TASK,

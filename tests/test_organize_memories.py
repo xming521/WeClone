@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.fake_llm import FakeClient
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.data.agent import organize_memories as organize
 from weclone.data.agent.llm_cache import LLMCache
@@ -723,59 +724,51 @@ def bare_runner(cache_path, client):
 def test_llm_retry_truncation_and_content_addressed_resume(tmp_path):
     payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal"}]}
 
-    class Client:
-        calls = 0
+    def answer(request):
+        assert request.json_schema == organize.CLASSIFY_SCHEMA
+        return LLMResponse(ok=True, parsed_json=payload, finish_reason="length" if len(client.sent) == 1 else "stop")
 
-        def generate_batch(self, requests):
-            requests = list(requests)
-            assert all(request.json_schema == organize.CLASSIFY_SCHEMA for request in requests)
-            self.calls += 1
-            return [LLMResponse(ok=True, parsed_json=payload, finish_reason="length" if self.calls == 1 else "stop") for _ in requests]
-
-    client = Client()
+    client = FakeClient(answer)
     runner = bare_runner(tmp_path / "cache.sqlite", client)
     tasks = [{"prompt": "classify a", "stage": "classify"}]
     def validator(result, task):
         return organize.validate_classification(result, [record("a")], 2)
 
     runner.run(tasks, validator)
-    assert client.calls == 2
+    assert len(client.sent) == 2
     runner.run(tasks, validator)
-    assert client.calls == 2
+    assert len(client.sent) == 2
     # A later run with the same cache, say into a new output directory, asks nothing either.
     assert bare_runner(tmp_path / "cache.sqlite", client).run(tasks * 2, validator) == [payload["items"]] * 2
-    assert client.calls == 2
+    assert len(client.sent) == 2
     runner.run([{**tasks[0], "prompt": "updated rules: classify a"}], validator)
-    assert client.calls == 3
+    assert len(client.sent) == 3
 
 
 def test_failed_tasks_are_not_cached_and_a_rerun_asks_only_them(tmp_path):
-    asked = []
     broken = {"classify b"}
 
-    class Client:
-        def generate_batch(self, requests):
-            rows = []
-            for request in requests:
-                prompt = request.messages[0]["content"]
-                asked.append(prompt)
-                rid = prompt[-1]
-                payload = {"items": [{"id": rid, "fields": [field(1)], "sensitivity": "normal"}]}
-                rows.append(LLMResponse(ok=False, error="quota") if prompt in broken else LLMResponse(ok=True, parsed_json=payload, finish_reason="stop"))
-            return rows
+    def answer(request):
+        prompt = request.messages[0]["content"]
+        payload = {"items": [{"id": prompt[-1], "fields": [field(1)], "sensitivity": "normal"}]}
+        if prompt in broken:
+            return LLMResponse(ok=False, error="quota")
+        return LLMResponse(ok=True, parsed_json=payload, finish_reason="stop")
 
-    tasks = [{"prompt": f"classify {rid}", "stage": "classify", "id": rid} for rid in "ab"]
+    tasks = [{"prompt": f"classify {rid}", "stage": "classify", "id": rid} for rid in "bac"]
 
     def validator(result, task):
         return organize.validate_classification(result, [record(task["id"])], 2)
 
-    runner = bare_runner(tmp_path / "cache.sqlite", Client())
+    client = FakeClient(answer)
+    runner = bare_runner(tmp_path / "cache.sqlite", client)
+    # The tasks after the failed one are still asked, and kept.
     with pytest.raises(RuntimeError, match=r"1 LLM tasks failed \(quota ×1\)"):
         runner.run(tasks, validator)
-    assert asked == ["classify a", "classify b", "classify b"]
+    assert client.prompts() == ["classify b", "classify b", "classify a", "classify c"]
     broken.clear()
-    assert [result[0]["id"] for result in runner.run(tasks, validator)] == ["a", "b"]
-    assert asked[3:] == ["classify b"]
+    assert [result[0]["id"] for result in runner.run(tasks, validator)] == ["b", "a", "c"]
+    assert client.prompts()[4:] == ["classify b"]
 
 
 def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
@@ -794,18 +787,7 @@ def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
                            max_context_tokens=8192, token_encoding="o200k_base", tokenizer_file=None)
     payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal"}]}
 
-    class Client:
-        calls = 0
-
-        def generate_batch(self, requests):
-            requests = list(requests)
-            self.calls += 1
-            return [LLMResponse(ok=True, parsed_json=payload, finish_reason="stop") for _ in requests]
-
-        def close(self):
-            pass
-
-    client = Client()
+    client = FakeClient(lambda request: LLMResponse(ok=True, parsed_json=payload, finish_reason="stop"))
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
     tasks = [{"prompt": "classify a", "stage": "classify"}]
 
@@ -815,7 +797,7 @@ def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
     first = organize.LLMTasks(args)
     assert first.run(tasks, validator) == [payload["items"]]
     first.close()
-    assert client.calls == 1
+    assert len(client.sent) == 1
 
     settings["agent_distill_args"].update(max_samples_per_window=16, max_content_chars=800)
     settings["codex_exec_args"].update(batch_size=7, timeout=30, model="model-b", effort="high", max_tokens=400)
@@ -823,7 +805,7 @@ def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
 
     resumed = organize.LLMTasks(args)
     assert resumed.run(tasks, validator) == [payload["items"]]
-    assert client.calls == 1
+    assert len(client.sent) == 1
     assert resumed.options.model == "model-b"
     assert resumed.options.effort == "high"
 
@@ -831,7 +813,7 @@ def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
         **organize.CLASSIFY_SCHEMA, "description": "Updated output protocol",
     })
     resumed.run(tasks, validator)
-    assert client.calls == 2
+    assert len(client.sent) == 2
     resumed.close()
 
 

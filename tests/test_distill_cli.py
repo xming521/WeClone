@@ -1,6 +1,5 @@
 import json
 import threading
-import time
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -8,7 +7,9 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from tests.fake_llm import FakeClient
 from weclone.core.inference import llm_client
+from weclone.core.inference.llm_client import LLMResponse
 from weclone.data.agent import distill_event, distill_profile
 
 
@@ -82,9 +83,9 @@ def test_distillation_requires_consent_before_writes_or_model_calls(
 
     client = Mock()
     build_client = Mock(return_value=client)
-    process_file = Mock(return_value=distill_profile.FileStats())
+    extract = Mock()
     monkeypatch.setattr(llm_client, "build_llm_client", build_client)
-    monkeypatch.setattr(distill_profile, "process_task_file", process_file)
+    monkeypatch.setattr(distill_profile, "extract", extract)
 
     @click.command()
     def distill():
@@ -98,17 +99,17 @@ def test_distillation_requires_consent_before_writes_or_model_calls(
     if approved:
         assert result.exit_code == 0, result.output
         build_client.assert_called_once()
-        process_file.assert_called_once()
-        assert process_file.call_args.kwargs["task"] == module.TASK
+        extract.assert_called_once()
+        assert extract.call_args.kwargs["task"] == module.TASK
         assert output_dir.exists()
     else:
         assert result.exit_code == 1, result.output
         build_client.assert_not_called()
-        process_file.assert_not_called()
+        extract.assert_not_called()
         assert not output_dir.exists()
 
 
-def test_chat_files_are_distilled_side_by_side(tmp_path, monkeypatch):
+def distill_two_chats(tmp_path):
     config_path = tmp_path / "settings.jsonc"
     config_path.write_text(json.dumps({
         "codex_exec_args": {
@@ -122,62 +123,32 @@ def test_chat_files_are_distilled_side_by_side(tmp_path, monkeypatch):
     chat = [{"id": "0", "time": "2026-01-01T00:00:00", "messages": [{"role": "assistant", "content": "在吗"}]}]
     for name in ("a.json", "b.json"):
         (input_dir / name).write_text(json.dumps(chat), encoding="utf-8")
-    # Each file waits for the other, so a file that starts only after the previous one ends breaks the barrier.
+    return {"input_dir": input_dir, "output_dir": tmp_path / "output", "config_path": config_path, "confirmed": True}
+
+
+def test_the_windows_of_all_chat_files_share_the_workers(tmp_path, monkeypatch):
+    # Each file's only window waits for the other's, so windows sent one file after another never get through.
     barrier = threading.Barrier(2, timeout=5)
 
-    def process_file(source_path, **options):
+    def answer(request):
         barrier.wait()
-        options["on_window"](1)
-        return distill_profile.FileStats(pending=1, windows=1, calls=1)
+        results = [{"sample_id": "0", "state_memories": []}]
+        return LLMResponse(ok=True, parsed_json={"results": results})
 
-    monkeypatch.setattr(llm_client, "build_llm_client", Mock())
-    monkeypatch.setattr(distill_profile, "process_task_file", process_file)
+    monkeypatch.setattr(llm_client, "build_llm_client", Mock(return_value=FakeClient(answer, max_workers=2)))
     progress = []
-
-    total = distill_profile.main(
-        input_dir=input_dir, output_dir=tmp_path / "output", config_path=config_path,
-        confirmed=True, on_progress=lambda done, requests: progress.append((done, requests)),
-    )
-
+    total = distill_profile.main(**distill_two_chats(tmp_path), on_progress=lambda *counts: progress.append(counts))
     assert total == distill_profile.FileStats(pending=2, windows=2, calls=2)
-    assert progress == [(0, 2), (1, 2), (2, 2)]
+    assert progress == [(0, 2, 0), (1, 2, 0), (2, 2, 0)]
 
 
-def test_a_failed_file_returns_only_after_the_files_still_running(tmp_path, monkeypatch):
-    config_path = tmp_path / "settings.jsonc"
-    config_path.write_text(json.dumps({
-        "codex_exec_args": {
-            "model": "fixture", "effort": "medium", "batch_size": 2,
-            "timeout": 30, "command": "codex", "sandbox": "read-only",
-        },
-        "agent_distill_args": {"llm_provider": "codex_exec"},
-    }), encoding="utf-8")
-    input_dir = tmp_path / "input"
-    input_dir.mkdir()
-    for name in ("a.json", "b.json"):
-        (input_dir / name).write_text("[]", encoding="utf-8")
-    barrier = threading.Barrier(2, timeout=5)
-    closed = threading.Event()
-    ended = []
-
-    def process_file(source_path, **options):
-        barrier.wait()
-        if source_path.name == "a.json":
-            raise OSError("disk full")
-        # The other file is still working when the client closes.
-        closed.wait(timeout=5)
-        time.sleep(0.2)
-        ended.append(source_path.name)
-        return distill_profile.FileStats()
-
-    client = Mock()
-    client.close.side_effect = closed.set
+def test_a_failed_write_closes_the_client(tmp_path, monkeypatch):
+    client = FakeClient(
+        lambda request: LLMResponse(ok=True, parsed_json={"results": [{"sample_id": "0", "state_memories": []}]})
+    )
+    client.close = Mock()
     monkeypatch.setattr(llm_client, "build_llm_client", Mock(return_value=client))
-    monkeypatch.setattr(distill_profile, "process_task_file", process_file)
-
+    monkeypatch.setattr(distill_profile, "atomic_save_any_json", Mock(side_effect=OSError("disk full")))
     with pytest.raises(OSError):
-        distill_profile.main(
-            input_dir=input_dir, output_dir=tmp_path / "output", config_path=config_path, confirmed=True,
-        )
-
-    assert ended == ["b.json"]
+        distill_profile.main(**distill_two_chats(tmp_path))
+    client.close.assert_called_once()

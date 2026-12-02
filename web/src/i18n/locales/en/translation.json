@@ -968,6 +968,7 @@
     "requests_one": "{{count, number}} request",
     "requests_other": "{{count, number}} requests",
     "requestsDone": "{{done, number}} / {{total, number}} requests",
+    "requestsFailed": "{{done, number}} / {{total, number}} requests, {{failed, number}} failed",
     "cost": {
       "about": "about {{amount}}",
       "tokens": "about {{input}} input and {{output}} output tokens",
@@ -1130,7 +1131,9 @@
         "opened": "The new portrait is open. Older versions stay under Portrait versions in settings, where you can switch back.",
         "view": "See my portrait",
         "details": "Build details",
-        "replay": "Celebrate again"
+        "replay": "Celebrate again",
+        "failed_one": "{{count, number}} request didn't succeed, so that part of your chats isn't in the portrait. Building again resends only it and reuses everything already processed.",
+        "failed_other": "{{count, number}} requests didn't succeed, so those parts of your chats aren't in the portrait. Building again resends only them and reuses everything already processed."
       },
       "failed": {
         "title": "Build failed",
@@ -1147,6 +1150,11 @@
       "stoppedAt": "Stopped at “{{stage}}”",
       "stoppedBefore": "Stopped before the first stage",
       "usageLimit": "Your model service's usage limit is used up. Build again after it resets.",
+      "requestsFailing": {
+        "balance": "Your model service is out of balance. Top it up and build again; requests already done aren't billed again.",
+        "key": "The API key is invalid or lacks permission. Check the key under Model service and test the connection before building again.",
+        "other": "Every request to your model service in the last few minutes failed, so the build stopped. Build again once the service is back or its settings are checked; requests already done aren't billed again."
+      },
       "spentCost": "Spent about {{amount}}.",
       "spentTokens": "Used {{tokens}}.",
       "reviewsStay": "Your reviews stay with the portrait shown now. After opening the new one, you can switch back under Portrait versions in settings.",

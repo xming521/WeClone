@@ -137,8 +137,9 @@ def read_memories(input_dir: Path) -> tuple[list[dict], dict[str, dict]]:
                     f"C{len(sample_ids) + 1}",
                 )
                 payload = sample.get(field)
+                # A sample whose extraction failed has no answer, and the next build asks it again.
                 if payload is None:
-                    raise ValueError(f"Missing {field}: {path}, sample {sid}")
+                    continue
                 branches = (
                     [("S", payload, "content")]
                     if field == "state_memories"
@@ -594,7 +595,9 @@ class LLMTasks:
         )
 
     def run(self, tasks: list[dict], validate) -> list[Any]:
-        from weclone.core.inference.llm_client import LLMRequest
+        """Each task's answer as `validate` returns it. `validate` is called for each answer as it comes back, and
+        again for every task once all have. Raises when a task got no valid answer, after the others are asked."""
+        from weclone.core.inference.llm_client import LLMRequest, generate_each
 
         input_stats = [self.budget.check(task["prompt"]) for task in tasks]
         schemas = [task_schema(task) for task in tasks]
@@ -616,55 +619,58 @@ class LLMTasks:
                     "max_input_tokens": max(item["tokens"] for item in input_stats),
                 },
             )
-        for batch in distill_profile.batched(pending, self.options.batch_size):
-            retry = list(batch)
-            errors: Counter[str] = Counter()
-            for _ in range(2):
-                requests = [
-                    LLMRequest.from_prompt(
-                        tasks[i]["prompt"],
-                        provider=self.options.llm_provider,
-                        model=self.options.model,
-                        effort=self.options.effort,
-                        max_tokens=self.options.max_tokens,
-                        timeout=self.options.timeout,
-                        json_mode=True,
-                        metadata={"stage": tasks[i]["stage"], "task_id": keys[i]},
-                        json_schema=schemas[i],
-                    )
-                    for i in retry
-                ]
-                responses = list(self.client.generate_batch(requests))
-                failed, answered = [], []
-                errors.clear()
-                for position, i in enumerate(retry):
-                    try:
-                        if position >= len(responses):
-                            raise ValueError("Missing response")
-                        response = responses[position]
-                        if not response.ok or response.finish_reason in {"length", "max_tokens"}:
-                            raise ValueError(response.error or "Failed or truncated response")
-                        validate(response.parsed_json, tasks[i])
-                        answers[keys[i]] = response.parsed_json
-                        answered.append((keys[i], tasks[i]["stage"], response.parsed_json, response.model))
-                    except ValueError as exc:
-                        errors[str(exc)] += 1
-                        failed.append(i)
-                self.cache.put_many(answered)
-                retry = failed
-                if not retry:
-                    break
-            if retry:
-                logger.error(
-                    "{stage}: {counts[failed]} LLM tasks failed",
-                    stage=tasks[0]["stage"],
-                    counts={"failed": len(retry)},
-                )
-                reasons = "; ".join(f"{error} ×{count}" for error, count in errors.most_common(3))
-                raise RuntimeError(
-                    f"{len(retry)} LLM tasks failed ({reasons}). Rerun the same command to retry them, "
-                    f"answered tasks are read from {self.cache.path}"
-                )
+
+        def check(i: int, response) -> Any:
+            if not response.ok or response.finish_reason in {"length", "max_tokens"}:
+                raise ValueError(response.error or "Failed or truncated response")
+            validate(response.parsed_json, tasks[i])
+            return response.parsed_json
+
+        jobs = (
+            (
+                i,
+                LLMRequest.from_prompt(
+                    tasks[i]["prompt"],
+                    provider=self.options.llm_provider,
+                    model=self.options.model,
+                    effort=self.options.effort,
+                    max_tokens=self.options.max_tokens,
+                    timeout=self.options.timeout,
+                    json_mode=True,
+                    metadata={"stage": tasks[i]["stage"], "task_id": keys[i]},
+                    json_schema=schemas[i],
+                ),
+            )
+            for i in pending
+        )
+        errors: Counter[str] = Counter()
+        answered = []
+        try:
+            for settled in generate_each(self.client, jobs, check):
+                i = settled.job
+                if settled.error:
+                    errors[settled.error] += 1
+                    continue
+                answers[keys[i]] = settled.result
+                answered.append((keys[i], tasks[i]["stage"], settled.result, settled.attempts[-1].model))
+                # Each write of an encrypted cache rewrites all of it, so answers are kept a few at a time.
+                if len(answered) >= self.options.batch_size:
+                    self.cache.put_many(answered)
+                    answered = []
+        finally:
+            self.cache.put_many(answered)
+        failed = errors.total()
+        if failed:
+            logger.error(
+                "{stage}: {counts[failed]} LLM tasks failed",
+                stage=tasks[0]["stage"],
+                counts={"failed": failed},
+            )
+            reasons = "; ".join(f"{error} ×{count}" for error, count in errors.most_common(3))
+            raise RuntimeError(
+                f"{failed} LLM tasks failed ({reasons}). Rerun the same command to retry them, "
+                f"answered tasks are read from {self.cache.path}"
+            )
         return [validate(answers[key], task) for key, task in zip(keys, tasks)]
 
     def close(self) -> None:
