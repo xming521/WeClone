@@ -912,6 +912,7 @@
     "files": "{{done}}/{{total}} 个聊天",
     "requests_other": "{{count, number}} 次请求",
     "requestsDone": "{{done, number}} / {{total, number}} 次请求",
+    "requestsFailed": "{{done, number}} / {{total, number}} 次请求，失败 {{failed, number}} 次",
     "cost": {
       "about": "约 {{amount}}",
       "tokens": "输入约 {{input}}、输出约 {{output}} token",
@@ -1055,7 +1056,8 @@
         "opened": "新画像已经打开。旧版本留在设置页的「画像版本」里，可以切回。",
         "view": "去看看我的画像",
         "details": "构建详情",
-        "replay": "再庆祝一次"
+        "replay": "再庆祝一次",
+        "failed_other": "有 {{count, number}} 次请求没有成功，这部分聊天没有抽进画像。重新构建时只重发这几次请求，已经处理过的部分直接沿用。"
       },
       "failed": {
         "title": "构建失败",
@@ -1072,6 +1074,11 @@
       "stoppedAt": "停在「{{stage}}」",
       "stoppedBefore": "在第一个阶段开始前停止",
       "usageLimit": "模型服务的使用额度用完了。等额度恢复后再重新构建。",
+      "requestsFailing": {
+        "balance": "模型服务余额不足。充值后重新构建，已经完成的请求不会重复计费。",
+        "key": "API Key 无效或没有权限。检查模型服务的 Key，测试连接通过后再重新构建。",
+        "other": "最近几分钟发给模型服务的请求全部失败，构建已经停止。等服务恢复或检查模型服务设置后重新构建，已经完成的请求不会重复计费。"
+      },
       "spentCost": "已花费约 {{amount}}。",
       "spentTokens": "已用 {{tokens}}。",
       "reviewsStay": "当前画像的审核记录留在旧版本里，打开新画像后，可以在设置页的「画像版本」切回。",

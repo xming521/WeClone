@@ -73,10 +73,20 @@ function useNow(live: boolean): number {
   return now;
 }
 
-/** How far a stage is: requests when it counts them, else the chats it has read. */
+/** How far a stage is: requests when it counts them, with those that failed, else the chats it has read. */
 function progressText(stage: BuildStage): string {
-  const counts = { done: stage.done ?? 0, total: stage.total ?? 0 };
-  return stage.unit === 'requests' ? i18n.t(($) => $.build.requestsDone, counts) : i18n.t(($) => $.build.files, counts);
+  const counts = { done: stage.done ?? 0, total: stage.total ?? 0, failed: stage.failed ?? 0 };
+  if (stage.unit !== 'requests') return i18n.t(($) => $.build.files, counts);
+  return counts.failed ? i18n.t(($) => $.build.requestsFailed, counts) : i18n.t(($) => $.build.requestsDone, counts);
+}
+
+/** Why a build stopped, in the owner's words, for the stops the page knows. */
+function stopText(error: NonNullable<BuildStatus['error']>): string | null {
+  if (error.type === 'UsageLimitReached') return i18n.t(($) => $.build.finished.usageLimit);
+  if (error.type !== 'RequestsFailing') return null;
+  if (error.status === 402) return i18n.t(($) => $.build.finished.requestsFailing.balance);
+  if (error.status === 401 || error.status === 403) return i18n.t(($) => $.build.finished.requestsFailing.key);
+  return i18n.t(($) => $.build.finished.requestsFailing.other);
 }
 
 /** What a stage has sent and cost. Its requests are left out when its progress already counts them. */
@@ -621,6 +631,7 @@ function Celebration({ status }: { status: BuildStatus }) {
   const [round, setRound] = useState(0);
   const took = clock((Date.parse(status.finished_at ?? status.started_at) - Date.parse(status.started_at)) / 1000);
   const spent = spend(status.usage);
+  const failed = status.stages.reduce((sum, stage) => sum + (stage.failed ?? 0), 0);
   const see = () => useBuildStore.getState().see(status.run);
 
   async function open() {
@@ -661,6 +672,7 @@ function Celebration({ status }: { status: BuildStatus }) {
         <span>{t(($) => $.build.finished.succeeded.took, { time: took })}</span>
         {spent && <span>{spent.text}</span>}
       </p>
+      {failed > 0 && <p className="summary-hint">{t(($) => $.build.finished.succeeded.failed, { count: failed })}</p>}
       <p className="summary-hint">
         {status.current ? t(($) => $.build.finished.succeeded.opened) : t(($) => $.build.finished.succeeded.hint)}
       </p>
@@ -696,6 +708,7 @@ function Finished({ status, onAgain }: { status: BuildStatus; onAgain: () => voi
   const stage = status.stages.find((item) => item.key === status.error?.key);
   const state = status.state as Exclude<BuildStatus['state'], 'running' | 'succeeded'>;
   const spent = spend(status.usage);
+  const why = status.error && stopText(status.error);
   // The exception and the log, for a bug report: a cancelled build has nothing to report.
   const details = [
     status.error && [status.error.type, status.error.message].filter(Boolean).join(': '),
@@ -725,7 +738,7 @@ function Finished({ status, onAgain }: { status: BuildStatus; onAgain: () => voi
               ? t(($) => $.build.finished.stoppedAt, { stage: t(($) => $.build.stages[stage.key]) })
               : t(($) => $.build.finished.stoppedBefore)}
           </strong>
-          {status.error.type === 'UsageLimitReached' && <p>{t(($) => $.build.finished.usageLimit)}</p>}
+          {why && <p>{why}</p>}
         </div>
       )}
       {state !== 'cancelled' && details && <ErrorDetails text={details} />}

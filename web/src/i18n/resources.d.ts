@@ -276,6 +276,11 @@ export default interface Resources {
         },
         "log": "日志文件：\n{{log}}",
         "open": "打开新画像",
+        "requestsFailing": {
+          "balance": "模型服务余额不足。充值后重新构建，已经完成的请求不会重复计费。",
+          "key": "API Key 无效或没有权限。检查模型服务的 Key，测试连接通过后再重新构建。",
+          "other": "最近几分钟发给模型服务的请求全部失败，构建已经停止。等服务恢复或检查模型服务设置后重新构建，已经完成的请求不会重复计费。"
+        },
         "reviewsStay": "当前画像的审核记录留在旧版本里，打开新画像后，可以在设置页的「画像版本」切回。",
         "spentCost": "已花费约 {{amount}}。",
         "spentTokens": "已用 {{tokens}}。",
@@ -283,6 +288,7 @@ export default interface Resources {
         "stoppedBefore": "在第一个阶段开始前停止",
         "succeeded": {
           "details": "构建详情",
+          "failed": "有 {{count, number}} 次请求没有成功，这部分聊天没有抽进画像。重新构建时只重发这几次请求，已经处理过的部分直接沿用。",
           "hint": "打开后各个页面显示新画像。旧版本留在设置页的「画像版本」里，可以切回。",
           "opened": "新画像已经打开。旧版本留在设置页的「画像版本」里，可以切回。",
           "read": "读了 {{count}} 个聊天",
@@ -389,6 +395,7 @@ export default interface Resources {
       },
       "requests": "{{count, number}} 次请求",
       "requestsDone": "{{done, number}} / {{total, number}} 次请求",
+      "requestsFailed": "{{done, number}} / {{total, number}} 次请求，失败 {{failed, number}} 次",
       "running": {
         "cancel": "取消构建",
         "confirmCancel": "已经处理过的部分会保留，下次构建不用重新处理。",

@@ -7,7 +7,7 @@ import pytest
 from weclone.core.inference import llm_client
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.core.inference.model_prices import Price, in_windows, lookup
-from weclone.core.inference.usage import Meter, UsageLimitReached, read_usage
+from weclone.core.inference.usage import Meter, RequestsFailing, UsageLimitReached, read_usage
 from weclone.data.agent import build_cost, distill_profile
 from weclone.data.agent import profile_pipeline as pipeline
 from weclone.data.agent.llm_cache import LLMCache
@@ -184,7 +184,9 @@ def test_the_estimate_shows_only_what_is_known():
 
 
 class FakeClient:
-    """Answers each window with an empty result per sample and DeepSeek-shaped usage."""
+    """Answers each window with an empty result per sample and DeepSeek-shaped usage, one request at a time."""
+
+    max_workers = 1
 
     def __init__(self, fail=False, answers=None, retried=False):
         self.fail = fail
@@ -192,39 +194,28 @@ class FakeClient:
         self.answers = answers
         # Each answer came on the client's second attempt, as after an empty response.
         self.retried = retried
-        self.limit = None
+        self.stopped = None
         self.sent = []
 
-    def generate_batch(self, requests):
-        if self.limit is not None:
-            raise self.limit
-        responses = []
-        for request in requests:
-            self.sent.append(request)
-            if self.answers is not None and len(self.sent) > self.answers:
-                self.limit = UsageLimitReached("You've hit your usage limit.")
-                responses.append(LLMResponse(ok=False, error=str(self.limit)))
-                continue
-            if self.fail:
-                responses.append(LLMResponse(ok=False, error="AuthenticationError: bad key"))
-                continue
-            task = request.metadata["task"].removesuffix("_distill")
-            empty = [] if task == "state" else {"surface_events": []}
-            results = [
-                {"sample_id": sid, f"{task}_memories": empty} for sid in request.metadata["sample_ids"]
-            ]
-            usage = {"prompt_tokens": 1200, "completion_tokens": 300, "prompt_cache_hit_tokens": 800}
-            responses.append(
-                LLMResponse(
-                    ok=True,
-                    text=json.dumps({"results": results}),
-                    parsed_json={"results": results},
-                    model="deepseek-flash",
-                    elapsed_s=3.0,
-                    metadata={"usage": usage} | ({"attempt_usages": [usage, usage]} if self.retried else {}),
-                )
-            )
-        return responses
+    def generate(self, request):
+        self.sent.append(request)
+        if self.answers is not None and len(self.sent) > self.answers:
+            self.stopped = UsageLimitReached("You've hit your usage limit.")
+            return LLMResponse(ok=False, error=str(self.stopped))
+        if self.fail:
+            return LLMResponse(ok=False, error="AuthenticationError: bad key")
+        task = request.metadata["task"].removesuffix("_distill")
+        empty = [] if task == "state" else {"surface_events": []}
+        results = [{"sample_id": sid, f"{task}_memories": empty} for sid in request.metadata["sample_ids"]]
+        usage = {"prompt_tokens": 1200, "completion_tokens": 300, "prompt_cache_hit_tokens": 800}
+        return LLMResponse(
+            ok=True,
+            text=json.dumps({"results": results}),
+            parsed_json={"results": results},
+            model="deepseek-flash",
+            elapsed_s=3.0,
+            metadata={"usage": usage} | ({"attempt_usages": [usage, usage]} if self.retried else {}),
+        )
 
     def close(self):
         pass
@@ -318,6 +309,24 @@ def test_a_stage_that_met_the_usage_limit_ends_the_build(tmp_path, monkeypatch, 
         meter.limit = "You've hit your usage limit."
         raise RuntimeError("3 LLM tasks failed")
     assert isinstance(raised.value.__cause__, RuntimeError)
+
+
+def test_a_build_whose_requests_keep_failing_stops_with_their_status(tmp_path, monkeypatch, storage):
+    storage()
+    meter = Meter()
+    monkeypatch.setattr(pipeline, "METER", meter)
+    build = pipeline.Build(tmp_path, "assistant", workers=2)
+    with pytest.raises(RequestsFailing), build.running(), build.stage("distill_profile"):
+        for _ in range(2):
+            meter.ended(("APIStatusError: Error code: 402 - Insufficient Balance", 402))
+        # The stage fails over the missing answers, and the build says why they are missing.
+        raise RuntimeError("用户画像抽取的 2 次请求全部失败")
+    status = pipeline.read_status(tmp_path)
+    assert status["error"]["type"] == "RequestsFailing" and status["error"]["status"] == 402
+    assert "Insufficient Balance" in status["error"]["message"]
+    # The next build starts without the failures of this one.
+    pipeline.Build(tmp_path, "assistant", workers=2)
+    assert meter.stopped() is None
 
 
 def test_the_status_keeps_what_each_stage_used(tmp_path, monkeypatch, storage):

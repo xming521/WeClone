@@ -21,7 +21,7 @@ import pyjson5
 from filelock import FileLock, Timeout
 
 from weclone.core.inference import usage
-from weclone.core.inference.usage import METER, UsageLimitReached
+from weclone.core.inference.usage import METER, RequestsFailing
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
@@ -147,9 +147,10 @@ def new_status(purpose: str, pid: int | None = None, pgid: int | None = None) ->
                 "state": "pending",
                 "started_at": None,
                 "finished_at": None,
-                # Requests done and in all, for the stages that count them.
+                # Requests done, in all, and failed for good, for the stages that count them.
                 "done": None,
                 "total": None,
+                "failed": None,
                 "unit": None,
                 "usage": None,
             }
@@ -161,9 +162,9 @@ def new_status(purpose: str, pid: int | None = None, pgid: int | None = None) ->
 
 class Build:
     """The status file of one build, rewritten at every change, and every second while the model calls of the build
-    use more."""
+    use more. `workers` is how many requests the build keeps out at once, which tells when they keep failing."""
 
-    def __init__(self, run_dir: Path, purpose: str):
+    def __init__(self, run_dir: Path, purpose: str, workers: int | None = None):
         self.run_dir = run_dir
         self.stages = stage_list(purpose)
         self.steps = self.stages[-1][0]
@@ -172,6 +173,7 @@ class Build:
         self.lock = threading.RLock()
         self.started = self.stage_started = self.saved = METER.totals()
         METER.limit = None
+        METER.watch(workers)
         self.saved_at = 0.0
         self.save()
 
@@ -193,27 +195,29 @@ class Build:
             self.stage_started = METER.totals()
             self.save()
         with _stage(f"[{step}/{self.steps}] {label}", step=step, steps=self.steps):
-            # A stage that met the usage limit ends the build, also when it goes on without the answers or fails
-            # over them.
+            # A stage that met the usage limit, or whose requests kept failing, ends the build, also when it goes on
+            # without the answers or fails over them.
             try:
                 yield
             except Exception as exc:
-                if METER.limit is not None and not isinstance(exc, UsageLimitReached):
-                    raise UsageLimitReached(METER.limit) from exc
+                stopped = METER.stopped()
+                if stopped is not None and not isinstance(exc, type(stopped)):
+                    raise stopped from exc
                 raise
-            if METER.limit is not None:
-                raise UsageLimitReached(METER.limit)
+            stopped = METER.stopped()
+            if stopped is not None:
+                raise stopped
         with self.lock:
             self.current.update(state="succeeded", finished_at=_now())
             self.save()
             self.current = None
 
-    def progress(self, done: int, total: int) -> None:
-        """Requests done and in all, in the running stage."""
+    def progress(self, done: int, total: int, failed: int = 0) -> None:
+        """Requests done, in all, and failed for good, in the running stage."""
         with self.lock:
             if self.current is None:
                 return
-            self.current.update(done=done, total=total, unit="requests")
+            self.current.update(done=done, total=total, failed=failed, unit="requests")
             if done in (0, total) or monotonic() - self.saved_at >= PROGRESS_SECONDS:
                 self.save()
 
@@ -258,6 +262,8 @@ class Build:
                     "type": type(exc).__name__,
                     # Persistent logs keep only the exception class in encrypted mode, and so does this file.
                     "message": "" if secure_storage.is_encrypted_mode() else str(exc)[:1000],
+                    # The HTTP status of the last failed request, when the requests kept failing.
+                    "status": exc.status if isinstance(exc, RequestsFailing) else None,
                 }
             self.status.update(state=state, finished_at=_now())
             self.save()
@@ -490,7 +496,7 @@ def run(
         record_build(output_dir)
         settings = build_cost.llm_settings(config_path)
         METER.price = build_cost.price_of(settings)
-        build = Build(output_dir, purpose)
+        build = Build(output_dir, purpose, workers=args.batch_size)
         with build.running():
             with _stage("启动：加载抽取与整理模块"):
                 from weclone.data.agent import distill_event, llm_profile_hierarchy, organize_memories
@@ -516,7 +522,8 @@ def run(
                 build.status["estimate"] = estimate
 
             with build.stage("distill_profile"):
-                # Raises when samples failed. Rerunning build-profile into a new directory asks only for those.
+                # Samples whose requests failed are left out, and the next build asks only for those. Raises when
+                # every request failed.
                 distill_profile.main(
                     input_dir=people_dir,
                     output_dir=distill_dir,

@@ -69,6 +69,8 @@ export interface BuildStage {
   /** Chat files done and in all, for the stages that count them. */
   done: number | null;
   total: number | null;
+  /** Requests that failed for good, their part of the chats left out. Absent in older status files. */
+  failed?: number | null;
   /** What done and total count: `requests`. Null, or absent in a status file from before requests were counted, is
    * chat files. */
   unit?: 'requests' | null;
@@ -84,8 +86,15 @@ export interface BuildStatus {
   /** Chat files the build read, known after its first stage. */
   chats: number | null;
   stages: BuildStage[];
-  /** Where it stopped. `message` is empty in encrypted mode, which keeps only the exception class. */
-  error: { step: number | null; key: StageKey | null; type: string; message: string } | null;
+  /** Where it stopped. `message` is empty in encrypted mode, which keeps only the exception class. `status` is the HTTP
+   * status of the last failed request when the requests kept failing (type RequestsFailing). */
+  error: {
+    step: number | null;
+    key: StageKey | null;
+    type: string;
+    message: string;
+    status?: number | null;
+  } | null;
   /** Its result directory under the runs folder, and whether the server shows it now. */
   run: string;
   current: boolean;

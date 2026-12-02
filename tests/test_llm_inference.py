@@ -735,3 +735,107 @@ def test_default_policy_does_not_resend_a_request_that_timed_out_unanswered():
     assert not RetryPolicy().accepts(httpx.ReadTimeout("stream stalled", request=request))
     assert RetryPolicy().accepts(unsent)
     assert RetryPolicy().accepts(APIConnectionError(request=request))
+
+
+def status_error(status):
+    from openai import APIStatusError
+
+    response = httpx.Response(status, request=httpx.Request("POST", "http://example.invalid"))
+    return APIStatusError(f"Error code: {status}", response=response, body=None)
+
+
+def test_a_meter_tells_when_the_requests_keep_failing(monkeypatch):
+    from weclone.core.inference import usage
+
+    now = [1000.0]
+    monkeypatch.setattr(usage, "monotonic", lambda: now[0])
+    meter = usage.Meter()
+    meter.ended(("402 Insufficient Balance", 402))
+    meter.ended(("402 Insufficient Balance", 402))
+    # Outside a build nothing stops the requests.
+    assert meter.stopped() is None
+
+    meter.watch(2)
+    meter.ended(("402 Insufficient Balance", 402))
+    assert meter.failing() is None
+    meter.ended(("401 Invalid Key", 401))
+    failing = meter.stopped()
+    assert isinstance(failing, usage.RequestsFailing)
+    assert (str(failing), failing.status) == ("401 Invalid Key", 401)
+
+    # Refusals of what one chat says don't count, however many come in a row.
+    meter.watch(2)
+    for _ in range(usage.FAILING_ROUNDS * 2):
+        meter.ended(("400 Content Exists Risk", 400))
+    assert meter.failing() is None
+
+    # An answer within the last few minutes keeps the build going through failures, until they last that long.
+    meter.watch(2)
+    meter.ended(None)
+    for _ in range(3):
+        now[0] += 60
+        meter.ended(("Connection error.", None))
+    assert meter.failing() is None
+    now[0] += usage.FAILING_SECONDS - 180
+    meter.ended(("Connection error.", None))
+    assert meter.failing().status is None
+
+    # Failures that come at once stop it sooner.
+    meter.watch(2)
+    meter.ended(None)
+    for _ in range(usage.FAILING_ROUNDS * 2 - 1):
+        meter.ended(("503 busy", 503))
+    assert meter.failing() is None
+    meter.ended(None)
+    for _ in range(usage.FAILING_ROUNDS * 2 - 1):
+        meter.ended(("503 busy", 503))
+    assert meter.failing() is None
+    meter.ended(("503 busy", 503))
+    assert meter.failing().status == 503
+
+
+def test_a_client_reports_each_request_and_sends_none_once_they_keep_failing(api, monkeypatch):
+    from weclone.core.inference import llm_client, usage
+
+    meter = usage.Meter()
+    monkeypatch.setattr(llm_client, "METER", meter)
+    meter.watch(2)
+    client, create = api
+    create.side_effect = status_error(402)
+    assert not client.chat("score").ok
+    assert client.stopped is None
+    refused = client.chat("score")
+    assert not refused.ok and refused.metadata["http_status"] == 402
+    assert isinstance(client.stopped, usage.RequestsFailing) and client.stopped.status == 402
+    assert create.call_count == 2
+    stopped = client.chat("score")
+    assert not stopped.ok and stopped.metadata["error_type"] == "RequestsFailing"
+    assert create.call_count == 2
+    with pytest.raises(usage.RequestsFailing):
+        client.chat_batch(["score"])
+
+
+def test_generate_each_stops_sending_once_the_client_stops():
+    from tests.fake_llm import FakeClient
+    from weclone.core.inference.llm_client import LLMResponse, generate_each
+    from weclone.core.inference.usage import UsageLimitReached
+
+    def answer(request):
+        if len(client.sent) == 2:
+            client.stopped = UsageLimitReached("You've hit your usage limit.")
+            return LLMResponse(ok=False, error="usage limit")
+        return LLMResponse(ok=True, text=request.messages[0]["content"])
+
+    def check(job, response):
+        if not response.ok:
+            raise ValueError(response.error)
+        return response.text
+
+    client = FakeClient(answer)
+    settled = []
+    with pytest.raises(UsageLimitReached):
+        for outcome in generate_each(client, [(i, make_request(str(i))) for i in range(4)], check):
+            settled.append(outcome)
+    # The request that met the limit is not sent again, and none after it goes out.
+    assert [(outcome.job, outcome.result) for outcome in settled] == [(0, "0")]
+    assert len(client.sent) == 2

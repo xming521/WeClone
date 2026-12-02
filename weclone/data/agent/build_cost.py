@@ -4,12 +4,10 @@ few real requests has measured what one request uses, its tokens, time and money
 A probe sends windows the build would send anyway, the same way, and caches their answers, so the build does not pay
 for them again. Its result is kept per model service and request settings, next to the LLM cache."""
 
-import contextvars
 import json
 import math
 import random
 import statistics
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,7 +21,8 @@ from weclone.core.inference.usage import UsageLimitReached, read_usage
 from weclone.data.agent import distill_profile
 from weclone.data.agent.distill_windows import (
     ChatSample,
-    generate_window_batch,
+    Window,
+    check_window,
     group_samples,
     make_window_request,
     sample_cache_key,
@@ -305,7 +304,7 @@ def _window(task: str, request, outcome) -> dict:
 def probe(config_path: Path, purpose: str, chats_folder: Path | None = None) -> dict:
     """Sends PROBE_WINDOWS random windows of each task that have no answer yet, as the build sends them, and returns
     the estimate with what they used. Raises RuntimeError when no window got an answer."""
-    from weclone.core.inference.llm_client import RetryPolicy, build_llm_client
+    from weclone.core.inference.llm_client import RetryPolicy, build_llm_client, generate_each
 
     args = llm_settings(config_path)
     plan, pending = count(chats_of_config(config_path, chats_folder), args, purpose)
@@ -315,26 +314,20 @@ def probe(config_path: Path, purpose: str, chats_folder: Path | None = None) -> 
     if not any(chosen.values()):
         return describe(plan, saved_probe(args), args)
     codex = args.llm_provider == "codex_exec"
-    batches = {
-        task: [
-            (
+    jobs = []
+    for task, windows in chosen.items():
+        for window in windows:
+            request = make_window_request(
                 window,
-                make_window_request(
-                    window,
-                    task=task,
-                    source_path=Path("probe"),
-                    target_role=args.target_role,
-                    provider=args.llm_provider,
-                    model=args.model if codex else None,
-                    effort=args.effort if codex else None,
-                    max_tokens=args.max_tokens,
-                ),
+                task=task,
+                source_path=Path("probe"),
+                target_role=args.target_role,
+                provider=args.llm_provider,
+                model=args.model if codex else None,
+                effort=args.effort if codex else None,
+                max_tokens=args.max_tokens,
             )
-            for window in windows
-        ]
-        for task, windows in chosen.items()
-        if windows
-    }
+            jobs.append((Window(task, window, request), request))
     client = build_llm_client(
         args.llm_provider,
         config_path=args.config_path,
@@ -350,50 +343,42 @@ def probe(config_path: Path, purpose: str, chats_folder: Path | None = None) -> 
         # A service that keeps failing says so now rather than after the build's long retries.
         retry_policy=RetryPolicy(max_retries=2),
     )
+    outcomes, stopped = [], None
     try:
-        # Both tasks at once, so every window goes out together as in a build.
-        with ThreadPoolExecutor(max_workers=len(batches)) as tasks:
-            futures = {
-                task: tasks.submit(
-                    contextvars.copy_context().run, generate_window_batch, client, rows, task=task
-                )
-                for task, rows in batches.items()
-            }
-            outcomes = {}
-            for task, future in futures.items():
-                try:
-                    outcomes[task] = future.result()
-                except UsageLimitReached:
-                    # The task started after the other met the limit, whose answers are still kept below.
-                    outcomes[task] = []
+        # Both tasks at once, every window going out as in a build.
+        for settled in generate_each(client, jobs, check_window):
+            outcomes.append(settled)
+    except UsageLimitReached as exc:
+        # The answers got before the limit are kept below.
+        stopped = exc
     finally:
         client.close()
 
     windows, answered, errors = [], [], []
-    for task, rows in batches.items():
-        for (samples, request), outcome in zip(rows, outcomes[task]):
-            measured = _window(task, request, outcome)
-            if outcome.error:
-                errors.append(outcome.error)
-                if not measured["metered"]:
-                    continue
-            else:
-                # Answered windows are cached now and leave the count.
-                plan[TASKS[task]] -= 1
-                for sample in samples:
-                    answer = distill_profile.written_answer(task, outcome.results[sample.sample_id])
-                    answered.append(
-                        (
-                            sample_cache_key(sample, task=task, target_role=args.target_role),
-                            f"{task}_distill",
-                            answer,
-                            outcome.attempts[-1].model,
-                        )
+    for outcome in outcomes:
+        task, samples, request = outcome.job
+        measured = _window(task, request, outcome)
+        if outcome.error:
+            errors.append(outcome.error)
+            if not measured["metered"]:
+                continue
+        else:
+            # Answered windows are cached now and leave the count.
+            plan[TASKS[task]] -= 1
+            for sample in samples:
+                answer = distill_profile.written_answer(task, outcome.result[sample.sample_id])
+                answered.append(
+                    (
+                        sample_cache_key(sample, task=task, target_role=args.target_role),
+                        f"{task}_distill",
+                        answer,
+                        outcome.attempts[-1].model,
                     )
-            windows.append(measured)
+                )
+        windows.append(measured)
     LLMCache().put_many(answered)
-    if client.limit is not None:
-        raise client.limit
+    if stopped is not None:
+        raise stopped
     if not windows:
         raise RuntimeError(errors[0] if errors else "试算没有得到回答")
     logger.info(

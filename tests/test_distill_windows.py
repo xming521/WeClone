@@ -1,5 +1,5 @@
 import json
-from unittest.mock import Mock
+import threading
 
 import pytest
 
@@ -16,6 +16,8 @@ from weclone.data.agent.distill_windows import (
 )
 from weclone.data.agent.llm_cache import LLMCache
 from weclone.prompts.distill_memory import build_window_extract_prompt
+
+from tests.fake_llm import FakeClient
 
 
 def sample(sid, size=20, recent=False):
@@ -137,7 +139,6 @@ def file_options(tmp_path, client, **changes):
         "limit_records": None,
         "dry_run": False,
         "indent": 2,
-        "progress_factory": Mock(),
     }
     return {**options, **changes}
 
@@ -148,31 +149,25 @@ def test_process_writeback_retry_resume_and_input_preservation(tmp_path, task, m
     items = chats(9, 100)
     source.write_text(json.dumps(items))
     original = source.read_bytes()
-    received = []
     failed_once = False
 
-    def generate(requests):
+    def answer(request):
         nonlocal failed_once
-        requests = list(requests)
-        received.append(requests)
-        assert len(requests) <= 2
-        responses = []
-        for request in requests:
-            assert request.max_tokens is None
-            assert request.model == "configured-model"
-            ids = request.metadata["sample_ids"]
-            r = response(ids, task)
-            if ids[0] == "0" and not failed_once:
-                failed_once = True
-                r.parsed_json["results"][1]["sample_id"] = r.parsed_json["results"][0]["sample_id"]
-            responses.append(r)
-        return responses
+        assert request.max_tokens is None
+        assert request.model == "configured-model"
+        ids = request.metadata["sample_ids"]
+        r = response(ids, task)
+        if ids[0] == "0" and not failed_once:
+            failed_once = True
+            r.parsed_json["results"][1]["sample_id"] = r.parsed_json["results"][0]["sample_id"]
+        return r
 
-    client = Mock(generate_batch=Mock(side_effect=generate))
+    client = FakeClient(answer)
     options = file_options(tmp_path, client)
     assert module.process_file(source, **options) == FileStats(cached=0, pending=9, windows=3, failed=0, calls=4)
-    assert [len(wave) for wave in received] == [2, 1, 1]
-    assert received[1][0] is received[0][0]
+    # The window whose answer was refused goes again before the windows not sent yet.
+    assert [request.metadata["sample_ids"][0] for request in client.sent] == ["0", "0", "4", "8"]
+    assert client.sent[1] is client.sent[0]
     output = distill_profile.output_path_for(options["output_dir"], source, module.TASK)
     saved = json.loads(output.read_text())
     for item in saved:
@@ -181,19 +176,17 @@ def test_process_writeback_retry_resume_and_input_preservation(tmp_path, task, m
     assert source.read_bytes() == original
 
     # A rerun, here into another output directory, reads every answer from the cache.
-    client.generate_batch.reset_mock()
+    client.sent.clear()
     rerun = file_options(tmp_path, client, output_dir=tmp_path / "rerun")
     assert module.process_file(source, **rerun) == FileStats(cached=9, pending=0, windows=0, failed=0, calls=0)
-    client.generate_batch.assert_not_called()
+    assert not client.sent
     assert json.loads(distill_profile.output_path_for(rerun["output_dir"], source, module.TASK).read_text()) == saved
 
     # Only a sample whose text changed is asked again, under its new text.
     items[4]["messages"][0]["content"] = "改" * 100
     source.write_text(json.dumps(items))
-    received.clear()
-    failed_once = True
     assert module.process_file(source, **rerun).pending == 1
-    [[request]] = received
+    [request] = client.sent
     assert request.metadata["sample_ids"] == ["4"] and "改" * 100 in request.messages[0]["content"]
 
 
@@ -216,56 +209,87 @@ def test_cache_key_leaves_out_position_and_follows_rules_and_text():
 def test_failed_window_never_becomes_successful_empty_memories(tmp_path, task, module):
     source = tmp_path / "input.json"
     source.write_text(json.dumps(chats(2)))
-    client = Mock()
-    client.generate_batch.side_effect = lambda requests: [
-        LLMResponse(ok=True, parsed_json={"results": []}) for _ in requests
-    ]
+    client = FakeClient(lambda request: LLMResponse(ok=True, parsed_json={"results": []}))
     options = file_options(tmp_path, client, model="fixture", batch_size=30)
+    assert module.process_file(source, **options) == FileStats(
+        cached=0, pending=2, windows=1, failed=2, calls=2, failed_windows=1
+    )
+    assert len(client.sent) == 2
+    # No answer is cached for a failure, and the samples have no answer field that would look like an empty one.
     output = distill_profile.output_path_for(options["output_dir"], source, module.TASK)
-    output.parent.mkdir(parents=True)
-    output.write_text("[]")
-    assert module.process_file(source, **options) == FileStats(cached=0, pending=2, windows=1, failed=2, calls=2)
-    assert client.generate_batch.call_count == 2
-    # No answer is cached for a failure, and no output file is left that would look complete.
-    assert not output.exists()
+    assert all(f"{task}_memories" not in item for item in json.loads(output.read_text()))
     assert module.process_file(source, **options).pending == 2
-    assert client.generate_batch.call_count == 4
+    assert len(client.sent) == 4
 
 
-def test_failed_samples_stop_the_run_and_a_rerun_asks_only_them(tmp_path, monkeypatch):
-    from weclone.core.inference import llm_client
-
+def run_options(tmp_path, chat_items, *, workers=1):
     config = tmp_path / "settings.jsonc"
     config.write_text(json.dumps({
         "codex_exec_args": {
-            "model": "fixture", "effort": "low", "batch_size": 1,
+            "model": "fixture", "effort": "low", "batch_size": workers,
             "timeout": 30, "command": "codex", "sandbox": "read-only",
         },
         "agent_distill_args": {"llm_provider": "codex_exec", "max_samples_per_window": 1},
     }))
     input_dir = tmp_path / "people"
     input_dir.mkdir()
-    (input_dir / "chat.json").write_text(json.dumps(chats(2)))
-    asked = []
+    (input_dir / "chat.json").write_text(json.dumps(chat_items))
+    return {"input_dir": input_dir, "output_dir": tmp_path / "distill", "config_path": config, "confirmed": True}
+
+
+def test_failed_windows_are_left_out_and_a_rerun_asks_only_them(tmp_path, monkeypatch):
+    from weclone.core.inference import llm_client
+
     broken = {"1"}
 
-    def generate(requests):
-        rows = []
-        for request in requests:
-            ids = request.metadata["sample_ids"]
-            asked.append(ids)
-            rows.append(LLMResponse(ok=False, error="boom") if set(ids) & broken else response(ids, "state"))
-        return rows
+    def answer(request):
+        ids = request.metadata["sample_ids"]
+        return LLMResponse(ok=False, error="boom") if set(ids) & broken else response(ids, "state")
 
-    client = Mock(generate_batch=Mock(side_effect=generate))
+    client = FakeClient(answer)
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
-    run = {"input_dir": input_dir, "output_dir": tmp_path / "distill", "config_path": config, "confirmed": True}
-    with pytest.raises(RuntimeError, match="1 个样本失败"):
-        distill_profile.main(**run)
-    assert asked == [["0"], ["1"], ["1"]]
+    run = run_options(tmp_path, chats(3))
+    progress = []
+    stats = distill_profile.main(**run, on_progress=lambda *counts: progress.append(counts))
+    assert stats == FileStats(cached=0, pending=3, windows=3, failed=1, calls=4, failed_windows=1)
+    assert [request.metadata["sample_ids"] for request in client.sent] == [["0"], ["1"], ["1"], ["2"]]
+    assert progress == [(0, 3, 0), (1, 3, 0), (2, 3, 1), (3, 3, 1)]
+    saved = json.loads((run["output_dir"] / "state_people" / "chat.json").read_text())
+    assert ["state_memories" in item for item in saved] == [True, False, True]
+
     broken.clear()
-    assert distill_profile.main(**run) == FileStats(cached=1, pending=1, windows=1, failed=0, calls=1)
-    assert asked[3:] == [["1"]]
+    client.sent.clear()
+    assert distill_profile.main(**run) == FileStats(cached=2, pending=1, windows=1, failed=0, calls=1)
+    assert [request.metadata["sample_ids"] for request in client.sent] == [["1"]]
+
+
+def test_a_run_whose_requests_all_failed_raises(tmp_path, monkeypatch):
+    from weclone.core.inference import llm_client
+
+    client = FakeClient(lambda request: LLMResponse(ok=False, error="boom"))
+    monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
+    with pytest.raises(RuntimeError, match="2 次请求全部失败"):
+        distill_profile.main(**run_options(tmp_path, chats(2)))
+
+
+def test_a_slow_window_holds_up_only_its_own_slot(tmp_path, monkeypatch):
+    from weclone.core.inference import llm_client
+
+    release = threading.Event()
+
+    def answer(request):
+        ids = request.metadata["sample_ids"]
+        if ids == ["0"]:
+            assert release.wait(timeout=5)
+        elif ids == ["3"]:
+            # Sent only once the windows after the slow one are answered, while it is still out.
+            release.set()
+        return response(ids, "state")
+
+    client = FakeClient(answer, max_workers=2)
+    monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
+    assert distill_profile.main(**run_options(tmp_path, chats(4), workers=2)).failed == 0
+    assert release.is_set()
 
 
 def test_window_config_preserves_model_concurrency_and_optional_token_limit(tmp_path):
@@ -294,10 +318,10 @@ def test_window_config_preserves_model_concurrency_and_optional_token_limit(tmp_
 def test_dry_run_counts_pending_and_previews_a_whole_window_without_writes(tmp_path, capsys, module):
     source = tmp_path / "input.json"
     source.write_text(json.dumps([sample(i, 100).item for i in range(5)]))
-    client = Mock()
+    client = FakeClient(None)
     options = file_options(tmp_path, client, model="fixture", batch_size=30, dry_run=True)
     assert module.process_file(source, **options) == FileStats(cached=0, pending=5, windows=2)
     preview = capsys.readouterr().out
     assert "#0\n" in preview and "#3\n" in preview and "#4\n" not in preview
-    client.generate_batch.assert_not_called()
+    assert not client.sent
     assert not options["output_dir"].exists() and not (tmp_path / "cache.sqlite").exists()

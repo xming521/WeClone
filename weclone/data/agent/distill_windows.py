@@ -1,9 +1,8 @@
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from weclone.core.inference.llm_client import LLMRequest, LLMResponse
-from weclone.core.inference.usage import UsageLimitReached
 from weclone.data.agent.llm_cache import cache_key
 from weclone.prompts.distill_memory import build_window_extract_prompt
 
@@ -183,37 +182,15 @@ def split_window_response(response: LLMResponse, samples: list[ChatSample], task
     return parsed
 
 
-@dataclass
-class WindowResult:
+class Window(NamedTuple):
+    """The samples of one request and the task they are extracted for. `source` is what the caller keeps with them,
+    as the chat file they come from."""
+
+    task: str
     samples: list[ChatSample]
-    attempts: list[LLMResponse] = field(default_factory=list)
-    results: dict[str, Any] = field(default_factory=dict)
-    error: str = ""
+    source: Any = None
 
 
-def generate_window_batch(client: Any, batch: list[tuple[list[ChatSample], LLMRequest]], *, task: str):
-    outcomes = [WindowResult(samples) for samples, _ in batch]
-    pending = list(range(len(batch)))
-    for _ in range(2):
-        responses = list(client.generate_batch(batch[i][1] for i in pending))
-        failed = []
-        for position, i in enumerate(pending):
-            response = (
-                responses[position]
-                if position < len(responses)
-                else LLMResponse(ok=False, error="missing response")
-            )
-            outcome = outcomes[i]
-            outcome.attempts.append(response)
-            try:
-                outcome.results = split_window_response(response, outcome.samples, task)
-                outcome.error = ""
-            except ValueError as error:
-                outcome.error = str(error)
-                outcome.attempts[-1] = replace(response, ok=False, error=outcome.error)
-                failed.append(i)
-        pending = failed
-        # Past the usage limit a retry only raises, which would lose the answers this batch got.
-        if not pending or isinstance(getattr(client, "limit", None), UsageLimitReached):
-            break
-    return outcomes
+def check_window(window: Window, response: LLMResponse) -> dict[str, Any]:
+    """The results of a window's answer by sample ID, the check of generate_each."""
+    return split_window_response(response, window.samples, window.task)

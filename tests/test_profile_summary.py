@@ -9,6 +9,7 @@ from weclone.data.agent.llm_profile_hierarchy import dimension_view
 from weclone.prompts.profile_summary import SUMMARY_RULES, SUMMARY_SCHEMA
 
 SHORT, LONG = SUMMARY_RULES["short"], SUMMARY_RULES["long"]
+from tests.fake_llm import FakeClient
 from tests.profile_data import fact
 from weclone.server import profile_summary
 from weclone.server.profile_review import ReviewStore, create_app
@@ -430,26 +431,15 @@ def test_each_generation_asks_again_and_leaves_the_shared_cache_alone(tmp_path, 
         "agent_distill_args": {"llm_provider": "codex_exec"},
     }))
     monkeypatch.setenv("WECLONE_CONFIG_PATH", str(settings))
-    asked = []
-
-    class Client:
-        def generate_batch(self, requests):
-            requests = list(requests)
-            asked.extend(requests)
-            return [
-                LLMResponse(ok=True, parsed_json={"title": "标题", "summary": "总结"}, finish_reason="stop")
-                for _ in requests
-            ]
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: Client())
+    client = FakeClient(
+        lambda request: LLMResponse(ok=True, parsed_json={"title": "标题", "summary": "总结"}, finish_reason="stop")
+    )
+    monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
     task = {"stage": "domain_summary", "prompt": "总结这个领域", "schema": SUMMARY_SCHEMA}
     for generation in ("first", "second"):
         runner = profile_summary.summary_runner(tmp_path / generation)
         assert runner.run([task], lambda payload, _: payload) == [{"title": "标题", "summary": "总结"}]
         runner.close()
-    assert len(asked) == 2
+    assert len(client.sent) == 2
     assert (tmp_path / "first" / "llm_cache.sqlite").is_file()
     assert not llm_cache.DEFAULT_PATH.exists()
