@@ -7,11 +7,10 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from tests.fake_llm import FakeClient
 from weclone.core.inference import llm_client
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.data.agent import distill_event, distill_profile
-
-from tests.fake_llm import FakeClient
 
 
 def test_template_preserves_codex_distill_settings():

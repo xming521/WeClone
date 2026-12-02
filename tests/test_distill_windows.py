@@ -3,6 +3,7 @@ import threading
 
 import pytest
 
+from tests.fake_llm import FakeClient
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.data.agent import distill_event, distill_profile
 from weclone.data.agent.distill_profile import FileStats
@@ -16,8 +17,6 @@ from weclone.data.agent.distill_windows import (
 )
 from weclone.data.agent.llm_cache import LLMCache
 from weclone.prompts.distill_memory import build_window_extract_prompt
-
-from tests.fake_llm import FakeClient
 
 
 def sample(sid, size=20, recent=False):

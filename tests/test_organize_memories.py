@@ -4,12 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.fake_llm import FakeClient
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.data.agent import organize_memories as organize
 from weclone.data.agent.llm_cache import LLMCache
 from weclone.prompts import memory_organization as prompts
-
-from tests.fake_llm import FakeClient
 
 DOMAINS = [
     {"name": "出行旅行", "description": "周末郊游和旅行安排"},
