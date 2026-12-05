@@ -60,6 +60,7 @@ WeClone distills your identity, goals, preferences and current situation from yo
 
 ## 📰 Recent Updates
 
+- [26/12/05] WhatsApp added as a data source, from chats exported on the phone or a full Android backup. WhatsApp and Telegram chats can be uploaded in the web UI
 - [26/11/03] Life portrait: `build-profile` extracts, organizes and summarizes your portrait in one command, ready for fact-by-fact review in the web UI
 - [26/11/03] Assistant access: Claude Code, Codex and other personal assistants read your portrait over MCP
 - [26/11/03] Encrypted storage by default, and token access for chat bots
@@ -73,7 +74,7 @@ The life portrait reads text messages only. The table shows the message types th
 | Platform | Text | Images | Voice | Video | Animated Emojis/Stickers | Links (Sharing) | Quote | Forward | Location | Files |
 |----------|------|--------|-------|-------|-----------------|-----------------|-------|---------|----------|-------|
 | Telegram | ✅ | ✅ | ❌ | ❌ | ⚠️ Converted to Emoji | ❌ | ❌ | ✅ | ✅ | ❌ |
-| WhatsApp | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 |
+| WhatsApp | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ Full backup only | ❌ | ❌ |
 | Discord | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 |
 | Slack | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 |
 
@@ -97,7 +98,7 @@ All settings live in `settings.jsonc`. The base install is enough to build your 
 
 ### 2. Prepare your data
 
-Telegram chats are supported today. Export them as JSON with Telegram Desktop, put the `ChatExport_*` folders in `dataset/telegram/`, then set `platform` to `telegram` and `telegram_args.my_id` to your user ID in `settings.jsonc`. Chats from other platforms can be converted to the generic CSV format and placed in `dataset/csv/`. See [Preparing data](docs/en/data.md).
+Telegram and WhatsApp chats are supported today. Export Telegram chats as JSON with Telegram Desktop. For WhatsApp, export chats one by one on your phone or use a full Android backup. Then upload them on the Build portrait page of the web UI. Chats from other platforms can be uploaded after converting them to the generic CSV format. See [Preparing data](docs/en/data.md) for how to export them and how to read them from the command line.
 
 ### 3. Build your portrait and connect personal assistants
 
@@ -147,7 +148,7 @@ See [Security](docs/en/security.md).
 | Document | Covers |
 |---|---|
 | [Installation and configuration](docs/en/installation.md) | What to install, model backend, speaking style and fine-tuning dependencies |
-| [Preparing data](docs/en/data.md) | Supported sources, Telegram export, generic CSV format |
+| [Preparing data](docs/en/data.md) | Supported sources, Telegram and WhatsApp export, generic CSV format |
 | [Life portrait and assistants](docs/en/profile.md) | build-profile, web review, portrait summary, MCP |
 | [Fine-tuned clone](docs/en/finetune.md) | Hardware, model download, training data, training and inference |
 | [Chat bots](docs/en/chatbot.md) | Bot token, AstrBot, LangBot |

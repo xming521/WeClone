@@ -1,25 +1,53 @@
+"""Telegram Desktop's JSON exports (result.json) as chats: written as CSV under csv_folder for make-dataset and
+build-profile (process_telegram_dataset), or read for the web upload (read), which writes them as chat folders.
+
+An export holds one chat, exported from the chat, or every chat of the account, exported from the settings with the
+account's own id in it. Of the account's export only the one-to-one chats are kept, and of any export only the chats
+the owner wrote text in. When no account export names the owner, the owner is the one sender every exported chat
+shares, the other side of a one-to-one chat (whose id is the chat's) aside.
+"""
+
 import csv
 import hashlib
+import json
 import os
 import sys
+from collections import Counter
 from datetime import datetime
 from io import StringIO
+from pathlib import Path
 from typing import Dict, List
 
 from pandas import Timestamp
 
+from weclone.data import chat_csv
+from weclone.data.chat_csv import Chat, Imported
 from weclone.data.models import ChatMessage
 from weclone.utils import secure_storage
 from weclone.utils.config_models import DataModality, MakeDatasetArgs
 from weclone.utils.log import logger
 
+SOURCE_NAME = "result.json"
+CSV_NAME = "telegram.csv"
+PERSONAL = "personal_chat"
+# What an export lists besides chats with others: saved messages, Telegram's replies and its login codes.
+NOT_CHATS = {"saved_messages", "replies", "verification_codes"}
+
+
+class OwnerUnknown(ValueError):
+    """The exports do not tell which sender is the owner: one of `names` is, the most frequent first."""
+
+    def __init__(self, names: list[str]):
+        super().__init__("Which sender in the Telegram exports is you is not clear")
+        self.names = names
+
 
 class TelegramChatParser:
     """Telegram chat parser that converts JSON format to data conforming to ChatMessage structure"""
 
-    def __init__(self, config: MakeDatasetArgs):
-        self.config = config
-        self.my_user_id = config.telegram_args.my_id if config.telegram_args else None
+    def __init__(self, my_user_id: str | None, include_type=()):
+        self.my_user_id = my_user_id
+        self.include_type = include_type
         self.message_counter = 0
 
         self.type_mapping = {
@@ -68,7 +96,7 @@ class TelegramChatParser:
             elif media_type == "sticker":
                 src_path = message.get("file", "")
                 # Only set sticker emoji as msg_content if STICKER is in include_type
-                if DataModality.STICKER in self.config.include_type and not msg_content.strip():
+                if DataModality.STICKER in self.include_type and not msg_content.strip():
                     msg_content = message.get("sticker_emoji", "")
             else:
                 src_path = message.get("file", "")
@@ -90,7 +118,8 @@ class TelegramChatParser:
             if not msg_content.strip():
                 msg_content = message.get("place_name", "") + message.get("address", "")
 
-        type_name = self.type_mapping[msg_type]
+        # A kind of media this mapping does not know is kept as a file.
+        type_name = self.type_mapping.get(msg_type, "file")
 
         return type_name, msg_content.strip(), src_path, is_forward
 
@@ -118,7 +147,8 @@ class TelegramChatParser:
             return []
 
         msg_id = message.get("id", 0)
-        sender_name = message.get("from", "")
+        # A deleted account sends as null.
+        sender_name = message.get("from") or ""
         from_id = message.get("from_id", "")
         date = message.get("date", "")
 
@@ -128,7 +158,9 @@ class TelegramChatParser:
             dt = datetime.fromisoformat(date.replace("T", " ").replace("Z", ""))
             create_time = Timestamp(dt)
         except Exception as e:
+            # A message without its time cannot be placed among the others.
             logger.warning(f"Time format conversion failed: {date}, error: {e}")
+            return []
 
         is_sender = self.determine_sender_type(from_id)
         self.message_counter += 1
@@ -333,7 +365,7 @@ def process_telegram_dataset(config: MakeDatasetArgs) -> list[str]:
             csv_folder_name = f"{safe_name}-{safe_type}-{safe_id}"
         csv_folder_path = os.path.join(csv_output_dir, csv_folder_name)
 
-        parser = TelegramChatParser(config=config)
+        parser = TelegramChatParser(config.telegram_args.my_id, config.include_type)
         messages = parser.process_chat(jdata)
 
         if messages:
@@ -345,3 +377,130 @@ def process_telegram_dataset(config: MakeDatasetArgs) -> list[str]:
             logger.warning(f"Folder '{folder_name}' has no valid messages")
 
     return generated_csv_files
+
+
+def is_source(name: str) -> bool:
+    """Whether a file of this name is read here: an export's result.json."""
+    return Path(name).name.lower() == SOURCE_NAME
+
+
+def _senders(chat: dict) -> Counter:
+    """How many messages each sender id wrote in a chat."""
+    return Counter(
+        message["from_id"]
+        for message in chat.get("messages", [])
+        if message.get("type") == "message" and message.get("from_id")
+    )
+
+
+def _partner(chat: dict) -> str | None:
+    """The other side's sender id of a one-to-one chat, whose id is theirs."""
+    return f"user{chat.get('id')}" if chat.get("type") == PERSONAL else None
+
+
+def _owner(chats: list[dict], answer: str | None, known: set[str]) -> str | None:
+    """The owner's sender id in chats exported one by one: the one named in `answer`, else the one account export's
+    owner, else the one sender every chat shares besides its other side. None when no chat has such a sender."""
+    labels: dict[str, str] = {}
+    counts: Counter = Counter()
+    shared: set[str] | None = None
+    names: dict[str, Counter] = {}
+    for chat in chats:
+        senders = _senders(chat)
+        senders.pop(_partner(chat), None)
+        if not senders:
+            continue
+        shared = set(senders) if shared is None else shared & set(senders)
+        counts.update(senders)
+        for message in chat["messages"]:
+            if message.get("from_id") in senders:
+                names.setdefault(message["from_id"], Counter())[
+                    message.get("from") or message["from_id"]
+                ] += 1
+    taken = Counter(name.most_common(1)[0][0] for name in names.values())
+    for sender, name in names.items():
+        label = name.most_common(1)[0][0]
+        # Two senders of one name are told apart by their ids.
+        labels[sender] = label if taken[label] == 1 else f"{label} ({sender})"
+    ordered = [labels[sender] for sender, _ in counts.most_common()]
+    if answer is not None:
+        found = [sender for sender, label in labels.items() if label == answer]
+        if not found:
+            raise OwnerUnknown(ordered)
+        return found[0]
+    if len(known) == 1:
+        return next(iter(known))
+    if shared is None:
+        return None
+    if len(shared) == 1:
+        return next(iter(shared))
+    raise OwnerUnknown(ordered)
+
+
+def _spoke(messages: list[ChatMessage]) -> bool:
+    return any(
+        message.is_sender and message.type_name == "text" and message.msg.strip() for message in messages
+    )
+
+
+def read(files: list[tuple[str, Path]], *, owner: str | None = None) -> Imported:
+    """The chats of Telegram exports given as (name as given, plaintext path of a result.json). `owner` is the
+    owner's name as OwnerUnknown lists it, when the exports don't tell it themselves."""
+    # (owner id or None, chat) of every chat to read; chats exported one by one wait for their owner.
+    found: list[tuple[str | None, dict]] = []
+    alone: list[dict] = []
+    known: set[str] = set()
+    skipped = 0
+    for name, path in files:
+        try:
+            data = json.loads(path.read_bytes())
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ValueError(f"{name} is not a Telegram export") from exc
+        if isinstance(data, dict) and isinstance(data.get("chats"), dict):
+            user = (data.get("personal_information") or {}).get("user_id")
+            me = f"user{user}" if user else None
+            if me:
+                known.add(me)
+            for chat in data["chats"].get("list", []):
+                if chat.get("type") in NOT_CHATS:
+                    continue
+                if chat.get("type") != PERSONAL:
+                    skipped += 1
+                elif me:
+                    found.append((me, chat))
+                else:
+                    alone.append(chat)
+        elif isinstance(data, dict) and isinstance(data.get("messages"), list):
+            if data.get("type") not in NOT_CHATS:
+                alone.append(data)
+        else:
+            raise ValueError(f"{name} is not a Telegram export")
+    if alone:
+        me = _owner(alone, owner, known)
+        found += [(me, chat) for chat in alone]
+    # A chat exported more than once is read once, its messages joined by id.
+    chats: dict[str, Chat] = {}
+    for me, chat in found:
+        key = str(chat.get("id"))
+        name = chat.get("name") or f"Telegram {chat.get('id')}"
+        messages = TelegramChatParser(me).process_chat(chat)
+        for message in messages:
+            message.room_name = name
+        if key not in chats:
+            chats[key] = Chat(name, messages)
+            continue
+        known_ids = {message.MsgSvrID for message in chats[key].messages}
+        chats[key].messages += [message for message in messages if message.MsgSvrID not in known_ids]
+        chats[key].messages.sort(key=lambda message: message.CreateTime)
+    kept: dict[str, Chat] = {}
+    for key, chat in chats.items():
+        if not _spoke(chat.messages):
+            skipped += 1
+            continue
+        # Two chats of one name are told apart by their ids.
+        if chat_csv.folder_name(chat.name) in kept:
+            chat.name = f"{chat.name} ({key})"
+            for message in chat.messages:
+                message.room_name = chat.name
+        kept[chat_csv.folder_name(chat.name)] = chat
+    return Imported(list(kept.values()), skipped)

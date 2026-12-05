@@ -1,22 +1,90 @@
 """Chat exports under csv_folder: one folder per chat, holding CSV chunks and an optional users.json.
 
 make-dataset and build-profile's chat snapshot both read chats through here, so they see the same files and the same
-chat partner.
+chat partner. Chats read from another app's files (chat_parsers) are written here as such folders.
 """
 
+import csv
+import io
 import json
 import os
 import re
+from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
 
+from weclone.data.models import ChatMessage
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
 CHUNK_START = re.compile(r"_(\d+)_\d+\.csv$")
 USERS_FILE = "users.json"
+FIELDS = [
+    "id",
+    "MsgSvrID",
+    "type_name",
+    "is_sender",
+    "talker",
+    "room_name",
+    "msg",
+    "src",
+    "CreateTime",
+    "is_forward",
+]
+
+
+@dataclass
+class Chat:
+    """A chat read from another app's files, before it is written as a chat folder."""
+
+    name: str
+    messages: list[ChatMessage] = field(default_factory=list)
+    talker: str = ""  # the other side's talker, which `remark` names
+    remark: str = ""
+
+
+@dataclass
+class Imported:
+    chats: list[Chat]
+    skipped: int  # chats left out: those the owner wrote no text in, and those an app's full backup has of other kinds
+
+
+def folder_name(name: str) -> str:
+    """A chat's name as a folder name, with what file systems refuse replaced."""
+    return re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", name).strip(" .") or "chat"
+
+
+def write_chats(chats: list[Chat], folder: Path, csv_name: str) -> list[Path]:
+    """Writes each chat into a folder of its name under `folder`, its messages in `csv_name`, and returns the chats'
+    folders."""
+    written = []
+    for chat in chats:
+        target = Path(folder) / folder_name(chat.name)
+        buffer = io.StringIO(newline="")
+        writer = csv.DictWriter(buffer, fieldnames=FIELDS)
+        writer.writeheader()
+        for index, message in enumerate(chat.messages, start=1):
+            writer.writerow(
+                {
+                    "id": index,
+                    "MsgSvrID": message.MsgSvrID,
+                    "type_name": message.type_name,
+                    "is_sender": message.is_sender,
+                    "talker": message.talker,
+                    "room_name": message.room_name,
+                    "msg": message.msg,
+                    "src": message.src,
+                    "CreateTime": message.CreateTime.strftime("%Y-%m-%d %H:%M:%S"),
+                    "is_forward": message.is_forward,
+                }
+            )
+        secure_storage.write_text(target / csv_name, buffer.getvalue())
+        if chat.remark:
+            secure_storage.write_json(target / USERS_FILE, {chat.talker: {"remark": chat.remark}})
+        written.append(target)
+    return written
 
 
 def is_chat_file(name: str) -> bool:

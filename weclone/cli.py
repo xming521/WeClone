@@ -208,6 +208,62 @@ def build_profile(
 
 
 @cli.command(
+    "import-whatsapp",
+    help="Turn WhatsApp chats into chats in the generic CSV format for build-profile --csv-folder: chats exported "
+    "on the phone (.txt or .zip), an Android backup (msgstore.db.crypt15) with its 64-digit key, and the phone's "
+    "address book (.vcf) for contact names. PATHS are files or folders holding them.",
+)
+@click.argument("paths", nargs=-1, required=True, type=click.Path(path_type=Path, exists=True))
+@click.option(
+    "--output",
+    type=click.Path(path_type=Path, file_okay=False),
+    default=Path("dataset/whatsapp"),
+    show_default=True,
+    help="Folder the chats are written into, one folder per chat.",
+)
+@click.option("--me", help="Your name in the exported chats, when they don't tell it themselves.")
+@apply_common_decorators()
+def import_whatsapp(paths: tuple[Path, ...], output: Path, me: str | None):
+    from weclone.data import chat_csv
+    from weclone.data.chat_parsers import whatsapp
+
+    files = []
+    for path in paths:
+        found = sorted(path.rglob("*")) if path.is_dir() else [path]
+        # Named from the folder given, whose name may be the only name a chat has.
+        files += [
+            (str(file.relative_to(path.parent)), file)
+            for file in found
+            if file.is_file() and (whatsapp.is_source(file.name) or file.suffix.lower() == ".zip")
+        ]
+    key = None
+    while True:
+        try:
+            imported = whatsapp.read(files, key=key, owner=me)
+            break
+        except whatsapp.KeyMissing:
+            key = click.prompt("WhatsApp 备份的 64 位密钥", hide_input=True)
+        except whatsapp.KeyWrong:
+            raise click.ClickException(
+                "解不开这个 WhatsApp 备份：64 位密钥不对，或者备份是用密码加密的"
+            ) from None
+        except whatsapp.OwnerUnknown as exc:
+            click.echo("聊天记录里分不出哪个名字是你：")
+            for index, name in enumerate(exc.names, start=1):
+                click.echo(f"{index}. {name}")
+            choice = click.prompt("请选择你的名字", type=click.IntRange(1, len(exc.names)))
+            me = exc.names[choice - 1]
+        except (ValueError, RuntimeError) as exc:
+            raise click.ClickException(f"读不了这些 WhatsApp 记录：{exc}") from exc
+    if not imported.chats:
+        raise click.ClickException("没有可导入的聊天：群聊和你没发过文字的聊天不导入")
+    chat_csv.write_chats(imported.chats, output, whatsapp.CSV_NAME)
+    skipped = f"，跳过 {imported.skipped} 个群聊或你没发过文字的聊天" if imported.skipped else ""
+    click.echo(f"导入了 {len(imported.chats)} 个聊天{skipped}：{output}")
+    click.echo(f"下一步：weclone-cli build-profile --csv-folder {output}")
+
+
+@cli.command(
     "deep-insights",
     help="Infer from a built portrait what no fact says: implicit facts about who you are, your situation and "
     "abilities, and deep insights that sum up what kind of person you are.",

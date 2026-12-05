@@ -28,6 +28,9 @@ dependencies = [
   "tiktoken",
   "tokenizers",
   "pip",
+  # Decrypts an Android WhatsApp backup and lists its chats (weclone/data/chat_parsers/whatsapp/backup.py), whose
+  # command line it is called through: pinned to the version that reading was checked against.
+  "whatsapp-chat-exporter[crypt15]==0.13.1",
 ]
 
 [tool.weclone]
@@ -109,6 +112,7 @@ exclude = ["*tests*", "*archive*", "weclone-cloud*"]
 [tool.setuptools.package-data]
 "weclone.web" = ["dist/*", "dist/assets/*"]
 "weclone.core.inference" = ["model_prices.json"]
+"weclone.data.chat_parsers.whatsapp" = ["day_periods.json"]
 
 [tool.pyright]
 typeCheckingMode = "basic"
