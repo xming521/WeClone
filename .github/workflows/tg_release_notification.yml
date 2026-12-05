@@ -23,26 +23,17 @@ jobs:
           
       - name: Convert release body to Telegram format
         id: convert-markdown
+        # 发布说明经环境变量传给脚本：直接写进 shell 命令时，其中的引号和反引号会被 shell 解析
+        env:
+          RELEASE_BODY: ${{ github.event.release.body }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
         run: |
-          # 先将release body保存到文件
-          cat > release_body.txt << 'RELEASE_BODY_EOF'
-          ${{ github.event.release.body }}
-          RELEASE_BODY_EOF
-          
-          # 然后创建转换脚本
           cat > convert-release.js << 'EOF'
           const telegramifyMarkdown = require('telegramify-markdown');
           const fs = require('fs');
 
-          // 从文件读取release body内容（避免shell解析问题）
-          let releaseBody = '';
-          try {
-            releaseBody = fs.readFileSync('release_body.txt', 'utf8');
-          } catch (error) {
-            console.error('读取release body失败:', error);
-            releaseBody = process.env.RELEASE_BODY || '';
-          }
-          
+          const releaseBody = process.env.RELEASE_BODY || '';
           console.log('=== 原始release body ===');
           console.log(releaseBody);
 
@@ -63,23 +54,19 @@ jobs:
           console.log('转换后的消息:');
           console.log(fullMessage);
           
-          // 将消息保存到环境变量
-          fs.writeFileSync('telegram_message.txt', fullMessage);
+          // 以换行结尾，下面写输出时分隔符才会单独占一行
+          fs.writeFileSync('telegram_message.txt', fullMessage.endsWith('\n') ? fullMessage : fullMessage + '\n');
           EOF
           
-          # 设置环境变量
-          export RELEASE_BODY="${{ github.event.release.body }}"
-          export TAG_NAME="${{ github.event.release.tag_name }}"
-          export RELEASE_URL="${{ github.event.release.html_url }}"
-          export REPO_NAME="${{ github.repository }}"
-          
-          # 运行转换脚本
           node convert-release.js
           
-          # 读取转换后的消息并设置为输出
-          echo "TELEGRAM_MESSAGE<<EOF" >> $GITHUB_OUTPUT
-          cat telegram_message.txt >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          # 读取转换后的消息并设置为输出；分隔符随机生成，发布说明里的任何一行都不会和它相同
+          delimiter="TELEGRAM_MESSAGE_$(openssl rand -hex 16)"
+          {
+            echo "TELEGRAM_MESSAGE<<$delimiter"
+            cat telegram_message.txt
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
           
       # - name: Display converted message
       #   run: |
