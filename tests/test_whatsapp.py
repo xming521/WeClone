@@ -226,6 +226,10 @@ def test_a_backup_chat_takes_its_name_from_the_address_book_or_an_export_of_it(t
             "WhatsApp Chat - Leo/_chat.txt": iphone([("09.03.25", "Mia", "hi"), ("09.03.25", "Leo", "hey")]),
             # The backup has this chat too: it is counted there, not as an export the owner wrote nothing in.
             "WhatsApp Chat - Ava Brooks/_chat.txt": iphone([("09.03.25", "Ava Brooks", "are you there")]),
+            # One message in common, a day off, is not the same chat.
+            "WhatsApp Chat - Zoe/_chat.txt": iphone(
+                [("10.03.25", "Mia", "hi"), ("10.03.25", "Zoe", "new here")]
+            ),
         },
     )
     (tmp_path / "msgstore.db.crypt15").write_bytes(b"")
@@ -239,11 +243,34 @@ def test_a_backup_chat_takes_its_name_from_the_address_book_or_an_export_of_it(t
     chats = {chat.name: chat for chat in imported.chats}
     # Group chats and the chat the owner never wrote in.
     assert imported.skipped == 3
-    assert sorted(chats) == ["Ava Brooks", "Leo"]
+    assert sorted(chats) == ["Ava Brooks", "Leo", "Zoe"]
     assert (chats["Leo"].talker, chats["Leo"].remark) == ("442079460958", "Leo")
     assert [message.MsgSvrID for message in chats["Leo"].messages] == ["A1", "A2", "A3"]
     assert {message.room_name for message in chats["Leo"].messages} == {"Leo"}
     assert (chats["Ava Brooks"].talker, chats["Ava Brooks"].remark) == ("15550100199", "Ava Brooks")
+
+
+def test_contacts_named_alike_stay_apart_and_a_chat_in_two_backups_is_one(tmp_path, monkeypatch):
+    found = backup.Backup(
+        "Mia",
+        {
+            "15550100199@s.whatsapp.net": [row("A1", True, "hi"), row("A2", False, "hey")],
+            "15550100142@s.whatsapp.net": [row("B1", True, "see you")],
+        },
+        groups=0,
+    )
+    monkeypatch.setattr(backup, "read", lambda path, key, directory: found)
+    card = "BEGIN:VCARD\nFN:Ava\nTEL:+1 555 010 {}\nEND:VCARD\n"
+    given = files(tmp_path, {"contacts.vcf": card.format("0199") + card.format("0142")})
+    for name in ("old/msgstore.db.crypt15", "new/msgstore.db.crypt15"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_bytes(b"")
+        given.append((name, tmp_path / name))
+    chats = whatsapp.read(given, key="0" * 64).chats
+    assert {chat.name: [message.MsgSvrID for message in chat.messages] for chat in chats} == {
+        "Ava": ["A1", "A2"],
+        "Ava (+15550100142)": ["B1"],
+    }
 
 
 def test_written_chats_are_read_as_chats_in_the_generic_csv_format(tmp_path):

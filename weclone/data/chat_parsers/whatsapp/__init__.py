@@ -5,12 +5,12 @@ Only chats the owner wrote text in are kept, and of a backup only the one-to-one
 kept whatever kind it is. A backup names a contact only by number: the address book (vcard.py) gives the name,
 written as the contact's remark in users.json. When a chat comes both ways, the backup's copy is the one kept, under
 the name the export gives it when the address book gives none. The two copies are known by their names, or by the
-export's text messages, most of which the backup's copy holds too.
+export's text messages, most of which the backup's copy holds at the same times.
 """
 
 import re
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from pandas import Timestamp
@@ -24,6 +24,10 @@ SUFFIXES = (".txt", ".crypt15", ".vcf")
 CSV_NAME = "whatsapp.csv"
 # For the owner's messages in a backup that carries no WhatsApp name.
 OWNER_FALLBACK = "me"
+# The fewest text messages an export must share with a backup's chat, sent at the same times, to be taken for it.
+# One proves nothing: a "hi" is in many chats, and any one message has some time offset to another. Two whose
+# offsets agree are rarely a coincidence.
+SAME_CHAT_MIN = 2
 
 KeyWrong = backup.KeyWrong
 
@@ -100,16 +104,29 @@ def _add(chats: dict[str, Chat], chat: Chat) -> None:
     chats[key].messages.sort(key=lambda message: message.CreateTime)
 
 
-def _texts(messages: list[ChatMessage]) -> set[tuple[int, str]]:
-    return {(message.is_sender, message.msg) for message in messages if message.type_name == "文本"}
+def _shared(texts: list[ChatMessage], chat: Chat) -> int:
+    """How many of these text messages the chat has at the same times, give or take one offset in whole minutes: a
+    backup's times are in this computer's time zone, an export's in the phone's."""
+    times = defaultdict(set)
+    for message in chat.messages:
+        if message.type_name == "文本":
+            times[(message.is_sender, message.msg)].add(message.CreateTime.floor("min"))
+    offsets: Counter = Counter()
+    for message in texts:
+        minute = message.CreateTime.floor("min")
+        offsets.update({minute - time for time in times[(message.is_sender, message.msg)]})
+    return max(offsets.values(), default=0)
 
 
 def _same_chat(messages: list[ChatMessage], chats: dict[str, Chat], keys: set[str]) -> str | None:
-    """Of the chats of `keys`, the one holding at least half of these text messages, and the most of them."""
-    texts = _texts(messages)
-    counts = {key: len(texts & _texts(chats[key].messages)) for key in keys}
+    """Of the chats of `keys`, the one holding at least half of these text messages at the same times, and at least
+    SAME_CHAT_MIN of them."""
+    texts = [message for message in messages if message.type_name == "文本"]
+    counts = {key: _shared(texts, chats[key]) for key in keys}
     best = max(counts, key=counts.__getitem__, default=None)
-    return best if best is not None and texts and counts[best] * 2 >= len(texts) else None
+    if best is None or counts[best] < SAME_CHAT_MIN or counts[best] * 2 < len(texts):
+        return None
+    return best
 
 
 def _rename(chats: dict[str, Chat], key: str, name: str, remark: str) -> str:
@@ -124,36 +141,47 @@ def _rename(chats: dict[str, Chat], key: str, name: str, remark: str) -> str:
 
 def _backup_chats(paths: list[Path], key: str, book: dict[str, str], chats: dict[str, Chat]) -> int:
     skipped = 0
+    owner = ""
+    # Each chat's rows by their ids, the chats by their WhatsApp ids: a chat in two backups is one chat, and two
+    # contacts the address book names alike are two.
+    found_chats: dict[str, dict[str, backup.Row]] = {}
     with secure_storage.runtime_directory("weclone-whatsapp-") as directory:
         for index, path in enumerate(paths):
             work = directory / str(index)
             work.mkdir()
             found = backup.read(path, key, work)
             skipped += found.groups
-            owner = found.owner or OWNER_FALLBACK
+            owner = owner or found.owner
             for jid, rows in found.chats.items():
-                talker = jid.split("@")[0]
-                remark = vcard.find(talker, book) if jid.endswith("@s.whatsapp.net") else ""
-                name = remark or (f"+{talker}" if jid.endswith("@s.whatsapp.net") else talker)
-                messages = [
-                    ChatMessage(
-                        id=0,
-                        MsgSvrID=row.id,
-                        type_name=row.type_name,
-                        is_sender=int(row.from_me),
-                        talker=owner if row.from_me else talker,
-                        msg=row.text,
-                        src="",
-                        CreateTime=Timestamp(row.time),
-                        room_name=name,
-                        is_forward=row.forwarded,
-                    )
-                    for row in rows
-                ]
-                if _spoke(messages):
-                    _add(chats, Chat(name, messages, talker, remark))
-                else:
-                    skipped += 1
+                found_chats.setdefault(jid, {}).update((row.id, row) for row in rows)
+    owner = owner or OWNER_FALLBACK
+    for jid, rows_by_id in found_chats.items():
+        talker = jid.split("@")[0]
+        phone = jid.endswith("@s.whatsapp.net")
+        remark = vcard.find(talker, book) if phone else ""
+        number = f"+{talker}" if phone else talker
+        name = remark or number
+        if folder_name(name) in chats:
+            name = f"{name} ({number})"
+        messages = [
+            ChatMessage(
+                id=0,
+                MsgSvrID=row.id,
+                type_name=row.type_name,
+                is_sender=int(row.from_me),
+                talker=owner if row.from_me else talker,
+                msg=row.text,
+                src="",
+                CreateTime=Timestamp(row.time),
+                room_name=name,
+                is_forward=row.forwarded,
+            )
+            for row in sorted(rows_by_id.values(), key=lambda row: row.time)
+        ]
+        if _spoke(messages):
+            chats[folder_name(name)] = Chat(name, messages, talker, remark)
+        else:
+            skipped += 1
     return skipped
 
 
