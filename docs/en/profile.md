@@ -64,7 +64,7 @@ Open http://127.0.0.1:5175 and sign in with the shared password (see [Security](
 | Bots (`#/bots`) | Generate the token chat bots call the clone with. See [Chat bots](chatbot.md) |
 | Build portrait (`#/build`) | Check the setup, build a new portrait from your chats and follow its progress. Switch versions under Settings → Portrait versions |
 
-Your review is saved in the run's `profile_hierarchy/` directory and belongs to that run only.
+Every fact except rejected ones is used for portrait summaries, assistants and the clone, including facts still pending review. A fact you edit or add counts as adopted once saved. Your review is saved in the run's `profile_hierarchy/` directory and belongs to that run only.
 
 ## Connect personal assistants
 
@@ -72,7 +72,7 @@ Claude Code, Codex, dots, Muse, Grok Bot and other personal assistants can use y
 
 ### Read over MCP
 
-1. Approve the summaries you want to share on the Portrait summary page. Assistants only get approved summaries.
+1. Approve the summaries you want to share on the Portrait summary page. A summary you edit counts as approved once saved. Assistants only get approved summaries.
 2. On the Assistants page, choose the privacy level and the domains to share, then generate a token.
 3. Run the commands shown on the page for Claude Code or Codex. All assistants share this one token. Changes to the level and domains apply from their next call.
 

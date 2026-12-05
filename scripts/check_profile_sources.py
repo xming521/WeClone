@@ -120,7 +120,7 @@ class ProfileSourceChecks(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 200, response.text)
                 exported = client.get("/api/avatar-profile").json()
-                self.assertEqual(len(exported["facts"]), int(status == "approved"))
+                self.assertEqual(len(exported["facts"]), int(status != "rejected"))
                 fact = client.get("/api/profile").json()["facts"][0]
             edited = client.patch(
                 f"/api/facts/{fact['id']}",

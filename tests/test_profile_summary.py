@@ -213,7 +213,7 @@ def test_summaries_go_stale_when_their_rules_change(setup, monkeypatch):
     assert prompts[-2] == rules + "\n".join(STUDY)
 
 
-def test_edit_approves_and_versions_guard_changes(setup):
+def test_saving_a_change_approves_and_versions_guard_changes(setup):
     client, _, _ = setup
     generate(client, "public")
     row = summaries(client, level="public")["饮食"]
@@ -225,9 +225,7 @@ def test_edit_approves_and_versions_guard_changes(setup):
         "version": row["version"],
     }
     assert client.patch("/api/summaries", json=edit).json() == row | {"stale": False}
-    changed = client.patch(
-        "/api/summaries", json=edit | {"summary": "  爱吃辣，\n常吃火锅 ", "approve": True}
-    ).json()
+    changed = client.patch("/api/summaries", json=edit | {"summary": "  爱吃辣，\n常吃火锅 "}).json()
     assert changed == {
         "title": "标题2",
         "summary": "爱吃辣， 常吃火锅",
