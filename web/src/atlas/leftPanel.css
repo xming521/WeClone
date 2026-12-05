@@ -162,27 +162,11 @@
   }
 }
 
-/* 底部：审核进度条（wc-progress）+ 总数 + 图例 */
+/* 底部：这份画像的生成日期，点开是设置页的画像版本。审核数字在画布的审核栏上 */
 .left-bottom {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   margin-top: auto;
   padding: var(--space-3) 6px 0;
   border-top: 1px solid var(--line-1);
-}
-
-.left-bottom .wc-progress {
-  height: 4px;
-}
-
-/* 左栏只有 244px 宽：图例收紧一点，中文一行放得下，英文折成两行 */
-.left-bottom .wc-legend {
-  gap: var(--space-1) var(--space-3);
-}
-
-.left-bottom .wc-legend > li {
-  gap: var(--space-1);
 }
 
 .data-footnote {
@@ -201,11 +185,6 @@
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.data-footnote a::before {
-  content: '·';
-  margin-right: var(--space-2);
 }
 
 .data-footnote a:hover {

@@ -24,7 +24,7 @@ def setup(tmp_path, storage):
             {"name": "阅读", "items": [{"attr": "阅读偏好", "fact_indices": [2]}]},
         ]}],
         "facts": [
-            {"dim": 8, "attr": "运动偏好", "value": "喜欢跑步", "source_ids": ["s1"]},
+            {"dim": 8, "attr": "运动偏好", "value": "喜欢跑步", "source_ids": ["s1"], "sensitivity": "normal"},
             {"dim": 8, "attr": "运动偏好", "value": "喜欢游泳", "source_ids": ["s2"]},
             {"dim": 8, "attr": "阅读偏好", "value": "喜欢科幻小说", "source_ids": ["s3"]},
         ],
@@ -58,23 +58,24 @@ def edit(client, fact, **changes):
     return client.patch(f"/api/facts/{fact['id']}", json=payload)
 
 
-def test_individual_approval_export_and_snapshot_persistence(setup):
+def test_export_leaves_out_rejected_facts_and_snapshot_persists(setup):
     client, database, source = setup
     original = source.read_bytes()
-    first, second, _ = facts(client)
+    first, second, third = facts(client)
     assert first["node_id"] == second["node_id"]
-    assert client.get("/api/avatar-profile").json()["facts"] == []
+    assert len(client.get("/api/avatar-profile").json()["facts"]) == 3
     assert review(client, [first], "approved").status_code == 200
-    assert review(client, [second], "rejected").status_code == 200
+    assert review(client, [third], "rejected").status_code == 200
     avatar = client.get("/api/avatar-profile?download=true")
     assert "attachment" in avatar.headers["content-disposition"]
     assert avatar.headers["cache-control"] == "no-store"
     exported = avatar.json()
-    assert [f["value"] for f in exported["facts"]] == ["喜欢跑步"]
-    assert set(exported["sources"]) == {"s1"}
-    assert exported["dimensions"][0]["groups"][0]["items"][0]["fact_indices"] == [0]
+    assert [f["value"] for f in exported["facts"]] == ["喜欢跑步", "喜欢游泳"]
+    assert set(exported["sources"]) == {"s1", "s2"}
+    assert exported["dimensions"][0]["groups"][0]["items"][0]["fact_indices"] == [0, 1]
     assert len(exported["dimensions"][0]["groups"]) == 1
     assert "original" not in exported["facts"][0]
+    assert exported["facts"][0]["sensitivity"] == "normal"
     assert source.read_bytes() == original
     source.unlink()  # Subsequent startup must use the persisted snapshot.
     restarted = TestClient(create_app(database, source))
@@ -82,24 +83,21 @@ def test_individual_approval_export_and_snapshot_persistence(setup):
     assert facts(restarted) == facts(client)
 
 
-def test_edit_requires_review_and_keeps_original(setup):
+def test_saving_a_change_adopts_and_keeps_original(setup):
     client, _, _ = setup
     first = facts(client)[0]
-    review(client, [first], "approved")
+    review(client, [first], "rejected")
     first = facts(client)[0]
     same = edit(client, first).json()
-    assert same["status"] == "approved" and same["version"] == first["version"]
-    changed = edit(client, first, value="现在偏好徒步").json()
-    assert changed["status"] == "pending"
+    assert same["status"] == "rejected" and same["version"] == first["version"]
+    changed = edit(client, first, value="喜欢短途徒步").json()
+    assert changed["status"] == "approved"
     assert changed["original"]["value"] == "喜欢跑步"
     assert changed["source_ids"] == ["s1"]
-    assert client.get("/api/avatar-profile").json()["facts"] == []
-    approved = edit(client, changed, value="喜欢短途徒步", approve=True).json()
-    assert approved["status"] == "approved"
     assert client.get("/api/avatar-profile").json()["facts"][0]["value"] == "喜欢短途徒步"
     history = client.get(f"/api/facts/{first['id']}/history").json()
-    assert len(history) == 3
-    assert history[0]["before"]["value"] == "现在偏好徒步"
+    assert len(history) == 2
+    assert history[0]["before"]["value"] == "喜欢跑步"
     assert history[0]["after"]["value"] == "喜欢短途徒步"
 
 
@@ -137,8 +135,8 @@ def test_manual_fact_and_direct_dimension_export(setup):
     assert created.status_code == 201
     manual = created.json()
     assert manual["origin"] == "manual" and manual["source_ids"] == []
-    assert manual["status"] == "pending"
-    review(client, [manual], "approved")
+    assert manual["status"] == "approved"
+    review(client, facts(client)[:3], "rejected")
     avatar = client.get("/api/avatar-profile").json()
     assert avatar["sources"] == {}
     assert avatar["dimensions"][0]["groups"][0]["items"][0]["fact_indices"] == [0]
@@ -173,7 +171,7 @@ def test_domain_metadata_only_in_review_profile(tmp_path):
     source.write_text(json.dumps(data), encoding="utf-8")
     store = ReviewStore(tmp_path / "domains.sqlite3", source)
     assert store.profile()["domains"] == [{"name": "兴趣", "description": "B的爱好。", "topics": ["运动", "阅读"]}]
-    assert "domains" not in store.profile(approved_only=True)
+    assert "domains" not in store.profile(export=True)
 
 
 def test_invalid_snapshot_import_rolls_back(tmp_path):

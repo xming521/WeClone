@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { isDimensionId } from '../data';
 import { useProfileStore } from '../store';
 import type { EditTarget, FactDraft } from '../store';
@@ -86,7 +86,7 @@ function FactEditorDialog({ editing }: { editing: EditTarget }) {
         className="fact-editor"
         onSubmit={(event) => {
           event.preventDefault();
-          void save(draft, false);
+          void save(draft);
         }}
       >
         <h2 id={titleId}>{editing.fact ? t(($) => $.editor.editTitle) : t(($) => $.editor.addTitle)}</h2>
@@ -132,9 +132,6 @@ function FactEditorDialog({ editing }: { editing: EditTarget }) {
             </p>
           </details>
         )}
-        <p className="editor-hint">
-          <Trans i18nKey={($) => $.editor.hint} components={{ clone: <span className="wc-clone" /> }} />
-        </p>
         {error && (
           <div className="editor-error" role="alert">
             {error}
@@ -171,16 +168,8 @@ function FactEditorDialog({ editing }: { editing: EditTarget }) {
           <button type="button" className="wc-btn" disabled={busy} onClick={() => void close()}>
             {t(($) => $.common.cancel)}
           </button>
-          <button className="wc-btn" disabled={busy}>
+          <button className="wc-btn wc-btn--primary" disabled={busy}>
             {t(($) => $.common.save)}
-          </button>
-          <button
-            className="wc-btn wc-btn--adopt"
-            type="button"
-            disabled={busy || !draft.attr.trim() || !draft.value.trim() || !draft.group_id}
-            onClick={() => void save(draft, true)}
-          >
-            {t(($) => $.editor.saveApprove)}
           </button>
         </div>
       </form>

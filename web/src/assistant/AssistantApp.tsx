@@ -2,12 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { LayoutList, Lock, LockOpen } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api';
-import { LogoutButton } from '../Auth';
-import { AppBrand, BrandMark } from '../BrandMark';
-import { BuildIndicator } from '../build/BuildIndicator';
-import { LanguageSwitch } from '../LanguageSwitch';
-import { SettingsLink } from '../settings/SettingsLink';
-import { ModeSwitch } from '../ModeSwitch';
+import { BrandMark } from '../BrandMark';
+import { PageTopbar } from '../settings/PageTopbar';
 import { confirm } from '../feedback/confirm';
 import '../summary/summary.css';
 import { CopyField, LevelSwitch, TokenCard, moment, type TokenState } from './accessParts';
@@ -169,37 +165,11 @@ export function AssistantApp() {
 
   return (
     <div className="summary-page">
-      <header className="summary-topbar">
-        <div className="topbar-leading">
-          <AppBrand />
-          <ModeSwitch mode="assistant" />
-          <div className="topbar-heading">
-            <span className="topbar-divider">/</span>{' '}
-            <strong>
-              {view.token
-                ? t(($) => $.assistant.connected, { level: t(($) => $.assistant.levels[view.level].label) })
-                : t(($) => $.assistant.noToken)}
-            </strong>
-          </div>
-        </div>
-        <div className="topbar-actions">
-          <BuildIndicator />
-          <LanguageSwitch />
-          <SettingsLink />
-          <LogoutButton />
-        </div>
-      </header>
+      <PageTopbar mode="assistant" />
       <main className="summary-main assistant-main">
         <section className="summary-intro">
-          <h1>{t(($) => $.assistant.title)}</h1>
+          <h1>{t(($) => $.modes.assistant)}</h1>
           <p>{t(($) => $.assistant.intro)}</p>
-          <p className="assistant-address">
-            <Trans
-              i18nKey={view.encrypted ? ($) => $.assistant.address : ($) => $.assistant.addressPlaintext}
-              values={{ url: view.mcp_url }}
-              components={{ code: <code /> }}
-            />
-          </p>
           <p className="assistant-note">
             <LayoutList size={14} strokeWidth={1.8} aria-hidden="true" />
             <span>
@@ -359,7 +329,11 @@ export function AssistantApp() {
                 />
               </div>
               <p className="summary-hint">
-                <Trans i18nKey={($) => $.assistant.setup.other} components={{ code: <code /> }} />
+                <Trans
+                  i18nKey={($) => $.assistant.setup.other}
+                  values={{ url: view.mcp_url }}
+                  components={{ code: <code /> }}
+                />
               </p>
               <CopyField label={t(($) => $.access.token.title)} text={created} />
               <button className="wc-btn assistant-done" type="button" onClick={() => setCreated('')}>

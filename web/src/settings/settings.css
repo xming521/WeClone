@@ -262,6 +262,23 @@
   border-top: 1px solid var(--line-1);
 }
 
+.settings-model__advanced {
+  border-top: 1px solid var(--line-1);
+}
+
+.settings-model__advanced > summary {
+  width: fit-content;
+  padding: var(--space-3) 0;
+  color: var(--ink-2);
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+.settings-model__advanced > .settings-model__fields {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .settings-model__wide {
   grid-column: 1 / -1;
 }

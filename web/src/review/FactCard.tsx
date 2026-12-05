@@ -33,6 +33,8 @@ export function FactCard({
   const meta = [dimensionName, fact.origin === 'manual' && t(($) => $.review.fact.manual)].filter(Boolean).join(' · ');
   const status = MARK_STATUS[fact.status];
   const latest = latestSourceTime(fact, sources)?.slice(0, 10);
+  // What extraction first wrote is worth showing only once it differs from the card.
+  const edited = fact.original.attr !== fact.attr || fact.original.value !== fact.value;
   return (
     <article
       className="wc-memory fact-card"
@@ -100,16 +102,20 @@ export function FactCard({
           <span className="evidence-label">
             {fact.origin === 'manual'
               ? t(($) => $.review.fact.initial)
-              : t(($) => $.review.fact.evidence, { count: fact.source_ids.length })}
+              : edited
+                ? t(($) => $.review.fact.evidenceEdited, { count: fact.source_ids.length })
+                : t(($) => $.review.fact.evidence, { count: fact.source_ids.length })}
           </span>
           {latest && <time dateTime={latest}>{t(($) => $.review.fact.latest, { date: latest })}</time>}
           <ChevronRight className="evidence-chevron" size={14} strokeWidth={1.8} aria-hidden="true" />
         </summary>
         <div className="evidence-items">
-          <div className="evidence-item">
-            <strong>{fact.original.attr}</strong>
-            <p>{displayProfileText(fact.original.value)}</p>
-          </div>
+          {(edited || fact.origin === 'manual') && (
+            <div className="evidence-item">
+              <strong>{fact.original.attr}</strong>
+              <p>{displayProfileText(fact.original.value)}</p>
+            </div>
+          )}
           {fact.source_ids.map((id, index) => {
             const source = sources?.[id];
             const label = t(($) => $.review.fact.source, { n: index + 1 });

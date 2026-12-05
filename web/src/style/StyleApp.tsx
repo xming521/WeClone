@@ -7,6 +7,7 @@ import { LogoutButton } from '../Auth';
 import { AppBrand, BrandMark } from '../BrandMark';
 import { BuildIndicator } from '../build/BuildIndicator';
 import { LanguageSwitch } from '../LanguageSwitch';
+import { PageEmpty } from '../settings/PageTopbar';
 import { SettingsLink } from '../settings/SettingsLink';
 import { ModeSwitch } from '../ModeSwitch';
 import { BubbleField } from './BubbleField';
@@ -26,8 +27,8 @@ export function StyleApp() {
   const { t } = useTranslation();
   const [data, setData] = useState<StyleInput | null>(null);
   const [error, setError] = useState('');
-  // A run without a style, or no run at all, is fixed by a build.
-  const [buildable, setBuildable] = useState(false);
+  // A run without a style, or no run at all: there is nothing wrong, only a build to make.
+  const [missing, setMissing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useState<TraitGroupId | null>(null);
 
@@ -41,7 +42,7 @@ export function StyleApp() {
       .catch((reason: Error) => {
         if (!live) return;
         setError(reason.message);
-        setBuildable(['style_missing', 'profile_missing'].includes(errorCode(reason) ?? ''));
+        setMissing(['style_missing', 'profile_missing'].includes(errorCode(reason) ?? ''));
       });
     return () => {
       live = false;
@@ -58,21 +59,23 @@ export function StyleApp() {
     return () => window.removeEventListener('keydown', close);
   }, []);
 
+  if (error && missing)
+    return (
+      <PageEmpty mode="style" title={t(($) => $.style.missing.title)} hint={t(($) => $.style.missing.hint)}>
+        <a className="wc-btn wc-btn--primary" href="#/build">
+          {t(($) => $.app.empty.build)}
+        </a>
+      </PageEmpty>
+    );
   if (error)
     return (
       <div className="load-state">
         <BrandMark />
         <h1>{t(($) => $.style.loadFailed)}</h1>
         <p>{error}</p>
-        {buildable ? (
-          <a className="wc-btn wc-btn--primary" href="#/build">
-            {t(($) => $.app.empty.build)}
-          </a>
-        ) : (
-          <a className="wc-btn wc-btn--primary" href="#/">
-            {t(($) => $.style.back)}
-          </a>
-        )}
+        <a className="wc-btn wc-btn--primary" href="#/">
+          {t(($) => $.style.back)}
+        </a>
       </div>
     );
   if (!data)

@@ -57,6 +57,7 @@ WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工
 
 ## 📰 近期更新
 
+- [26/12/05] 数据源增加 WhatsApp，支持手机导出的聊天和 Android 完整备份。WhatsApp 和 Telegram 聊天记录都可以在网页上传
 - [26/11/03] 人生画像：`build-profile` 一条命令完成画像抽取、整理与板块总结，并在网页上逐条审核
 - [26/11/03] 助手接入：通过 MCP 向 Claude Code、Codex 等个人助手提供人生画像
 - [26/11/03] 数据默认加密存储，聊天机器人通过令牌调用分身
@@ -70,7 +71,7 @@ WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工
 | 平台 | 文字 | 图片 | 语音 | 视频 | 动画表情 | 链接（分享） | 引用 | 转发 | 位置 | 文件 |
 |------|------|------|------|------|----------|-----------|------|------|------|------|
 | Telegram | ✅ | ✅ | ❌ | ❌ | ⚠️ 转为 Emoji | ❌ | ❌ | ✅ | ✅ | ❌ |
-| WhatsApp | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 |
+| WhatsApp | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ 仅完整备份 | ❌ | ❌ |
 | Discord | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 |
 | Slack | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 | 🚧 |
 
@@ -94,7 +95,7 @@ cp settings.template.jsonc settings.jsonc
 
 ### 2. 准备数据
 
-目前支持 Telegram 聊天记录：用 Telegram Desktop 以 JSON 格式导出，把 `ChatExport_*` 文件夹放进 `dataset/telegram/`，在 `settings.jsonc` 中把 `platform` 设为 `telegram`，并在 `telegram_args.my_id` 填写你的用户 ID。其他平台的聊天记录可以转换成通用 CSV 格式，放进 `dataset/csv/`。详见[准备数据](docs/zh/data.md)。
+目前支持 Telegram 和 WhatsApp 聊天记录。Telegram 用 Telegram Desktop 以 JSON 格式导出；WhatsApp 可以在手机上逐个导出聊天，也可以用 Android 的完整备份。导出后在网页的「构建画像」页上传即可。其他平台的聊天记录转换成通用 CSV 格式后也能上传。导出方法和命令行用法见[准备数据](docs/zh/data.md)。
 
 ### 3. 绘制人生画像，接入个人助手
 
@@ -147,7 +148,7 @@ weclone-cli server --inference --port 8005   # 启动 OpenAI 兼容接口
 | 文档 | 内容 |
 |---|---|
 | [安装与配置](docs/zh/installation.md) | 按用途安装、模型后端、语言风格与微调依赖 |
-| [准备数据](docs/zh/data.md) | 支持的数据源、Telegram 导出、通用 CSV 格式 |
+| [准备数据](docs/zh/data.md) | 支持的数据源、Telegram 和 WhatsApp 导出、通用 CSV 格式 |
 | [人生画像与助手接入](docs/zh/profile.md) | build-profile、网页审核、画像总结、MCP |
 | [微调分身](docs/zh/finetune.md) | 硬件、模型下载、训练数据、训练与推理 |
 | [接入聊天机器人](docs/zh/chatbot.md) | 机器人令牌、AstrBot、LangBot |

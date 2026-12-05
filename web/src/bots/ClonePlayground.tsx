@@ -91,69 +91,76 @@ export function ClonePlayground({ inference }: { inference: boolean }) {
           <MessageCircle size={18} strokeWidth={1.8} aria-hidden="true" />
           {t(($) => $.bots.playground.title)}
         </h2>
-        <button
-          type="button"
-          className="wc-btn wc-btn--ghost wc-btn--sm"
-          disabled={!messages.length || streaming}
-          onClick={() => {
-            setMessages([]);
-            setError('');
-          }}
-        >
-          <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
-          {t(($) => $.bots.playground.restart)}
-        </button>
-      </div>
-      <p className="summary-hint">
-        {inference ? t(($) => $.bots.playground.hint) : t(($) => $.bots.playground.unavailable)}
-      </p>
-      <div className="wc-thread playground-thread" ref={threadRef} aria-live="polite">
-        {!messages.length && <p className="playground-empty">{t(($) => $.bots.playground.empty)}</p>}
-        {messages.map((message, index) => (
-          <div
-            key={index}
-            className={message.role === 'assistant' ? 'wc-bubble playground-clone' : 'wc-bubble'}
-            data-from={message.role === 'assistant' ? 'other' : 'you'}
-          >
-            {message.content ||
-              (streaming && index === messages.length - 1 && (
-                <span className="playground-typing">{t(($) => $.bots.playground.typing)}</span>
-              ))}
-          </div>
-        ))}
-      </div>
-      {error && (
-        <p className="wc-field__hint" data-tone="danger" role="alert">
-          {error}
-        </p>
-      )}
-      <form className="playground-form" onSubmit={(event) => void send(event)}>
-        <div className="wc-input">
-          <textarea
-            rows={2}
-            value={draft}
-            disabled={!inference}
-            placeholder={t(($) => $.bots.playground.placeholder)}
-            aria-label={t(($) => $.bots.playground.placeholder)}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter sends, Shift+Enter starts a new line; Enter that confirms an input method's text does neither.
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) void send(event);
+        {inference && (
+          <button
+            type="button"
+            className="wc-btn wc-btn--ghost wc-btn--sm"
+            disabled={!messages.length || streaming}
+            onClick={() => {
+              setMessages([]);
+              setError('');
             }}
-          />
-        </div>
-        {streaming ? (
-          <button type="button" className="wc-btn" onClick={() => controller?.abort()}>
-            <Square size={13} strokeWidth={1.8} aria-hidden="true" />
-            {t(($) => $.bots.playground.stop)}
-          </button>
-        ) : (
-          <button type="submit" className="wc-btn wc-btn--primary" disabled={!inference || !draft.trim()}>
-            <Send size={13} strokeWidth={1.8} aria-hidden="true" />
-            {t(($) => $.bots.playground.send)}
+          >
+            <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
+            {t(($) => $.bots.playground.restart)}
           </button>
         )}
-      </form>
+      </div>
+      {inference ? (
+        <>
+          <p className="summary-hint">{t(($) => $.bots.playground.hint)}</p>
+          <div className="wc-thread playground-thread" ref={threadRef} aria-live="polite">
+            {!messages.length && <p className="playground-empty">{t(($) => $.bots.playground.empty)}</p>}
+            {messages.map((message, index) => (
+              <div
+                key={index}
+                className={message.role === 'assistant' ? 'wc-bubble playground-clone' : 'wc-bubble'}
+                data-from={message.role === 'assistant' ? 'other' : 'you'}
+              >
+                {message.content ||
+                  (streaming && index === messages.length - 1 && (
+                    <span className="playground-typing">{t(($) => $.bots.playground.typing)}</span>
+                  ))}
+              </div>
+            ))}
+          </div>
+          {error && (
+            <p className="wc-field__hint" data-tone="danger" role="alert">
+              {error}
+            </p>
+          )}
+          <form className="playground-form" onSubmit={(event) => void send(event)}>
+            <div className="wc-input">
+              <textarea
+                rows={2}
+                value={draft}
+                disabled={!inference}
+                placeholder={t(($) => $.bots.playground.placeholder)}
+                aria-label={t(($) => $.bots.playground.placeholder)}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter sends, Shift+Enter starts a new line; Enter that confirms an input method's text does neither.
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) void send(event);
+                }}
+              />
+            </div>
+            {streaming ? (
+              <button type="button" className="wc-btn" onClick={() => controller?.abort()}>
+                <Square size={13} strokeWidth={1.8} aria-hidden="true" />
+                {t(($) => $.bots.playground.stop)}
+              </button>
+            ) : (
+              <button type="submit" className="wc-btn wc-btn--primary" disabled={!inference || !draft.trim()}>
+                <Send size={13} strokeWidth={1.8} aria-hidden="true" />
+                {t(($) => $.bots.playground.send)}
+              </button>
+            )}
+          </form>
+        </>
+      ) : (
+        // The page says above why the model is missing; an empty thread and box would only invite a message.
+        <p className="summary-hint">{t(($) => $.bots.playground.unavailable)}</p>
+      )}
     </section>
   );
 }

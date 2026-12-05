@@ -33,7 +33,8 @@ export function ReviewPanel() {
       <div className="review-list-toolbar">
         <ReviewFilter value={view} counts={{ all: all.length, ...counts }} onChange={setView} />
         <SortSelect value={sort} onChange={setSort} />
-        <span>{t(($) => $.review.list.count, { count: facts.length })}</span>
+        {/* The status filter shows its own count; this one tells what the privacy filter leaves of it. */}
+        {facts.length < scoped.length && <span>{t(($) => $.review.list.count, { count: facts.length })}</span>}
       </div>
       <PrivacyFilter facts={scoped} value={privacy} onToggle={togglePrivacy} />
       <ReviewList key={`${selectedId}:${view}:${privacy.join()}:${sort}`} facts={facts} />

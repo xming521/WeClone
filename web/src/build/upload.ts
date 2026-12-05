@@ -6,21 +6,40 @@ export interface Picked {
   file: File;
 }
 
+/** Where uploaded chats come from: an app whose files the server reads, or chat folders in the generic CSV format. */
+export type Source = 'whatsapp' | 'telegram' | 'csv';
+
 export interface UploadResult {
   chats: number;
+  /** App chats left out: of a full backup or account export the group chats, and chats you wrote no text in. */
+  skipped: number;
+  /** The uploaded chats of each source, this upload's and the ones it left in place. */
+  sources: Partial<Record<Source, number>>;
 }
+
+/** What the server reads WhatsApp chats from: exported chats, a backup, and the address book that names contacts. */
+const WHATSAPP = ['.txt', '.crypt15', '.vcf'];
+/** What the server reads Telegram chats from: an export's one JSON file. */
+const TELEGRAM = 'result.json';
 
 function hidden(name: string): boolean {
   return name.startsWith('.') || name === '__MACOSX';
 }
 
 /** Whether the server keeps the file at this path, by the rule the server applies again: the files a chat folder
- * is read from, and zips, which it opens. Files hidden by the system or an archiver are left out. */
+ * is read from, the apps' files, and zips, which it opens. Files hidden by the system or an archiver are left out. */
 export function uploadable(path: string): boolean {
   const parts = path.split(/[\\/]/).filter(Boolean);
   const name = parts.at(-1);
   if (!name || parts.some(hidden)) return false;
-  return name === 'users.json' || name.endsWith('.csv') || name.toLowerCase().endsWith('.zip');
+  const lower = name.toLowerCase();
+  return (
+    name === 'users.json' ||
+    name.endsWith('.csv') ||
+    lower.endsWith('.zip') ||
+    lower === TELEGRAM ||
+    WHATSAPP.some((suffix) => lower.endsWith(suffix))
+  );
 }
 
 /** The files of an input, the ones of a picked folder with their path in it. */

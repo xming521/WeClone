@@ -1,5 +1,5 @@
 import { Layers, ListChecks } from 'lucide-react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { Tip } from '../atlas/IconButton';
 import { useProfileStore } from '../store';
 import { MARK_STATUS, REVIEW_VIEWS } from './status';
@@ -30,17 +30,11 @@ export function ReviewBar() {
         </div>
         {REVIEW_VIEWS.map((view, index, views) => {
           const label = t(($) => $.review.status[view]);
-          // The adopted tip names the clone's portrait, which carries the clone dot.
+          // Every exit leaves out only rejected facts, so the rejected tip states the one rule.
           const tip =
-            view === 'approved' ? (
-              <Trans
-                i18nKey={($) => $.review.bookmarkCloneTip}
-                values={{ label, count: counts[view] }}
-                components={{ clone: <span className="wc-clone" /> }}
-              />
-            ) : (
-              t(($) => $.review.bookmarkTip, { label, count: counts[view] })
-            );
+            view === 'rejected'
+              ? t(($) => $.review.bookmarkRejectedTip, { label, count: counts[view] })
+              : t(($) => $.review.bookmarkTip, { label, count: counts[view] });
           return (
             <Tip key={view} side="right" align="center" content={tip}>
               <button

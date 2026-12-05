@@ -78,7 +78,6 @@ class FactWrite(BaseModel):
     value: str
     attr: str
     group_id: str
-    approve: bool = False
 
     @field_validator("value", "attr")
     @classmethod
@@ -271,7 +270,7 @@ class ReviewStore:
                     request.value,
                     encode(original),
                     "manual",
-                    "approved" if request.approve else "pending",
+                    "approved",
                 ),
             )
             return self.record(db, fact_id, "create", None)
@@ -282,9 +281,8 @@ class ReviewStore:
             before = self.fact(db, fact_id)
             if before["version"] != request.version:
                 raise ApiError(409, "fact_changed", "记录已被修改，请刷新数据后核对并重试")
-            changed = any(before[key] != getattr(request, key) for key in ("value", "attr", "group_id"))
-            status = "approved" if request.approve else "pending" if changed else before["status"]
-            if not changed and status == before["status"]:
+            # What the owner writes is checked by the owner, so saving a change adopts the fact.
+            if all(before[key] == getattr(request, key) for key in ("value", "attr", "group_id")):
                 return before
             node_id = self.attribute(db, request)
             db.execute(
@@ -292,7 +290,7 @@ class ReviewStore:
                 (
                     node_id,
                     request.value,
-                    status,
+                    "approved",
                     fact_id,
                 ),
             )
@@ -363,7 +361,8 @@ class ReviewStore:
         # Demo profiles carry their message counts beside the facts.
         return profile_intro({**profile, "_demo": snapshot.get("_demo")})
 
-    def profile(self, approved_only=False):
+    def profile(self, export=False):
+        """The whole review state, or with `export` the facts the owner did not reject, for other programs."""
         with self.connect() as db:
             db.execute("BEGIN")
             snapshot = db.execute("SELECT * FROM snapshot").fetchone()
@@ -373,7 +372,7 @@ class ReviewStore:
                 self.fact(db, row["id"])
                 for row in db.execute(
                     "SELECT id FROM facts"
-                    + (" WHERE status='approved'" if approved_only else "")
+                    + (" WHERE status!='rejected'" if export else "")
                     + " ORDER BY rowid"
                 )
             ]
@@ -391,7 +390,7 @@ class ReviewStore:
                 items = [
                     result for child in children.get(node["id"], []) if (result := expand(child)) is not None
                 ]
-                if approved_only and not items:
+                if export and not items:
                     return None
                 return {"id": node["id"], "name": node["name"], "items": items}
 
@@ -408,13 +407,18 @@ class ReviewStore:
                     dimensions.append({"dim": node["dim"], "name": node["name"], "groups": groups})
             used = {sid for fact in facts for sid in fact["source_ids"]}
             sources = {sid: source_data["sources"][sid] for sid in used if sid in source_data["sources"]}
-            if approved_only:
+            if export:
+                # Unreviewed facts go out too, so the privacy level goes with them for the reader to filter on.
                 facts = [
-                    {key: fact[key] for key in ("id", "dim", "attr", "value", "source_ids", "origin")}
+                    {
+                        key: fact[key]
+                        for key in ("id", "dim", "attr", "value", "source_ids", "origin", "sensitivity")
+                        if key in fact
+                    }
                     for fact in facts
                 ]
             result = {"dimensions": dimensions, "facts": facts, "sources": sources}
-            if not approved_only:
+            if not export:
                 result["locations"] = [node for node in nodes if node["kind"] != "attribute"]
                 result["snapshot_sha256"] = snapshot["sha256"]
                 # Each dimension is grouped by domain, then topic. The domain view of the review UI
@@ -559,7 +563,7 @@ def create_app(
     @app.get("/api/avatar-profile")
     def avatar(download: bool = False):
         headers = {"Content-Disposition": 'attachment; filename="avatar_profile.json"'} if download else {}
-        return JSONResponse(runs.store().profile(approved_only=True), headers=headers)
+        return JSONResponse(runs.store().profile(export=True), headers=headers)
 
     @app.get("/api/facts/{fact_id}/history")
     def history(fact_id: str):

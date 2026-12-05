@@ -79,7 +79,7 @@ export function ProfileActions() {
           }}
         >
           <div className="fact-editor export-confirm">
-            <h2 id={titleId}>{t(($) => $.export.title)}</h2>
+            <h2 id={titleId}>{t(($) => $.export.action)}</h2>
             <p id={descriptionId}>
               <Trans
                 i18nKey={($) => $.export.confirm}

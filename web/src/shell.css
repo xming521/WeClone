@@ -285,6 +285,11 @@
   font: var(--text-hero);
 }
 
+/* Signing in has no hint under the title: the field keeps the same distance from it. */
+.auth-title + .wc-field {
+  margin-top: var(--space-4);
+}
+
 .auth-hint {
   margin: 0 0 var(--space-5);
   color: var(--ink-3);
@@ -334,6 +339,18 @@
   padding: 0 var(--space-6);
   color: var(--ink-1);
   text-align: center;
+}
+
+/* Under a topbar, the state fills what is left of the window. */
+.page-empty {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.page-empty > .load-state {
+  flex: 1;
+  height: auto;
 }
 
 .load-state > .brand-mark {

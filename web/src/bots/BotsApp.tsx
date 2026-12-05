@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api';
-import { LogoutButton } from '../Auth';
-import { AppBrand, BrandMark } from '../BrandMark';
-import { BuildIndicator } from '../build/BuildIndicator';
-import { LanguageSwitch } from '../LanguageSwitch';
-import { SettingsLink } from '../settings/SettingsLink';
-import { ModeSwitch } from '../ModeSwitch';
+import { BrandMark } from '../BrandMark';
+import { PageTopbar } from '../settings/PageTopbar';
 import { CopyField, TokenCard, type TokenState } from '../assistant/accessParts';
 import { confirm } from '../feedback/confirm';
 import { ClonePlayground } from './ClonePlayground';
@@ -105,33 +101,11 @@ export function BotsApp() {
 
   return (
     <div className="summary-page">
-      <header className="summary-topbar">
-        <div className="topbar-leading">
-          <AppBrand />
-          <ModeSwitch mode="bots" />
-          <div className="topbar-heading">
-            <span className="topbar-divider">/</span>{' '}
-            <strong>{view.token ? t(($) => $.bots.connected) : t(($) => $.assistant.noToken)}</strong>
-          </div>
-        </div>
-        <div className="topbar-actions">
-          <BuildIndicator />
-          <LanguageSwitch />
-          <SettingsLink />
-          <LogoutButton />
-        </div>
-      </header>
+      <PageTopbar mode="bots" />
       <main className="summary-main assistant-main">
         <section className="summary-intro">
-          <h1>{t(($) => $.bots.title)}</h1>
+          <h1>{t(($) => $.modes.bots)}</h1>
           <p>{t(($) => $.bots.intro)}</p>
-          <p className="assistant-address">
-            <Trans i18nKey={($) => $.bots.address} values={{ url: view.api_url }} components={{ code: <code /> }} />
-          </p>
-          <p className="summary-hint">
-            {t(($) => $.bots.tokenLife)}
-            {view.encrypted && t(($) => $.bots.encrypted)}
-          </p>
           {!view.inference && (
             <p className="assistant-strip clone" role="status">
               <span className="wc-clone" aria-hidden="true" />
@@ -179,6 +153,7 @@ export function BotsApp() {
                   }}
                 />
               </p>
+              {view.encrypted && <p className="summary-hint">{t(($) => $.bots.guard)}</p>}
               <button className="wc-btn assistant-done" type="button" onClick={() => setCreated('')}>
                 {t(($) => $.assistant.setup.done)}
               </button>

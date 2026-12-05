@@ -213,7 +213,6 @@ class SummaryEdit(BaseModel):
     title: str
     summary: str
     version: int = Field(ge=1)
-    approve: bool = False
 
     @field_validator("title", "summary")
     @classmethod
@@ -392,20 +391,17 @@ class SummaryStore:
             raise ApiError(409, "summary_changed", "总结已被修改，请刷新后核对并重试")
         if row["input_sha256"] != current.get(request.domain):
             raise ApiError(409, "summary_stale", "这个板块的画像或总结规则有变动，请先重新生成总结")
-        changed = (request.title, request.summary) != (row["title"], row["summary"])
-        status = "approved" if request.approve else "pending" if changed else row["status"]
-        if not changed and status == row["status"]:
+        # What the owner writes is checked by the owner, so saving a change approves the summary.
+        if (request.title, request.summary) == (row["title"], row["summary"]):
             return public_row(row, False)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             updated = db.execute(
-                "UPDATE domain_summaries SET title=?,summary=?,origin=?,status=?,at=?,version=version+1 "
-                "WHERE level=? AND domain=? AND version=?",
+                "UPDATE domain_summaries SET title=?,summary=?,origin='edited',status='approved',at=?,"
+                "version=version+1 WHERE level=? AND domain=? AND version=?",
                 (
                     request.title,
                     request.summary,
-                    "edited" if changed else row["origin"],
-                    status,
                     now(),
                     request.level,
                     request.domain,
