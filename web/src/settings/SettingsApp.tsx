@@ -258,7 +258,14 @@ export function SettingsApp() {
                     : t(($) => $.settings.security.plaintextState)}
                 </span>
               </Row>
-              <Row label={t(($) => $.settings.session.title)} hint={t(($) => $.settings.session.hint)}>
+              <Row
+                label={t(($) => $.settings.session.title)}
+                hint={
+                  status.storage_mode === 'encrypted'
+                    ? t(($) => $.settings.session.hintEncrypted)
+                    : t(($) => $.settings.session.hint)
+                }
+              >
                 <div className="wc-seg" role="radiogroup" aria-label={t(($) => $.settings.session.title)}>
                   {sessions.map((seconds) => (
                     <button

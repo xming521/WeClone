@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ClipboardCopy, EyeOff, PencilLine, Sparkles, Undo2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import { api } from '../api';
+import { api, errorCode } from '../api';
 import { LevelSwitch } from '../assistant/accessParts';
-import { LogoutButton } from '../Auth';
-import { AppBrand, BrandMark } from '../BrandMark';
-import { BuildIndicator } from '../build/BuildIndicator';
-import { LanguageSwitch } from '../LanguageSwitch';
-import { SettingsLink } from '../settings/SettingsLink';
-import { ModeSwitch } from '../ModeSwitch';
+import { BrandMark } from '../BrandMark';
+import { PageEmpty, PageTopbar } from '../settings/PageTopbar';
 import { confirm } from '../feedback/confirm';
 import { ErrorDetails } from '../feedback/ErrorDetails';
 import { SUMMARY_LEVELS, stateCounts, summaryState } from './summaryState';
@@ -33,7 +29,7 @@ function SummaryEditor({
   limits: SummaryView['limits'];
   busy: boolean;
   onCancel: () => void;
-  onSave: (title: string, text: string, approve: boolean) => void;
+  onSave: (title: string, text: string) => void;
 }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState(summary.title);
@@ -48,7 +44,7 @@ function SummaryEditor({
       className="summary-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        if (valid) onSave(title, text, true);
+        if (valid) onSave(title, text);
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onCancel();
@@ -71,16 +67,8 @@ function SummaryEditor({
         <button className="wc-btn wc-btn--ghost wc-btn--sm" type="button" onClick={onCancel}>
           {t(($) => $.common.cancel)}
         </button>
-        <button
-          className="wc-btn wc-btn--sm"
-          type="button"
-          disabled={!valid || busy}
-          onClick={() => onSave(title, text, false)}
-        >
+        <button className="wc-btn wc-btn--primary wc-btn--sm" type="submit" disabled={!valid || busy}>
           {t(($) => $.common.save)}
-        </button>
-        <button className="wc-btn wc-btn--sm" type="submit" disabled={!valid || busy}>
-          {t(($) => $.summary.editor.saveApprove)}
         </button>
       </div>
     </form>
@@ -121,7 +109,7 @@ function SummaryCard({
   editing: boolean;
   onEdit: () => void;
   onCancel: () => void;
-  onSave: (title: string, text: string, approve: boolean) => void;
+  onSave: (title: string, text: string) => void;
   onStatus: (status: SummaryStatus) => void;
 }) {
   const { t } = useTranslation();
@@ -151,9 +139,7 @@ function SummaryCard({
           {state === 'stale' && <p className="summary-note">{t(($) => $.summary.card.stale)}</p>}
         </div>
       ) : (
-        <p className="summary-placeholder">
-          {state === 'empty' ? empty : state === 'missing' ? t(($) => $.summary.card.missing) : undefined}
-        </p>
+        state === 'empty' && <p className="summary-placeholder">{empty}</p>
       )}
       {summary && !editing && state !== 'empty' && (
         <div className="summary-actions">
@@ -192,6 +178,8 @@ export function SummaryApp() {
   const [level, setLevel] = useState<SummaryLevel>('full');
   const [view, setView] = useState<SummaryView | null>(null);
   const [error, setError] = useState('');
+  // No portrait yet: nothing went wrong, there is only a build to make.
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState<'' | 'generate' | 'save'>('');
   const [editing, setEditing] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -204,7 +192,9 @@ export function SummaryApp() {
       const next = await api.get<SummaryView>(`summaries?level=${level}`);
       if (ticket === sequence.current) setView(next);
     } catch (reason) {
-      if (ticket === sequence.current) setError((reason as Error).message);
+      if (ticket !== sequence.current) return;
+      setError((reason as Error).message);
+      setMissing(errorCode(reason) === 'profile_missing');
     }
   }, [level]);
 
@@ -242,14 +232,14 @@ export function SummaryApp() {
     );
   }
 
-  function save(item: SummaryDomain, title: string, summary: string, approve: boolean) {
+  /** Saving a change approves the summary: the owner wrote it. */
+  function save(item: SummaryDomain, title: string, summary: string) {
     void run('save', async () => {
       await api.patch('summaries', {
         level,
         domain: item.domain,
         title,
         summary,
-        approve,
         version: item.summary!.version,
       });
       setEditing(null);
@@ -281,6 +271,14 @@ export function SummaryApp() {
     window.setTimeout(() => setCopied(false), 1600);
   }
 
+  if (!view && missing)
+    return (
+      <PageEmpty mode="summary" title={t(($) => $.app.empty.title)} hint={t(($) => $.summary.noProfile)}>
+        <a className="wc-btn wc-btn--primary" href="#/build">
+          {t(($) => $.app.empty.build)}
+        </a>
+      </PageEmpty>
+    );
   if (!view && error)
     return (
       <div className="load-state">
@@ -307,35 +305,12 @@ export function SummaryApp() {
 
   return (
     <div className="summary-page">
-      <header className="summary-topbar">
-        <div className="topbar-leading">
-          <AppBrand />
-          <ModeSwitch mode="summary" />
-          <div className="topbar-heading">
-            <span className="topbar-divider">/</span>{' '}
-            <strong>{t(($) => $.summary.domains, { count: view.domains.length })}</strong>
-          </div>
-        </div>
-        <div className="topbar-actions">
-          <BuildIndicator />
-          <LanguageSwitch />
-          <SettingsLink />
-          <LogoutButton />
-        </div>
-      </header>
+      <PageTopbar mode="summary" />
       <main className="summary-main">
         <section className="summary-intro">
-          <h1>{t(($) => $.summary.title)}</h1>
+          <h1>{t(($) => $.modes.summary)}</h1>
           <p>
-            <Trans
-              i18nKey={($) => $.summary.intro.use}
-              components={{ a: <a className="wc-link" href="#/assistant" /> }}
-            />
-          </p>
-          <p>
-            {level === 'full' ? t(($) => $.summary.intro.full) : t(($) => $.summary.intro.short)}
-            {t(($) => $.common.sentenceSeparator)}
-            {t(($) => $.summary.intro.review)}
+            <Trans i18nKey={($) => $.summary.intro} components={{ a: <a className="wc-link" href="#/assistant" /> }} />
           </p>
           <div className="summary-toolbar">
             <LevelSwitch
@@ -385,6 +360,7 @@ export function SummaryApp() {
               })}
             </span>
           </div>
+          <p className="summary-hint">{t(($) => $.summary.levels[level === 'full' ? 'full' : 'short'])}</p>
           {generating ? (
             <p className="summary-hint">{t(($) => $.summary.generatingHint)}</p>
           ) : (
@@ -418,7 +394,7 @@ export function SummaryApp() {
                 editing={editing === item.domain}
                 onEdit={() => setEditing(item.domain)}
                 onCancel={() => setEditing(null)}
-                onSave={(title, text, approve) => save(item, title, text, approve)}
+                onSave={(title, text) => save(item, title, text)}
                 onStatus={(status) => review([item], status)}
               />
             ))}

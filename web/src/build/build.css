@@ -680,6 +680,96 @@
   border-top: 0;
 }
 
+/* The sources of chats, a tile each with the app's mark in its colours and the chats uploaded from it, picked like
+   the purposes; the box under them says what the picked one's files are. */
+.build-upload-group {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.build-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.build-source {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  transition:
+    border-color var(--wc-t1) var(--wc-ease),
+    box-shadow var(--wc-t2) var(--wc-ease);
+}
+
+.build-source:hover {
+  border-color: var(--line-2);
+}
+
+.build-source:has(input:checked) {
+  border-color: var(--you);
+  box-shadow:
+    0 0 0 1px var(--you),
+    var(--shadow-1);
+}
+
+.build-source:has(input:focus-visible) {
+  box-shadow:
+    0 0 0 1px var(--you),
+    var(--focus-ring);
+}
+
+.build-source__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--sunken);
+  color: var(--ink-2);
+}
+
+/* The apps' brand colours (Simple Icons). */
+.build-source[data-source='whatsapp'] .build-source__icon {
+  background: rgba(37, 211, 102, 0.12);
+  color: #25d366;
+}
+
+.build-source[data-source='telegram'] .build-source__icon {
+  background: rgba(38, 165, 228, 0.12);
+  color: #26a5e4;
+}
+
+.build-source__name {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-1);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+.build-source__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--adopt);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+@media (max-width: 650px) {
+  .build-sources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Picked files go up from here; dropped ones anywhere on it. With no chats yet it is the step's one task. */
 .build-upload {
   display: flex;
@@ -728,6 +818,8 @@
 
 .build-upload[data-empty] {
   flex-direction: column;
+  /* In a column a part across the box would start a column of its own. */
+  flex-wrap: nowrap;
   justify-content: center;
   gap: var(--space-3);
   min-height: 200px;
@@ -767,6 +859,63 @@
   margin: 0;
 }
 
+/* What an app's upload asks before its chats are placed, across the box under its buttons. */
+.build-upload__ask {
+  display: grid;
+  flex: 1 0 100%;
+  gap: var(--space-3);
+  width: 100%;
+  /* Wide enough for the whole key. */
+  max-width: 640px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-1);
+  text-align: left;
+}
+
+.build-upload[data-empty] .build-upload__ask {
+  flex: none;
+  margin-inline: auto;
+}
+
+.build-upload[data-empty] .build-upload__state {
+  flex: none;
+}
+
+.build-upload__ask p {
+  margin: 0;
+}
+
+/* The key, in groups of four as WhatsApp shows it, easier to check in even columns. */
+.build-upload__ask input {
+  font: 400 13px/1 var(--font-mono);
+  letter-spacing: 0;
+}
+
+.build-upload__count {
+  flex: none;
+  padding-right: var(--space-2);
+  color: var(--ink-3);
+  font: var(--text-meta);
+}
+
+.build-upload__question {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.build-upload__question strong {
+  color: var(--ink-1);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+.build-upload__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .build-problems {
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -792,15 +941,6 @@
 .build-problems p {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
-}
-
-.build-notice {
-  margin: var(--space-4) 0 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
-  background: var(--well);
-  color: var(--ink-3);
-  font: var(--text-caption);
 }
 
 .build-start {

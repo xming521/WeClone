@@ -385,10 +385,6 @@
   font: var(--text-caption);
 }
 
-.editor-hint .wc-clone {
-  margin-left: var(--space-1);
-}
-
 .editor-actions {
   display: flex;
   justify-content: flex-end;

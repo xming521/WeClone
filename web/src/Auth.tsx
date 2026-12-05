@@ -175,15 +175,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <h1 id="auth-title" className="auth-title">
           {setup ? t(($) => $.auth.setupTitle) : t(($) => $.auth.loginTitle)}
         </h1>
-        <p className="auth-hint">
-          {setup
-            ? mode === 'encrypted'
-              ? t(($) => $.auth.setupEncrypted)
-              : t(($) => $.auth.setupPlaintext)
-            : demoPassword
-              ? t(($) => $.auth.demoHint, { password: demoPassword })
-              : t(($) => $.auth.loginHint)}
-        </p>
+        {setup ? (
+          <p className="auth-hint">
+            {mode === 'encrypted' ? t(($) => $.auth.setupEncrypted) : t(($) => $.auth.setupPlaintext)}
+          </p>
+        ) : (
+          demoPassword && <p className="auth-hint">{t(($) => $.auth.demoHint, { password: demoPassword })}</p>
+        )}
         <div className="wc-field">
           <label className="wc-field__label" htmlFor="access-password">
             {setup ? t(($) => $.auth.newPassword) : t(($) => $.auth.password)}

@@ -109,7 +109,8 @@ interface ProfileActions {
   // Review UI
   edit: (fact: ProfileFact | null) => void;
   closeEditor: () => void;
-  save: (draft: FactDraft, approve: boolean) => Promise<boolean> | undefined;
+  /** Saving a change adopts the fact: the owner wrote it. */
+  save: (draft: FactDraft) => Promise<boolean> | undefined;
   openChat: (selection: ChatSelection, opener: HTMLButtonElement) => void;
   closeChat: () => void;
   // Navigation
@@ -435,11 +436,11 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     });
   },
   closeEditor: () => set({ editing: null, error: '' }),
-  save: ({ value, attr, group_id }, approve) => {
+  save: ({ value, attr, group_id }) => {
     const { editing, mutate } = get();
     if (!editing) return;
     const { fact } = editing;
-    const body = { value, attr, group_id, approve };
+    const body = { value, attr, group_id };
     const saved = (ok: boolean) => {
       if (ok) toast(fact ? i18n.t(($) => $.toast.saved) : i18n.t(($) => $.toast.added));
       return ok;

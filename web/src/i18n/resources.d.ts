@@ -6,12 +6,12 @@ export default interface Resources {
       "credits": "许可与致谢",
       "docs": "文档",
       "faq": "常见问题",
-      "help": "遇到问题可以先查阅",
+      "help": "遇到问题可先查阅",
       "home": "项目主页",
       "issues": "问题反馈",
       "issuesText": "在 GitHub 提交 Issue",
       "licenseLine": "WeClone 以 <license>AGPL-3.0</license> 许可开源，并受益于这些开源项目：",
-      "local": "画像、审核记录和设置都保存在运行服务的这台电脑上。",
+      "local": "画像、审核记录和设置均保存在运行服务的电脑上。",
       "project": "项目",
       "qq": "QQ 群",
       "tagline": "WeClone 从你的数字生活中提炼身份、目标、偏好与近况，整理成一份可审核、可追溯、按需授权的人生画像，并分析你的语言风格。",
@@ -20,7 +20,7 @@ export default interface Resources {
       "xiaohongshu": "小红书"
     },
     "access": {
-      "copyBlocked": "浏览器不允许直接复制，请选中文字后手动复制",
+      "copyBlocked": "浏览器禁止自动复制，请选中文字后手动复制",
       "token": {
         "active": "有效",
         "created": "生成于 {{time}}",
@@ -33,15 +33,15 @@ export default interface Resources {
       }
     },
     "app": {
-      "canvasHelp": "悬停点亮归属路径 · 点击展开并聚焦，再点一次收起 · 拖动圆点牵动图谱",
+      "canvasHelp": "悬停高亮分支 · 点击展开或收起 · 可拖动圆点",
       "dimensionOverview": "{{count, zhNumeral}}维总览",
       "domainOverview": "{{count, zhNumeral}}个板块总览",
       "empty": {
         "build": "构建画像",
-        "hint": "从聊天记录构建画像后，这里会显示你的人生画像。",
-        "title": "还没有画像"
+        "hint": "从聊天记录构建画像后，此处将显示你的人生画像。",
+        "title": "暂无画像"
       },
-      "emptyView": "当前视图没有画像记录",
+      "emptyView": "当前视图没有记忆",
       "loadFailed": "画像暂时无法打开",
       "loading": "正在读取画像",
       "openLeftPanel": "展开左栏",
@@ -53,71 +53,66 @@ export default interface Resources {
         "change": "改为 {{duration}}",
         "close": "立即关闭",
         "closed": "已关闭",
-        "hint": "数据是加密的，助手只能在你允许的时间里读取。到时间或 WeClone 重启后自动关闭。",
+        "hint": "数据已加密，助手只能在你允许的时段内读取。到期或 WeClone 重启后自动关闭。",
         "title": "允许助手读取",
         "until": "到 {{time}} 自动关闭"
       },
-      "address": "MCP 地址 <code>{{url}}</code>",
-      "addressPlaintext": "MCP 地址 <code>{{url}}</code>。数据是明文存储的，令牌有效时助手随时可以读取",
-      "allDomains": "全部提供，以后新出现的板块也提供",
-      "confirmReissue": "旧令牌会立即失效，已经配置好的助手都要用新的命令再配置一次。",
+      "allDomains": "全部提供，包括以后新增的板块",
+      "confirmReissue": "旧令牌将立即失效，已配置的助手需要使用新命令重新配置。",
       "confirmReissueTitle": "重新生成令牌？",
-      "confirmWithdraw": "停用后所有助手都读不到 WeClone，之后可以重新生成令牌。",
+      "confirmWithdraw": "停用后所有助手都无法读取 WeClone，之后可重新生成令牌。",
       "confirmWithdrawTitle": "停用令牌？",
-      "connected": "已接入 · {{level}}",
       "days": "{{count}} 天",
       "domainFacts": "{{count}} 条",
       "domainFactsSummary": "{{count}} 条 · 有总结",
       "domains": "板块",
-      "domainsNote": "勾掉的板块，总结和条目都不给助手。助手现在能读到 {{count}} 段总结：这个级别、勾选的板块里、在<a>画像总结</a>页确认过的。改了从助手的下一次调用起生效，不用重新配置。",
+      "domainsNote": "助手当前可读取 {{count}} 段总结，即此隐私度下、已勾选板块中、在<a>画像总结</a>页确认过的总结。修改从助手下次调用起生效，无需重新配置。",
       "hours": "{{count}} 小时",
-      "intro": "Claude Code、Codex 等支持 MCP 的助手可以连接这里的 WeClone，读取你确认过的画像总结，也能按关键词或板块查画像条目。所有助手共用一个令牌，读到哪些内容由下面选的级别和板块决定，每次调用都会记下返回了什么。",
-      "level": "隐私级别",
+      "intro": "Claude Code、Codex 等支持 MCP 的助手可以连接 WeClone，读取你确认过的画像总结，也可以按关键词或板块查询记忆。所有助手共用一个令牌。",
+      "level": "隐私度上限",
       "levels": {
         "full": {
-          "hint": "所有条目，包括私密和敏感的。这些内容会交给助手背后的云端模型。",
+          "hint": "所有记忆，包括私密和敏感的。这些内容会发送给助手背后的云端模型。",
           "label": "全部"
         },
         "normal": {
-          "hint": "公开和普通条目。",
+          "hint": "公开和普通的记忆。",
           "label": "普通"
         },
         "public": {
-          "hint": "只有公开条目。",
+          "hint": "只有公开的记忆。",
           "label": "公开"
         }
       },
       "loadFailed": "助手接入页暂时无法打开",
       "loading": "正在读取助手接入设置",
-      "noDomains": "还没有画像，<a>构建画像</a>之后这里会列出各个板块。",
-      "noToken": "还没有令牌",
+      "noDomains": "暂无画像，<a>构建画像</a>后此处将列出各个板块。",
       "noTokenHint": "生成令牌后，在运行助手的机器上执行配置命令。",
-      "resetDomains": "改回全部板块",
+      "resetDomains": "恢复为全部板块",
       "scope": "提供哪些信息",
       "setup": {
         "clients": "助手",
         "commands": "{{client}} 配置命令",
-        "done": "都配置好了，收起",
-        "once": "令牌只显示这一次。在运行助手的机器上执行对应的命令，之后新开的会话就能调用 WeClone 的工具。",
-        "other": "其他助手：地址填上面的 MCP 地址，请求头加 <code>Authorization: Bearer 令牌</code>。"
+        "done": "配置完成，收起",
+        "once": "令牌仅显示一次。在运行助手的机器上执行对应命令后，新开的会话即可调用 WeClone 的工具。",
+        "other": "其他助手：地址填 <code>{{url}}</code>，请求头加 <code>Authorization: Bearer 令牌</code>。"
       },
       "sharedDomains": "提供的板块",
-      "someDomains": "提供 {{shared}}/{{total}} 个，以后新出现或改名的板块不提供",
-      "summaryNote": "dots、Muse、Grok Bot 等云端助手连不到这里，可以改用画像总结：在<a>画像总结</a>页复制导出文本，粘贴到助手的记忆导入或自定义指令里，或者直接发给助手，请它记住。",
-      "title": "让个人助手读取画像",
-      "unused": "还没有助手用过"
+      "someDomains": "提供 {{shared}}/{{total}} 个，不包括以后新增或改名的板块",
+      "summaryNote": "dots、Muse、Grok Bot 等云端助手无法连接本机，可改用<a>画像总结</a>页的导出文本。",
+      "unused": "暂无助手使用"
     },
     "atlas": {
-      "attributes": "{{count}} 项画像属性",
+      "attributes": "{{count}} 项属性",
       "canvas": "可交互的画像图谱",
       "detail": {
         "all": "全部画像",
-        "attributes": "画像属性",
+        "attributes": "属性",
         "close": "关闭右侧栏",
         "dimensionHint": "选择左侧维度，逐层展开。",
         "domainHint": "选择左侧板块，逐层展开。",
         "explore": "继续探索",
-        "facts": "画像事实",
+        "facts": "记忆",
         "footer": "PERSONAL KNOWLEDGE MAP",
         "kicker": "画像档案",
         "overview": "总览",
@@ -150,8 +145,8 @@ export default interface Resources {
       },
       "search": {
         "clear": "清除搜索",
-        "empty": "没有找到相关画像",
-        "placeholder": "搜索主题、属性或内容"
+        "empty": "没有找到相关记忆",
+        "placeholder": "搜索画像"
       },
       "toolbar": {
         "collapseDimension": "收起当前维度的第 {{level}} 层",
@@ -160,8 +155,8 @@ export default interface Resources {
         "expandDomain": "展开当前板块的第 {{level}} 层",
         "fit": "适应画布",
         "level": "{{level}}级",
-        "pickDimension": "先点击一个维度",
-        "pickDomain": "先点击一个板块",
+        "pickDimension": "请先选择一个维度",
+        "pickDomain": "请先选择一个板块",
         "replayIntro": "重放开场动画",
         "reset": "复原",
         "saveImage": "保存为图片",
@@ -174,15 +169,14 @@ export default interface Resources {
       "confirmPassword": "再次输入密码",
       "demoHint": "演示模式，使用合成数据。访问密码：{{password}}",
       "hidePassword": "隐藏密码",
-      "loginHint": "输入你设置的密码。",
       "loginSubmit": "解锁",
-      "loginTitle": "解锁个人记忆",
+      "loginTitle": "解锁画像",
       "logout": "退出登录",
       "mismatch": "两次输入的密码不一致",
       "newPassword": "设置密码",
       "password": "访问密码",
-      "sessionNote": "登录有效期为 {{duration}}，到期后需重新输入密码。请在自己的设备上使用。",
-      "setupEncrypted": "同一个密码用于网页访问和数据加密。忘记密码后已有数据都无法解开，只能从头重新构建。",
+      "sessionNote": "登录有效期为 {{duration}}，到期后需重新输入密码。",
+      "setupEncrypted": "此密码同时用于网页访问和数据加密。忘记密码后已有数据将无法解密，只能重新构建。",
       "setupPlaintext": "设置用于网页访问的密码。当前数据采用明文存储。",
       "setupSubmit": "设置并解锁",
       "setupTitle": "设置个人密码",
@@ -190,37 +184,33 @@ export default interface Resources {
       "verifying": "正在验证…"
     },
     "bots": {
-      "address": "接口地址 <code>{{url}}</code>",
-      "confirmReissue": "旧令牌会立即失效，所有机器人都要换成新令牌。",
+      "confirmReissue": "旧令牌将立即失效，所有机器人都需要换用新令牌。",
       "confirmReissueTitle": "重新生成令牌？",
-      "confirmWithdraw": "停用后所有机器人都调用不了分身，之后可以重新生成令牌。",
+      "confirmWithdraw": "停用后所有机器人都无法调用分身，之后可重新生成令牌。",
       "confirmWithdrawTitle": "停用令牌？",
-      "connected": "已接入",
-      "encrypted": "数据是加密的，机器人凭令牌就能读取，不需要你登录。令牌和这台电脑上的数据一起泄露时，数据就能被解开，请像密码一样保管令牌。改密码不影响令牌，怀疑泄露时请重新生成。",
+      "guard": "请像密码一样保管令牌，如怀疑泄露请重新生成。",
       "intro": "AstrBot、LangBot 等机器人平台通过 OpenAI 兼容接口调用微调后的分身模型。所有机器人共用一个令牌，填在平台的 API Key 里。",
       "loadFailed": "机器人接入页暂时无法打开",
       "loading": "正在读取机器人接入设置",
-      "noInference": "服务现在没有加载分身模型，按<a>文档</a>启动后机器人才能调用。",
-      "noTokenHint": "生成令牌后，把它填到机器人平台的 API Key 里。",
+      "noInference": "服务当前未加载分身模型，按<a>文档</a>启动后机器人才能调用。",
+      "noTokenHint": "生成令牌后，将其填入机器人平台的 API Key。",
       "playground": {
-        "empty": "发一句话开始对话",
-        "hint": "在这里和分身聊几句，听听它说话像不像你。回复用的是机器人调用的同一个模型和设置。",
+        "empty": "发送消息开始对话",
+        "hint": "在此与分身对话，检验它说话是否像你。回复使用与机器人调用相同的模型和设置。",
         "placeholder": "输入消息，Enter 发送，Shift+Enter 换行",
         "restart": "新对话",
         "send": "发送",
         "stop": "停止",
         "title": "试用分身",
         "typing": "正在输入…",
-        "unavailable": "服务没有加载分身模型，暂时不能试用。"
+        "unavailable": "启动分身模型后即可在此试用。"
       },
       "setup": {
-        "key": "API Key 填：",
-        "model": "模型名称随意填写，例如 gpt-3.5-turbo。微调后的模型不会调用工具，请在平台上关掉工具和插件。机器人平台跑在 Docker 里时，地址要换一个，见<a>文档</a>。",
-        "once": "令牌只显示这一次。在机器人平台新增一个 OpenAI 类型的模型服务，API Base URL 填："
+        "key": "API Key 填写：",
+        "model": "模型名称可任意填写，例如 gpt-3.5-turbo。微调后的模型不会调用工具，请在平台上关闭工具和插件。机器人平台运行在 Docker 中时需要更换地址，见<a>文档</a>。",
+        "once": "令牌仅显示一次。在机器人平台新增一个 OpenAI 类型的模型服务，API Base URL 填写："
       },
-      "title": "让聊天机器人调用分身",
-      "tokenLife": "令牌生成后一直有效，服务重启也不受影响，重新生成或停用后才失效。",
-      "unused": "还没有机器人用过"
+      "unused": "暂无机器人使用"
     },
     "build": {
       "cost": {
@@ -230,7 +220,7 @@ export default interface Resources {
         "tokens": "输入约 {{input}}、输出约 {{output}} token"
       },
       "estimate": {
-        "codex": "Codex 用订阅额度，不另外花钱。",
+        "codex": "Codex 使用订阅额度，不额外收费。",
         "estimating": "正在估算",
         "figures": {
           "cost": "费用",
@@ -239,120 +229,115 @@ export default interface Resources {
           "requests": "请求次数",
           "time": "用时"
         },
-        "invite": "试算会把 {{count, number}} 段聊天发给模型服务，结果会用在这次构建里。",
-        "inviteCodex": "试算会把 {{count, number}} 段聊天发给 Codex，推算这次构建大约用多少 token、多长时间。用的是 Codex 额度，不花钱，结果会用在这次构建里。",
+        "invite": "试算会将 {{count, number}} 段聊天发送给模型服务，结果将用于本次构建。",
+        "inviteCodex": "试算会将 {{count, number}} 段聊天发送给 Codex，估算本次构建的 token 用量和用时。试算使用 Codex 额度，不额外收费，结果将用于本次构建。",
         "label": "预计",
-        "noPrice": "价格表里没有这个模型，费用按服务商的单价 × token 数计算。",
-        "offPeakAll": "，现在开始的话全程是错峰价",
-        "offPeakNone": "，现在开始的话全程是高峰价，错峰时段便宜 {{saving}}%",
-        "offPeakPart": "，现在开始的话约 {{share}}% 的时间是错峰价，错峰时段便宜 {{saving}}%",
+        "noPrice": "价格表中没有此模型，费用按服务商单价 × token 数计算。",
+        "offPeakAll": "，现在开始全程按错峰价计费",
+        "offPeakNone": "，现在开始全程按高峰价计费，错峰时段便宜 {{saving}}%",
+        "offPeakPart": "，现在开始约 {{share}}% 的时间按错峰价计费，错峰时段便宜 {{saving}}%",
         "priced": "{{source}}，平均每次 {{each}}{{offPeak}}。价格表更新于 {{date}}，以服务商账单为准。",
         "probe": "试算费用",
         "probeUsage": "试算用量",
         "probing": "正在试算",
-        "probingHint": "正在发送 {{count, number}} 次请求，可能要一两分钟。",
-        "processed": "这些聊天之前处理过，这次直接沿用结果，不用试算。",
-        "sourceMarket": "按其他服务商的常见价格估算，你用的服务可能更贵或更便宜",
+        "probingHint": "正在发送 {{count, number}} 次请求，可能需要一两分钟。",
+        "processed": "这些聊天已处理过，本次沿用已有结果，无需试算。",
+        "sourceMarket": "按其他服务商的常见价格估算，实际价格可能更高或更低",
         "sourceOfficial": "按 {{vendor}} 官方价估算",
-        "unavailable": "暂时估不出来",
-        "unmetered": "这个服务不返回用量，估不出费用。",
-        "unsaved": "模型设置改了还没保存，试算时会先保存。"
+        "unavailable": "暂时无法估算",
+        "unmetered": "此服务不返回用量，无法估算费用。",
+        "unsaved": "模型设置未保存，试算前会先保存。"
       },
       "files": "{{done}}/{{total}} 个聊天",
       "finished": {
         "again": "重新构建",
         "another": "构建新画像",
         "cancelled": {
-          "hint": "重新构建时，已经处理过的部分直接沿用，不用重新处理。",
+          "hint": "重新构建时将沿用已处理的部分，无需重新处理。",
           "title": "构建已取消"
         },
         "failed": {
-          "hint": "重新构建时，已经处理过的部分直接沿用，不用重新处理。",
+          "hint": "重新构建时将沿用已处理的部分，无需重新处理。",
           "title": "构建失败"
         },
         "interrupted": {
-          "hint": "构建没有正常结束，可能是电脑重启或 WeClone 被关闭。重新构建时，已经处理过的部分直接沿用。",
+          "hint": "构建未正常结束，可能是电脑重启或 WeClone 被关闭。重新构建时将沿用已处理的部分。",
           "title": "构建中断"
         },
         "log": "日志文件：\n{{log}}",
         "open": "打开新画像",
         "requestsFailing": {
-          "balance": "模型服务余额不足。充值后重新构建，已经完成的请求不会重复计费。",
-          "key": "API Key 无效或没有权限。检查模型服务的 Key，测试连接通过后再重新构建。",
-          "other": "最近几分钟发给模型服务的请求全部失败，构建已经停止。等服务恢复或检查模型服务设置后重新构建，已经完成的请求不会重复计费。"
+          "balance": "模型服务余额不足，请充值后重新构建，已完成的请求不会重复计费。",
+          "key": "API Key 无效或无权限。请检查模型服务的 Key，测试连接通过后重新构建。",
+          "other": "最近几分钟发给模型服务的请求全部失败，构建已停止。请在服务恢复或检查模型服务设置后重新构建，已完成的请求不会重复计费。"
         },
-        "reviewsStay": "当前画像的审核记录留在旧版本里，打开新画像后，可以在设置页的「画像版本」切回。",
+        "reviewsStay": "当前画像的审核记录保留在旧版本中。打开新画像后，可在<a>设置</a>页的「画像版本」中切回。",
         "spentCost": "已花费约 {{amount}}。",
         "spentTokens": "已用 {{tokens}}。",
-        "stoppedAt": "停在「{{stage}}」",
+        "stoppedAt": "停止于「{{stage}}」",
         "stoppedBefore": "在第一个阶段开始前停止",
         "succeeded": {
           "details": "构建详情",
-          "failed": "有 {{count, number}} 次请求没有成功，这部分聊天没有抽进画像。重新构建时只重发这几次请求，已经处理过的部分直接沿用。",
-          "hint": "打开后各个页面显示新画像。旧版本留在设置页的「画像版本」里，可以切回。",
-          "opened": "新画像已经打开。旧版本留在设置页的「画像版本」里，可以切回。",
-          "read": "读了 {{count}} 个聊天",
+          "failed": "{{count, number}} 次请求失败，这部分聊天未纳入画像。重新构建时只重发这些请求，已处理的部分直接沿用。",
+          "hint": "打开后各页面将显示新画像。旧版本保留在<a>设置</a>页的「画像版本」中，可随时切回。",
+          "opened": "新画像已打开。旧版本保留在<a>设置</a>页的「画像版本」中，可随时切回。",
+          "read": "已读取 {{count}} 个聊天",
           "replay": "再庆祝一次",
           "title": "恭喜，画像构建完成！",
           "took": "用时 {{time}}",
           "view": "去看看我的画像"
         },
-        "usageLimit": "模型服务的使用额度用完了。等额度恢复后再重新构建。"
+        "usageLimit": "模型服务的使用额度已用完，请在额度恢复后重新构建。"
       },
       "indicator": {
         "done": "新画像已生成",
         "open": "查看构建",
         "running": "正在构建 {{step}}/{{steps}}"
       },
-      "intro": "从聊天记录里整理出一份关于你的画像。构建在后台进行，完成后直接打开。",
+      "intro": "从聊天记录中整理出你的画像。构建在后台进行，完成后自动打开。",
       "loading": "正在读取构建状态",
       "prepare": {
-        "backend": "模型后端",
-        "backendChoiceHint": "保存后以后的构建也用。并发、超时等其余选项在<a>设置</a>页的模型服务里",
-        "backendHint": "在<a>设置</a>页的模型服务里更改",
+        "backend": "模型服务",
+        "backendChoiceHint": "保存后用于之后的所有构建。并发、超时等其他选项在<a>设置</a>页的模型服务中",
+        "backendHint": "在<a>设置</a>页的模型服务中更改",
         "chatCount": "{{count}} 个聊天",
         "chats": "聊天记录",
-        "chatsUploadHint": "每个聊天是一个放着 CSV 的文件夹，以聊天对象命名。上传会替换之前上传的聊天",
         "checking": "正在检查",
-        "chooseClone": "选择 AI 分身",
         "confirm": "确认并开始",
-        "confirmClone": "从画像到分身的完整流程还在开发中。现在构建只会整理出画像和语言风格，还得不到能和你对话的分身。",
-        "confirmCloneTitle": "仍然选择 AI 分身？",
-        "consent": "我确认有权处理这些聊天记录，并同意把聊天内容发送给 {{backend}}。",
-        "last": "上次构建完成于 {{time}}，已经打开。",
+        "consent": "我有权处理这些聊天，并同意发送给上方的模型服务（服务商可能留存内容）",
+        "last": "上次构建完成于 {{time}}，已打开。",
         "needs": {
           "chats": "上传聊天记录",
           "consent": "勾选确认",
-          "problems": "解决上面列出的问题",
+          "problems": "解决上方列出的问题",
           "trial": "试算费用",
           "trialCodex": "试算用量"
         },
-        "notice": "聊天内容可能包含身份、联系方式和私密对话，模型服务可能记录或留存这些内容。已经处理过的聊天不会再次发送。",
         "problems": "开始前需要处理",
         "purpose": "选择用途",
-        "purposeHint": "以后可以随时再构建另一种",
+        "purposeHint": "之后可随时构建另一种",
         "recheck": "重新检查",
         "start": "开始构建",
-        "startNeeds": "开始构建前，还要先{{needs}}。",
-        "tuningInvalid": "并发、超时等其余选项有填得不对的，请到<a>设置</a>页的模型服务里改好"
+        "startNeeds": "待完成：{{needs}}",
+        "tuningInvalid": "并发、超时等选项有误，请在<a>设置</a>页的模型服务中修改"
       },
       "problems": {
-        "api_config_missing": "API 的接口地址、Key 或模型还没填，在上面填好后保存",
-        "build_running": "已经有一次构建在运行",
-        "chats_missing": "还没有聊天记录，请先在上面上传",
-        "codex_logged_out": "Codex CLI 还没有登录，请在终端里登录后重新检查",
-        "codex_missing": "这台电脑上找不到 Codex CLI，请先安装，或改用 API",
+        "api_config_missing": "API 的接口地址、Key 或模型未填写，请在上方填写后保存",
+        "build_running": "已有构建正在运行",
+        "chats_missing": "暂无聊天记录，请先在上方上传",
+        "codex_logged_out": "Codex CLI 未登录，请在终端中登录后重新检查",
+        "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
         "config_invalid": "设置文件有误，请按错误详情修改后重新检查",
-        "style_deps_missing": "AI 分身要先安装语言风格组件，安装方法见<a>文档</a>",
-        "telegram_id_missing": "读取 Telegram 聊天记录还需要你自己的 Telegram 用户 ID，填法见<a>文档</a>"
+        "style_deps_missing": "AI 分身需要先安装语言风格组件，安装方法见<a>文档</a>",
+        "telegram_id_missing": "读取 Telegram 聊天记录需要你的 Telegram 用户 ID，填写方法见<a>文档</a>"
       },
       "purposes": {
         "assistant": {
-          "hint": "整理出你的人生画像和近况。Claude Code、Codex、dots 等个人助手接入后，回答和办事时会参考你的情况。",
+          "hint": "让 Claude Code、Codex、dots 等个人助手了解你",
           "label": "个人助手"
         },
         "clone": {
-          "hint": "在个人助手的基础上，再抽取你的语言风格，让分身学会你的说话方式。",
+          "hint": "为 AI 分身准备语言风格，可对话的分身仍在开发中",
           "label": "AI 分身"
         }
       },
@@ -373,7 +358,7 @@ export default interface Resources {
         },
         "hierarchy": {
           "any": ["你的画像渐渐有了轮廓"],
-          "sort": ["正在把事实归到主题下"],
+          "sort": ["正在把记忆归到主题下"],
           "write": ["正在画出你的样子"]
         },
         "organize": {
@@ -398,13 +383,13 @@ export default interface Resources {
       "requestsFailed": "{{done, number}} / {{total, number}} 次请求，失败 {{failed, number}} 次",
       "running": {
         "cancel": "取消构建",
-        "confirmCancel": "已经处理过的部分会保留，下次构建不用重新处理。",
-        "confirmCancelTitle": "取消这次构建？",
+        "confirmCancel": "已处理的部分会保留，下次构建无需重新处理。",
+        "confirmCancelTitle": "取消此次构建？",
         "elapsed": "已用 {{time}}",
         "estimated": "预计共 {{parts}}",
         "keep": "继续构建",
         "leave": "关闭网页不会停止构建。",
-        "overspent": "实际花费比开始前的估计高很多。可以取消构建，换设置后重新构建，已完成的请求不会重复计费。",
+        "overspent": "实际花费远高于开始前的估计。可以取消构建，调整设置后重新构建，已完成的请求不会重复计费。",
         "remaining": "预计还需 {{time}}",
         "remainingCost": "预计还需 {{time}}、约 {{amount}}",
         "state": "构建中",
@@ -418,10 +403,10 @@ export default interface Resources {
         "succeeded": "完成"
       },
       "stages": {
-        "distill_event": "抽取事件记忆",
-        "distill_profile": "抽取画像记忆",
+        "distill_event": "抽取经历过的事",
+        "distill_profile": "抽取关于你的信息",
         "hierarchy": "生成画像层级",
-        "organize": "划分板块、分类和汇总记忆",
+        "organize": "划分板块，合并重复的信息",
         "snapshot": "准备聊天数据",
         "style": "抽取语言风格",
         "summaries": "生成画像总结"
@@ -435,12 +420,38 @@ export default interface Resources {
       },
       "title": "构建画像",
       "upload": {
-        "done": "上传了 {{count}} 个聊天",
-        "drop": "把聊天文件夹或 zip 拖到这里",
-        "folder": "选文件夹",
-        "nothing": "没有找到 CSV 聊天记录或 zip",
+        "continue": "继续",
+        "done": "已上传 {{count}} 个聊天",
+        "doneSkipped": "已上传 {{count}} 个聊天，未导入 {{skipped}} 个群聊、频道或你未发过文字的聊天",
+        "files": "选择文件",
+        "folder": "选择文件夹",
+        "keyHint": "开启端到端加密备份时 WhatsApp 提供的 64 位密钥",
+        "keyLabel": "WhatsApp 备份密钥",
+        "nothing": "未找到可读取的聊天文件",
+        "ownerQuestion": "哪个名字是你？",
+        "reading": "正在读取聊天记录",
         "sending": "正在上传 {{sent}} / {{total}}",
-        "zip": "选 zip"
+        "source": {
+          "csv": {
+            "drop": "将聊天文件夹或 zip 拖到此处",
+            "hint": "每个聊天一个文件夹，以聊天对象命名，里面放 CSV；其他平台的聊天可以先转换成这种格式。<a>格式说明</a>",
+            "name": "通用 CSV",
+            "replace": "拖到此处替换已上传的 CSV 聊天"
+          },
+          "telegram": {
+            "drop": "将 Telegram 导出的文件夹拖到此处",
+            "hint": "用 Telegram 桌面版导出，格式选 JSON，单个聊天或整个账号都可以。<a>如何导出</a>",
+            "name": "Telegram",
+            "replace": "拖到此处替换已上传的 Telegram 聊天"
+          },
+          "whatsapp": {
+            "drop": "将 WhatsApp 聊天拖到此处",
+            "hint": "单个聊天导出的 zip 或 txt，或 Android 备份 msgstore.db.crypt15，可附上通讯录 .vcf。<a>如何导出</a>",
+            "name": "WhatsApp",
+            "replace": "拖到此处替换已上传的 WhatsApp 聊天"
+          }
+        },
+        "sourceLabel": "聊天来源"
       }
     },
     "chat": {
@@ -448,7 +459,7 @@ export default interface Resources {
       "footer": "聊天记录",
       "loading": "正在加载聊天记录…",
       "me": "我",
-      "messages": "{{count}} 条消息 · 构建画像时读到的片段",
+      "messages": "{{count}} 条消息 · 构建画像时读取的片段",
       "peer": "对方",
       "readOnly": "只读",
       "self": "本人",
@@ -458,7 +469,7 @@ export default interface Resources {
       "cancel": "取消",
       "copied": "已复制",
       "copy": "复制",
-      "copyBlocked": "浏览器不允许直接复制，请在文本框里全选后手动复制",
+      "copyBlocked": "浏览器禁止自动复制，请在文本框中全选后手动复制",
       "delete": "删除",
       "dismiss": "知道了",
       "duration": {
@@ -467,7 +478,7 @@ export default interface Resources {
         "minutes": "{{count}} 分钟"
       },
       "errorDetails": "错误详情",
-      "httpError": "出错了，请稍后重试（{{status}}）",
+      "httpError": "请求出错，请稍后重试（{{status}}）",
       "language": "界面语言",
       "listSeparator": "、",
       "retry": "重试",
@@ -481,85 +492,87 @@ export default interface Resources {
       "telegram": "https://docs.weclone.love/zh/docs/deploy/export-chat-history#telegram"
     },
     "editor": {
-      "addTitle": "新增画像",
+      "addTitle": "新增记忆",
       "attr": "属性名称",
       "discard": "放弃未保存的修改？",
       "discardSubmit": "放弃修改",
-      "editTitle": "编辑画像",
-      "hint": "保存修改后移回待审核，暂不用于分身；“保存并采纳”后纳入<clone>分身画像</clone>。",
+      "editTitle": "编辑记忆",
       "keepEditing": "继续编辑",
       "location": "归属位置",
       "original": "查看原始内容",
-      "reload": "重新载入记录",
-      "reloadConfirm": "表单里还没保存的修改会被放弃。",
-      "reloadConfirmTitle": "重新载入这条记录？",
-      "saveApprove": "保存并采纳",
-      "value": "画像内容"
+      "reload": "重新载入",
+      "reloadConfirm": "表单中未保存的修改将被放弃。",
+      "reloadConfirmTitle": "重新载入这条记忆？",
+      "value": "内容"
     },
     "errors": {
       "already_set_up": "已设置密码，请使用现有密码登录",
-      "api_not_found": "这个功能暂时用不了，可能是 WeClone 更新后还没重启，请重启后刷新页面",
-      "assistant_plaintext": "数据是明文存储的，令牌有效时助手就能读取，不需要打开",
-      "batch_changed": "记录已被修改，整批操作未保存，请刷新后重试",
-      "build_cancel_unsupported": "Windows 上暂时不能从网页取消构建",
-      "build_check_failed": "运行前检查没有通过，请按提示修改后重试",
+      "api_not_found": "此功能暂不可用，可能是 WeClone 更新后尚未重启，请重启后刷新页面",
+      "assistant_plaintext": "数据以明文存储，令牌有效期间助手即可读取，无需开启",
+      "batch_changed": "有记忆已被修改，整批操作没有保存，请刷新后重试",
+      "build_cancel_unsupported": "Windows 暂不支持从网页取消构建",
+      "build_check_failed": "运行前检查未通过，请按提示修改后重试",
       "build_not_running": "没有正在运行的构建",
-      "build_running": "已经有一次构建在运行",
-      "chat_missing": "找不到这段原始聊天，聊天记录可能被移走、删除或改过",
-      "chat_unavailable": "这条来源没有记下在聊天里的位置，无法查看原文",
+      "build_running": "已有构建正在运行",
+      "chat_missing": "找不到这段原始聊天，聊天记录可能已被移动、删除或修改",
+      "chat_unavailable": "这条来源未记录在聊天中的位置，无法查看原文",
       "consent_required": "请先勾选同意把聊天内容发送给模型服务",
-      "demo_build_disabled": "演示模式不能构建画像",
-      "demo_data_fixed": "演示模式不能上传聊天记录",
-      "demo_password_fixed": "演示模式的密码固定，不能修改",
+      "demo_build_disabled": "演示模式下无法构建画像",
+      "demo_data_fixed": "演示模式下无法上传聊天记录",
+      "demo_password_fixed": "演示模式的密码固定，无法修改",
       "demo_runs_fixed": "演示模式只有一份画像",
-      "demo_settings_fixed": "演示模式不能修改这项设置",
+      "demo_settings_fixed": "演示模式下无法修改此设置",
       "duplicate_domains": "批量操作不能包含重复板块",
-      "duplicate_facts": "批量操作不能包含重复记录",
+      "duplicate_facts": "批量操作不能包含重复的记忆",
       "estimate_failed": "估算失败，请检查聊天记录和模型设置后重试",
-      "fact_changed": "记录已被修改，请刷新数据后核对并重试",
-      "fact_not_found": "画像记录不存在",
+      "fact_changed": "这条记忆已被修改，请刷新数据后核对并重试",
+      "fact_not_found": "这条记忆不存在",
       "location_invalid": "请选择已有维度或主题",
       "login_required": "请先输入访问密码",
-      "model_settings_required": "还有必填项没有填",
+      "model_settings_required": "有必填项未填写",
       "not_set_up": "请先设置密码",
       "password_mismatch": "两次输入的密码不一致",
       "password_wrong": "密码错误",
-      "probe_failed": "试算失败，模型服务返回了错误，请检查模型设置后重试",
-      "probe_running": "已经有一次试算在运行",
-      "profile_missing": "还没有画像，请先在「构建画像」页生成",
-      "request_rejected": "请求验证失败",
-      "run_building": "这个版本还在构建，不能删除",
-      "run_current": "正在显示的版本不能删除，请先切换到别的版本",
-      "run_incomplete": "这个版本没有构建完成，不能打开",
-      "run_not_found": "没有这个画像版本",
-      "settings_changed": "设置在别处被改过，已重新读取，请再改一次",
+      "probe_failed": "试算失败，模型服务返回错误，请检查模型设置后重试",
+      "probe_running": "已有试算正在运行",
+      "profile_missing": "暂无画像，请先在「构建画像」页生成",
+      "request_rejected": "请求被拒绝，请刷新页面后重试",
+      "run_building": "此版本正在构建，无法删除",
+      "run_current": "无法删除正在显示的版本，请先切换到其他版本",
+      "run_incomplete": "此版本未构建完成，无法打开",
+      "run_not_found": "画像版本不存在",
+      "settings_changed": "设置已在别处修改并重新读取，请重新修改",
       "settings_missing": "找不到设置文件，请按安装文档重新配置",
       "settings_unreadable": "设置文件格式有误，请检查后重试",
-      "source_not_found": "来源记录不存在",
+      "source_not_found": "来源不存在",
       "storage_locked": "数据尚未解锁，请重新输入密码",
-      "style_missing": "这个画像版本没有抽取语言风格，要用 AI 分身，请在「构建画像」页选「AI 分身」重新构建",
+      "style_missing": "此画像版本未抽取语言风格。如需使用 AI 分身，请在「构建画像」页选择「AI 分身」重新构建",
       "summary_batch_changed": "总结已被修改，整批操作未保存，请刷新后重试",
-      "summary_batch_stale": "有板块的画像有改动，或 WeClone 更新了总结的写法，请先重新生成总结再确认",
+      "summary_batch_stale": "部分板块的画像已变更，或 WeClone 更新了总结写法，请先重新生成总结再确认",
       "summary_changed": "总结已被修改，请刷新后核对并重试",
       "summary_generating": "正在生成画像总结，请稍候",
       "summary_not_found": "板块总结不存在",
-      "summary_stale": "这个板块的画像有改动，或 WeClone 更新了总结的写法，请先重新生成总结",
+      "summary_stale": "此板块的画像已变更，或 WeClone 更新了总结写法，请先重新生成总结",
+      "telegram_no_chats": "这些 Telegram 记录中没有可导入的聊天：整个账号导出时只导入单聊，你未发过文字的聊天不会导入",
+      "telegram_unreadable": "无法读取这些 Telegram 记录，请确认导出时格式选的是 JSON",
       "too_many_attempts": "尝试次数过多，请一分钟后再试",
       "unlock_required": "请重新输入密码解锁",
-      "upload_duplicate_chat": "上传的文件里有两个同名的聊天文件夹",
-      "upload_no_chats": "没有找到聊天：每个聊天要是一个放着 CSV 的文件夹，以聊天对象命名",
-      "upload_not_found": "这次上传已经结束，请重新选择文件",
-      "upload_path_invalid": "上传的文件名有问题，请重新选择文件夹或 zip",
-      "upload_too_large": "解压后的文件超过了磁盘剩余空间",
-      "upload_zip_invalid": "这个 zip 打不开，可能已损坏或设了密码",
-      "usage_limit": "模型服务的使用额度用完了，等额度恢复后再试"
+      "upload_duplicate_chat": "上传的文件中有两个同名的聊天文件夹",
+      "upload_no_chats": "未找到聊天：每个聊天应为一个包含 CSV 的文件夹，以聊天对象命名",
+      "upload_not_found": "本次上传已结束，请重新选择文件",
+      "upload_path_invalid": "上传的文件名无效，请重新选择文件夹或 zip",
+      "upload_too_large": "解压后的文件超出磁盘剩余空间",
+      "upload_zip_invalid": "无法打开此 zip，文件可能已损坏或设有密码",
+      "usage_limit": "模型服务的使用额度已用完，请在额度恢复后重试",
+      "whatsapp_key_wrong": "密钥错误。如果备份使用密码加密，请先在 WhatsApp 中改用 64 位密钥，再重新备份",
+      "whatsapp_no_chats": "这些 WhatsApp 记录中没有可导入的聊天：群聊和你未发过文字的聊天不会导入",
+      "whatsapp_unreadable": "无法读取这些 WhatsApp 记录，文件可能不完整"
     },
     "export": {
       "action": "导出当前视图",
-      "confirm": "是否导出当前“<strong>{{view}}</strong>”视图中的 <strong>{{count}}</strong> 条画像？",
+      "confirm": "导出当前“<strong>{{view}}</strong>”视图中的 <strong>{{count}}</strong> 条？",
       "hint": "导出为 JSON 文件，包含画像层级和关联来源。",
-      "submit": "确认导出",
-      "title": "导出画像"
+      "submit": "确认导出"
     },
     "history": {
       "actions": {
@@ -573,7 +586,7 @@ export default interface Resources {
       "empty": "暂无修改记录",
       "hide": "收起修改历史",
       "moved": "归属位置已变更",
-      "new": "新记录",
+      "new": "新记忆",
       "show": "查看修改历史"
     },
     "intro": {
@@ -607,10 +620,10 @@ export default interface Resources {
     "privacy": {
       "badgeLabel": "隐私度：{{label}}，{{hint}}",
       "badgeTitle": "隐私度：{{hint}}",
-      "filter": "按隐私度筛选，不选显示全部",
+      "filter": "按隐私度筛选，不选则显示全部",
       "levels": {
         "normal": {
-          "hint": "熟人之间会聊",
+          "hint": "适合在熟人之间谈",
           "label": "普通"
         },
         "private": {
@@ -618,11 +631,11 @@ export default interface Resources {
           "label": "私密"
         },
         "public": {
-          "hint": "对陌生人也会说",
+          "hint": "可以对陌生人说",
           "label": "公开"
         },
         "sensitive": {
-          "hint": "只留在原来的聊天里",
+          "hint": "只留在原始聊天中",
           "label": "敏感"
         },
         "unrated": {
@@ -637,12 +650,13 @@ export default interface Resources {
     },
     "review": {
       "approve": "采纳",
-      "bookmark": "{{label}} {{count}} 条画像",
-      "bookmarkCloneTip": "{{label}} · {{count}} 条画像 · <clone>分身画像</clone>",
-      "bookmarkTip": "{{label}} · {{count}} 条画像",
+      "bookmark": "{{label}} {{count}} 条",
+      "bookmarkRejectedTip": "{{label}} · {{count}} 条 · 其余记忆将用于画像总结、助手接入和 AI 分身",
+      "bookmarkTip": "{{label}} · {{count}} 条",
       "fact": {
         "edit": "编辑",
-        "evidence": "初始内容与 {{count}} 条来源",
+        "evidence": "{{count}} 条来源",
+        "evidenceEdited": "初始内容与 {{count}} 条来源",
         "initial": "初始内容",
         "latest": "最近 {{date}}",
         "manual": "手动添加",
@@ -666,12 +680,12 @@ export default interface Resources {
         "undo": "撤销"
       },
       "list": {
-        "confirmApprove": "其中 {{hidden}} 条还没有显示在列表里。",
-        "confirmApproveTitle": "采纳选中的 {{count}} 条画像？",
-        "confirmReject": "其中 {{hidden}} 条还没有显示在列表里。",
-        "confirmRejectTitle": "不采纳选中的 {{count}} 条画像？",
-        "count": "{{count}} 条画像",
-        "empty": "当前视图没有画像记录。",
+        "confirmApprove": "其中 {{hidden}} 条尚未显示在列表中。",
+        "confirmApproveTitle": "采纳选中的 {{count}} 条？",
+        "confirmReject": "其中 {{hidden}} 条尚未显示在列表中。",
+        "confirmRejectTitle": "不采纳选中的 {{count}} 条？",
+        "count": "{{count}} 条",
+        "empty": "当前视图没有记忆。",
         "more": "继续显示（剩余 {{count}} 条）",
         "selectAll": "全选 {{count}} 条",
         "selected": "已选 {{count}} 条"
@@ -696,8 +710,8 @@ export default interface Resources {
         "title": "排序"
       },
       "start": "逐条审核",
-      "startDone": "没有待审核的画像了",
-      "startTip": "从第一条开始逐条审核 {{count}} 条待审核画像，可用键盘操作",
+      "startDone": "没有待审核的记忆",
+      "startTip": "从第一条开始，逐条审核待审核的 {{count}} 条，可用键盘操作",
       "status": {
         "all": "全部",
         "approved": "已采纳",
@@ -708,7 +722,7 @@ export default interface Resources {
     },
     "scores": {
       "confidence": "可信度",
-      "factLabel": "原始来源的平均评分，编辑画像后不会重新评分",
+      "factLabel": "原始来源的平均评分，编辑后不会重新评分",
       "importance": "重要度",
       "label": "{{label}}：{{score}}",
       "support": "{{count}} 段聊天支持",
@@ -727,12 +741,13 @@ export default interface Resources {
         },
         "title": "外观"
       },
-      "intro": "外观和审核偏好只保存在这个浏览器里，其他设置保存在运行 WeClone 的这台电脑上。",
+      "intro": "外观和审核偏好仅保存在此浏览器中，其他设置保存在运行 WeClone 的电脑上。",
       "model": {
-        "backend": "后端",
+        "advanced": "高级选项",
+        "backend": "接入方式",
         "backendHints": {
-          "api": "兼容 OpenAI Chat Completions 接口的模型服务",
-          "codex_exec": "用这台电脑上已登录的 Codex CLI"
+          "api": "DeepSeek、通义千问等服务的 API",
+          "codex_exec": "使用本机已登录的 Codex CLI"
         },
         "backends": {
           "api": "API",
@@ -742,28 +757,28 @@ export default interface Resources {
         "baseUrlEmpty": "通常以 /v1 结尾",
         "baseUrlHint": "请求发往 {{url}}",
         "batchSize": "并发请求数",
-        "codexEffortHint": "越高想得越久，回复也越慢",
+        "codexEffortHint": "强度越高，思考越久，回复越慢",
         "context": "上下文长度",
-        "contextHint": "模型一次能读的 Token 数，不填按 128000 算。测试连接时，接口列出了就自动填上",
-        "demo": "演示模式不读取这台电脑的模型服务设置。",
+        "contextHint": "模型单次可读取的 Token 数，不填按 128000 计算。测试连接时，如接口提供此值会自动填入",
+        "demo": "演示模式不读取本机的模型服务设置。",
         "effort": "思考强度",
-        "effortHint": "可选值以服务商文档为准，不填就用服务的默认值",
+        "effortHint": "可选值以服务商文档为准，不填则使用服务默认值",
         "extraBody": "额外请求参数",
-        "extraBodyHint": "JSON 对象，合并进每次请求，比如服务商自己的思考开关",
+        "extraBodyHint": "JSON 对象，合并到每次请求中，例如服务商自有的思考开关",
         "hideKey": "隐藏 Key",
-        "hint": "构建画像时，聊天记录交给这里设置的模型处理。",
+        "hint": "构建画像时，聊天记录由此处设置的模型处理。",
         "invalid": {
-          "json": "要写成一个 JSON 对象",
-          "number": "填正整数",
+          "json": "需为 JSON 对象",
+          "number": "需为正整数",
           "required": "必填",
-          "reserved": "不能设 model、messages、stream",
-          "url": "以 http:// 或 https:// 开头"
+          "reserved": "不支持设置 model、messages、stream",
+          "url": "需以 http:// 或 https:// 开头"
         },
         "key": "API Key",
         "model": "模型",
-        "models": "接口列出了 {{count}} 个模型，输入时可以选",
+        "models": "接口列出 {{count}} 个模型，输入时可选择",
         "output": "结构化输出",
-        "outputHint": "测试连接会选上这个服务支持的格式",
+        "outputHint": "测试连接时自动选择该服务支持的格式",
         "outputs": {
           "auto": "默认（JSON Schema）",
           "json_object": "JSON 模式",
@@ -775,9 +790,9 @@ export default interface Resources {
         "test": "测试连接",
         "testCodex": "Codex CLI 已登录",
         "testFailed": "请求失败：{{error}}",
-        "testListed": "连接正常，从接口列出的 {{count}} 个模型里选一个",
-        "testOk": "连接正常，结构化输出用 {{output}}，这次请求用了 {{seconds}} 秒",
-        "testUnlisted": "连接正常，接口没有列出模型，请直接填写模型名",
+        "testListed": "连接正常，请从接口列出的 {{count}} 个模型中选择",
+        "testOk": "连接正常，结构化输出使用 {{output}}，本次请求耗时 {{seconds}} 秒",
+        "testUnlisted": "连接正常，接口未列出模型，请手动填写模型名",
         "testing": "正在测试",
         "timeout": "单次请求超时（秒）",
         "title": "模型服务",
@@ -796,34 +811,34 @@ export default interface Resources {
       },
       "password": {
         "current": "当前密码",
-        "demo": "演示模式的密码固定为 demo，不能修改。",
+        "demo": "演示模式的密码固定为 demo，无法修改。",
         "done": "密码已修改，其他设备上的登录已退出",
-        "hint": "已有数据和机器人令牌都保留，其他设备上的登录会退出。忘记密码后只能从头重新构建。",
+        "hint": "已有数据和机器人令牌均保留，其他设备将退出登录。忘记密码后只能重新构建。",
         "next": "新密码",
         "submit": "修改密码",
         "title": "修改密码"
       },
       "review": {
         "privacy": "默认显示的隐私度",
-        "privacyHint": "打开审核列表时先显示这些隐私度的条目，不选显示全部。列表里随时可以改。",
+        "privacyHint": "打开审核列表时默认显示这些隐私度的记忆，不选则显示全部。",
         "title": "审核"
       },
       "run": {
         "build": "构建新画像",
-        "confirmDelete": "{{time}} 生成的画像、审核记录和总结都会从这台电脑上删除，不能恢复。",
-        "confirmDeleteBuild": "{{time}} 开始的这次构建没有生成画像，它留下的聊天副本和做到一半的结果都会从这台电脑上删除，不能恢复。",
-        "confirmDeleteBuildTitle": "删除这次构建？",
-        "confirmDeleteTitle": "删除这个画像版本？",
+        "confirmDelete": "{{time}} 生成的画像、审核记录和总结将从本机删除，且无法恢复。",
+        "confirmDeleteBuild": "{{time}} 开始的构建未生成画像，其聊天副本和未完成的结果将从本机删除，且无法恢复。",
+        "confirmDeleteBuildTitle": "删除此次构建？",
+        "confirmDeleteTitle": "删除此画像版本？",
         "current": "当前",
-        "delete": "删除这个版本",
-        "deleteBuild": "删除这次构建",
+        "delete": "删除此版本",
+        "deleteBuild": "删除此次构建",
         "deleted": "已删除 {{time}} 生成的画像版本",
         "deletedBuild": "已删除 {{time}} 开始的构建",
         "demo": "演示数据（合成，退出后删除）",
-        "empty": "还没有画像。",
+        "empty": "暂无画像。",
         "footnote": "生成于 {{date}}",
         "none": "未知",
-        "notReviewed": "还没有审核",
+        "notReviewed": "未审核",
         "progress": "查看进度",
         "reviewedAt": "最近审核 {{time}}",
         "separator": " · ",
@@ -841,8 +856,9 @@ export default interface Resources {
         "title": "安全"
       },
       "session": {
-        "hint": "对之后的登录生效。加密模式下，登录期间数据保持解锁，时间越长风险越大。",
-        "saved": "登录有效期改为 {{duration}}，下次登录生效",
+        "hint": "对之后的登录生效。",
+        "hintEncrypted": "对之后的登录生效。登录期间数据保持解锁，时间越长风险越大。",
+        "saved": "登录有效期已改为 {{duration}}，下次登录生效",
         "title": "登录有效期"
       },
       "title": "设置"
@@ -851,19 +867,19 @@ export default interface Resources {
       "back": "回到人生画像",
       "bubble": "{{title}}，{{rate}}",
       "detail": {
-        "almostAll": "几乎每条都这样",
-        "contacts": "跟谁聊的时候",
+        "almostAll": "几乎每条都有",
+        "contacts": "聊天对象",
         "contactsNote": "竖线是整体水平。各人的数字已按消息长短校正。",
         "counted": "依据：全部 {{amount}}",
         "examples": "常见写法",
         "frequency": "<b>{{tier}}</b>{{rate}}",
         "frequencyWhen": "<b>{{tier}}</b>{{when}}，{{rate}}",
         "kicker": "风格特点",
-        "onceEvery": "大约每 {{every}} 条有 1 条",
-        "outOfTen": "大约 10 条里有 {{count}} 条",
+        "onceEvery": "约每 {{every}} 条中有 1 条",
+        "outOfTen": "约每 10 条中有 {{count}} 条",
         "sampled": "依据：抽样的 {{amount}}，由模型判断"
       },
-      "empty": "还没有足够明显的风格特点",
+      "empty": "暂无足够明显的风格特点",
       "eyebrow": "HOW YOU TALK",
       "footnote": "{{start}} 至 {{end}} · {{count}} 条消息",
       "groupCount": "{{count}} 个特点 · {{hint}}",
@@ -887,10 +903,14 @@ export default interface Resources {
       },
       "groupsTitle": "风格侧面",
       "highlights": "最明显的是{{traits}}。",
-      "legend": "泡泡越大越常见 · 只列出每 {{every}} 条至少出现 1 次的特点 · 点击看详情",
-      "loadFailed": "风格结果暂时无法打开",
+      "legend": "泡泡越大越常见 · 仅列出每 {{every}} 条至少出现 1 次的特点 · 点击查看详情",
+      "loadFailed": "语言风格暂时无法打开",
       "loading": "正在读取语言风格",
       "main": "主要特点",
+      "missing": {
+        "hint": "构建时选择「AI 分身」才会分析语言风格。",
+        "title": "暂无语言风格"
+      },
       "quoted": "「{{title}}」",
       "quotedSeparator": "",
       "tagline": "你怎么聊天，<br/><em>一眼就能看出来。</em>",
@@ -902,7 +922,7 @@ export default interface Resources {
       },
       "traits": {
         "advice": {
-          "note": "聊着聊着就给对方提建议",
+          "note": "聊天中主动给对方提建议",
           "title": "出主意"
         },
         "agreement": {
@@ -914,11 +934,11 @@ export default interface Resources {
           "title": "程度词"
         },
         "direct": {
-          "note": "表达看法和打算时，直接说出来，不绕弯子",
+          "note": "表达看法和打算时直截了当",
           "title": "有话直说"
         },
         "elaborates": {
-          "note": "不只回答问题，还会顺着往下说",
+          "note": "除了回答问题，还会顺着话题展开",
           "title": "主动多聊几句"
         },
         "emotional": {
@@ -926,7 +946,7 @@ export default interface Resources {
           "title": "说话带情绪"
         },
         "emphasis": {
-          "note": "用重复、程度词或符号把话说重",
+          "note": "用重复、程度词或符号强调",
           "title": "加重语气"
         },
         "followUps": {
@@ -934,7 +954,7 @@ export default interface Resources {
           "title": "追问"
         },
         "grumbling": {
-          "note": "对烦心事发几句牢骚、诉诉苦",
+          "note": "对烦心事发牢骚、诉苦",
           "title": "发牢骚"
         },
         "hedging": {
@@ -946,11 +966,11 @@ export default interface Resources {
           "title": "情绪藏在话里"
         },
         "internetSlang": {
-          "note": "聊天里夹着网络流行语和梗",
+          "note": "聊天中夹杂网络流行语和梗",
           "title": "网络用语"
         },
         "jargon": {
-          "note": "工作、学习领域的词直接带进聊天",
+          "note": "把工作、学习领域的词用在聊天中",
           "title": "专业词"
         },
         "laughter": {
@@ -958,7 +978,7 @@ export default interface Resources {
           "title": "笑声和语气声"
         },
         "lineBreakPunctuation": {
-          "note": "该打逗号、句号的地方，直接换行接着发",
+          "note": "用换行代替逗号、句号",
           "title": "换行当标点"
         },
         "matterOfFact": {
@@ -966,7 +986,7 @@ export default interface Resources {
           "title": "就事论事"
         },
         "metaphors": {
-          "note": "借别的事物来形容想说的东西",
+          "note": "借其他事物来形容想表达的内容",
           "title": "打比方"
         },
         "modalParticles": {
@@ -974,11 +994,11 @@ export default interface Resources {
           "title": "语气词"
         },
         "noPunctuation": {
-          "note": "发出去的一条里，一个标点都没有",
+          "note": "整条消息不带标点",
           "title": "不打标点"
         },
         "profanity": {
-          "note": "话里夹着粗口，包括缩写和谐音",
+          "note": "话中夹杂粗口，包括缩写和谐音",
           "title": "粗口"
         },
         "questions": {
@@ -986,11 +1006,11 @@ export default interface Resources {
           "title": "提问"
         },
         "reduplication": {
-          "note": "「看看」「慢慢」这样把字叠起来说",
+          "note": "把字重叠使用，如「看看」「慢慢」",
           "title": "叠词"
         },
         "repeatedCharacters": {
-          "note": "「哈哈哈」「？？？」这样，同一个字或符号连着打",
+          "note": "连续重复同一个字或符号，如「哈哈哈」「？？？」",
           "title": "连打重复"
         },
         "shortMessages": {
@@ -1002,11 +1022,11 @@ export default interface Resources {
           "title": "吐槽"
         },
         "splitMessages": {
-          "note": "一次回复拆成好几条，连着发出去",
+          "note": "一次回复拆成多条连续发送",
           "title": "一句话分几条发"
         },
         "suggestions": {
-          "note": "想让对方做什么时，用建议的语气说",
+          "note": "请对方做事时用建议的语气",
           "title": "商量的口吻"
         },
         "symbolicEmotion": {
@@ -1022,17 +1042,17 @@ export default interface Resources {
         "boundaries": "{{count}} 处断句",
         "bubbles": "{{count}} 条气泡",
         "messages": "{{count}} 条消息",
-        "requests": "{{count}} 条让对方做事的消息",
+        "requests": "{{count}} 条请对方做事的消息",
         "stances": "{{count}} 条表态的消息"
       },
       "variation": {
-        "relationship_dependent": "跟不同的人聊，差别很明显。",
-        "stable": "跟谁聊都差不多。",
-        "uncertain": "跟不同的人聊，可能有些差别。"
+        "relationship_dependent": "与不同的人聊天时差别明显。",
+        "stable": "与不同的人聊天时差别不大。",
+        "uncertain": "与不同的人聊天时可能有差别。"
       },
       "when": {
-        "request": "想让对方做什么的时候",
-        "stance": "表态的时候"
+        "request": "请对方做事时",
+        "stance": "表态时"
       }
     },
     "summary": {
@@ -1042,58 +1062,54 @@ export default interface Resources {
         "approve": "确认",
         "asOf": "截至 {{date}}",
         "edit": "编辑",
-        "empty": "这个板块没有能写进总结的条目：要么高于所选隐私度，要么是计划承诺或已过时的信息。",
-        "emptyFull": "这个板块没有还成立的条目。",
+        "empty": "此板块没有可写入总结的记忆：记忆高于所选隐私度，或属于计划承诺、已过时。",
+        "emptyFull": "此板块没有仍然成立的记忆。",
         "facts": "{{count}} 条可用",
-        "missing": "还没有生成总结。",
         "reject": "不导出",
         "restore": "恢复",
-        "stale": "画像有改动，或 WeClone 更新了总结的写法，这段已不再导出，重新生成后再确认。",
+        "stale": "画像已变更，或 WeClone 更新了总结写法，此段已停止导出，请重新生成后再确认。",
         "unapprove": "撤回确认"
       },
       "counts": "已确认 {{approved}} · 待确认 {{pending}} · 需生成 {{due}} · 不导出 {{rejected}}",
-      "domains": "{{count, zhNumeral}}个板块",
       "editor": {
-        "saveApprove": "保存并确认",
         "summary": "总结",
         "title": "标题"
       },
       "export": {
         "chars": "{{count}} 字",
-        "confirmFull": "这份文本含私密和敏感的内容，贴出去就收不回来。",
-        "confirmFullTitle": "复制这份文本？",
-        "empty": "确认至少一个板块的总结后，这里会出现可以粘贴给个人助手的文本。",
-        "fullWarning": "这一级含私密和敏感的内容，贴出去就收不回来。只想给助手少一些，可以切到普通或公开再生成一份。",
-        "hint": "可以粘贴到个人助手的记忆导入或自定义指令里，也可以直接发给它，请它记住。贴出去的内容收不回来，复制前请再看一遍。",
+        "confirmFull": "此文本含私密和敏感内容，粘贴后无法收回。",
+        "confirmFullTitle": "复制此文本？",
+        "empty": "确认至少一个板块的总结后，此处将显示可粘贴给个人助手的文本。",
+        "fullWarning": "此级别含私密和敏感内容。如需减少提供给助手的内容，可切换到普通或公开后重新生成。",
+        "hint": "可粘贴到个人助手的记忆导入或自定义指令中，也可以发给助手并请它记住。粘贴后无法收回，复制前请再检查一遍。",
         "title": "导出文本"
       },
-      "failed": "{{count}} 个板块没有生成成功，下次生成只补这些板块。",
+      "failed": "{{count}} 个板块生成失败，下次生成时只补充这些板块。",
       "full": {
-        "hint": "所有还成立的条目，包括私密和敏感的",
+        "hint": "所有仍然成立的记忆，包括私密和敏感的",
         "label": "全部"
       },
       "generate": "生成 {{count}} 个板块",
-      "generated": "都已生成",
+      "generated": "全部已生成",
       "generating": "正在生成…",
-      "generatingHint": "每个板块调用一次模型，通常一两分钟，模型繁忙时会更久。生成在后台进行，可以先离开这个页面。",
-      "intro": {
-        "full": "这一级用每个板块所有还成立的条目来写，包括私密和敏感的。构建画像的最后一步会生成这一级。",
-        "review": "画像有改动或 WeClone 更新了总结的写法后，之前写的总结就停止导出，等重新生成并确认。",
-        "short": "这一级写得更短，只用隐私度不高于所选级别的身份、技能、目标、条件和偏好，不用计划承诺和已过时的信息。",
-        "use": "把画像按板块总结成几段话，确认过的才交给个人助手：在<a>助手接入</a>页接入的助手会自己读取，没接入的可以把导出文本复制给它。"
-      },
+      "generatingHint": "每个板块调用一次模型，通常需要一两分钟，模型繁忙时更久。生成在后台进行，可以离开此页面。",
+      "intro": "按板块把画像总结成几段话，确认后才提供给个人助手：在<a>助手接入</a>页接入的助手会自动读取，未接入的助手可复制导出文本给它。",
       "level": "隐私度上限",
+      "levels": {
+        "full": "此级别使用每个板块所有仍然成立的记忆，包括私密和敏感的，构建画像时自动生成。",
+        "short": "此级别更简短，只使用不高于所选隐私度的身份、技能、目标、条件和偏好，不包括计划承诺和已过时的记忆。"
+      },
       "loadFailed": "画像总结暂时无法打开",
       "loading": "正在读取画像总结",
+      "noProfile": "构建画像后，此处将按板块显示总结。",
       "states": {
         "approved": "已确认",
-        "empty": "没有可用条目",
+        "empty": "没有可用的记忆",
         "missing": "未生成",
         "pending": "待确认",
         "rejected": "不导出",
         "stale": "需重新生成"
-      },
-      "title": "给个人助手的画像总结"
+      }
     },
     "toast": {
       "added": "已添加",

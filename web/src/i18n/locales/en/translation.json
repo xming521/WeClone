@@ -29,7 +29,7 @@
     "not_set_up": "Set a password first",
     "too_many_attempts": "Too many attempts. Try again in a minute",
     "password_wrong": "Wrong password",
-    "request_rejected": "Request verification failed",
+    "request_rejected": "The request was refused. Reload the page and try again",
     "login_required": "Enter your password first",
     "unlock_required": "Enter your password again to unlock",
     "storage_locked": "Your data is locked. Enter your password again",
@@ -71,6 +71,11 @@
     "upload_no_chats": "No chats found. Each chat is a folder of CSV files, named after the person you chatted with",
     "upload_duplicate_chat": "Two of the uploaded chat folders have the same name",
     "upload_not_found": "This upload has ended. Choose the files again",
+    "whatsapp_key_wrong": "This key doesn't open the backup. If the backup is protected with a password, switch to a 64-digit key in WhatsApp and back up again",
+    "whatsapp_unreadable": "These WhatsApp files can't be read. They may be incomplete",
+    "whatsapp_no_chats": "Nothing to import from these WhatsApp files: group chats and chats you never wrote in are left out",
+    "telegram_unreadable": "These Telegram files can't be read. Make sure the export format is JSON",
+    "telegram_no_chats": "Nothing to import from these Telegram files: an account export brings only one-to-one chats, and chats you never wrote in are left out",
     "demo_data_fixed": "The demo can't take uploaded chats",
     "settings_missing": "The settings file wasn't found. Set it up again as the installation docs describe",
     "settings_unreadable": "The settings file isn't formatted correctly. Check it and try again",
@@ -89,7 +94,7 @@
     "dimensionOverview_one": "Overview of {{count}} dimension",
     "dimensionOverview_other": "Overview of {{count}} dimensions",
     "emptyView": "No entries in this view",
-    "canvasHelp": "Hover to light up a path · Click to expand and focus, click again to collapse · Drag a dot to pull the graph",
+    "canvasHelp": "Hover to highlight a branch · Click to expand or collapse · Drag the dots around",
     "loadFailed": "Your portrait can't be opened right now",
     "loading": "Reading your portrait",
     "empty": {
@@ -111,10 +116,9 @@
     "checking": "Checking your session",
     "mismatch": "The passwords don't match",
     "setupTitle": "Set your password",
-    "loginTitle": "Unlock your memories",
+    "loginTitle": "Unlock your portrait",
     "setupEncrypted": "The same password signs you in and encrypts your data. If you forget it, your data can't be unlocked and has to be built again from scratch.",
     "setupPlaintext": "Set a password for the web UI. Your data is currently stored unencrypted.",
-    "loginHint": "Enter the password you set.",
     "demoHint": "Demo mode with synthetic data. Password: {{password}}",
     "newPassword": "New password",
     "password": "Password",
@@ -124,7 +128,7 @@
     "verifying": "Verifying…",
     "setupSubmit": "Set and unlock",
     "loginSubmit": "Unlock",
-    "sessionNote": "You stay signed in for {{duration}}, then enter the password again. Use this on your own device."
+    "sessionNote": "You stay signed in for {{duration}}, then enter the password again."
   },
   "model": {
     "root": "My portrait",
@@ -168,7 +172,7 @@
       "pending_other": "{{count}} pending review",
       "all": "All entries",
       "attributes": "Attributes",
-      "facts": "Facts",
+      "facts": "Entries",
       "progress": "Review progress",
       "reviewed": "Reviewed",
       "progressCounts": "Pending {{pending}} · Adopted {{approved}} · Rejected {{rejected}}",
@@ -252,8 +256,10 @@
       "unreview": "Move back to pending",
       "edit": "Edit",
       "initial": "Original content",
-      "evidence_one": "Initial content and {{count}} source",
-      "evidence_other": "Initial content and {{count}} sources",
+      "evidence_one": "{{count}} source",
+      "evidence_other": "{{count}} sources",
+      "evidenceEdited_one": "Original content and {{count}} source",
+      "evidenceEdited_other": "Original content and {{count}} sources",
       "source": "Source {{n}}",
       "viewChatLabel": "View the original chat of {{label}}",
       "viewChat": "View chat",
@@ -266,8 +272,8 @@
     "bookmark_other": "{{label}}: {{count}} entries",
     "bookmarkTip_one": "{{label}} · {{count}} entry",
     "bookmarkTip_other": "{{label}} · {{count}} entries",
-    "bookmarkCloneTip_one": "{{label}} · {{count}} entry · <clone>in the clone's portrait</clone>",
-    "bookmarkCloneTip_other": "{{label}} · {{count}} entries · <clone>in the clone's portrait</clone>",
+    "bookmarkRejectedTip_one": "{{label}} · {{count}} entry · Everything else is used for the portrait summary, assistants and the AI clone",
+    "bookmarkRejectedTip_other": "{{label}} · {{count}} entries · Everything else is used for the portrait summary, assistants and the AI clone",
     "filterLabel_one": "Filter by review status: {{label}}, {{count}} entry",
     "filterLabel_other": "Filter by review status: {{label}}, {{count}} entries",
     "refresh": "Refresh",
@@ -367,15 +373,12 @@
     "location": "Location",
     "value": "Content",
     "original": "Show the original content",
-    "hint": "Saved edits go back to pending review and stay out of the clone until adopted. “Save and adopt” adds them to <clone>the clone's portrait</clone>.",
     "reloadConfirmTitle": "Reload this entry?",
     "reloadConfirm": "The unsaved changes in this form will be discarded.",
-    "reload": "Reload entry",
-    "saveApprove": "Save and adopt"
+    "reload": "Reload entry"
   },
   "export": {
     "action": "Export this view",
-    "title": "Export portrait",
     "confirm_one": "Export the <strong>{{count}}</strong> entry in the “<strong>{{view}}</strong>” view?",
     "confirm_other": "Export the <strong>{{count}}</strong> entries in the “<strong>{{view}}</strong>” view?",
     "hint": "Exported as a JSON file with the portrait hierarchy and the linked sources.",
@@ -394,9 +397,13 @@
     "readOnly": "Read-only"
   },
   "style": {
-    "loadFailed": "Style results can't be opened right now",
+    "loadFailed": "Your speaking style can't be opened right now",
     "back": "Back to the portrait",
-    "loading": "Reading your chat style",
+    "loading": "Reading your speaking style",
+    "missing": {
+      "title": "No speaking style yet",
+      "hint": "A build analyzes your speaking style when AI clone is chosen."
+    },
     "eyebrow": "HOW YOU TALK",
     "tagline": "How you text,<br/><em>at a glance.</em>",
     "highlights": "What stands out most: {{traits}}.",
@@ -592,16 +599,13 @@
   "summary": {
     "loadFailed": "The portrait summary can't be opened right now",
     "loading": "Reading the portrait summary",
-    "domains_one": "{{count}} domain",
-    "domains_other": "{{count}} domains",
-    "title": "Portrait summary for your personal assistant",
-    "intro": {
-      "use": "Your portrait, summarized domain by domain. Only approved summaries go to your personal assistant: assistants connected on the <a>Assistants</a> page read them themselves, and you can copy the export text for any other.",
-      "full": "This level is written from every entry in each domain that still holds, private and sensitive ones included. The last step of a portrait build generates it.",
-      "short": "This level is shorter and uses only identity, skills, goals, circumstances and preferences at or below the chosen privacy level. Plans, commitments and outdated information are left out.",
-      "review": "Once the portrait behind a summary changes, or WeClone changes how summaries are written, it stops being exported until it is regenerated and approved again."
-    },
+    "noProfile": "Build a portrait and its summaries are written here, domain by domain.",
+    "intro": "Your portrait, summarized domain by domain. Only approved summaries go to your personal assistant: assistants connected on the <a>Assistants</a> page read them themselves, and you can copy the export text for any other.",
     "level": "Up to privacy level",
+    "levels": {
+      "full": "This level is written from every entry in each domain that still holds, private and sensitive ones included, and is generated when a portrait is built.",
+      "short": "This level is shorter and uses only identity, skills, goals, circumstances and preferences at or below the chosen privacy level, leaving out plans, commitments and outdated information."
+    },
     "full": {
       "label": "All",
       "hint": "Every entry that still holds, private and sensitive ones included"
@@ -627,15 +631,13 @@
     },
     "editor": {
       "title": "Title",
-      "summary": "Summary",
-      "saveApprove": "Save and approve"
+      "summary": "Summary"
     },
     "card": {
       "facts_one": "{{count}} usable entry",
       "facts_other": "{{count}} usable entries",
       "asOf": "As of {{date}}",
       "stale": "The portrait changed, or WeClone changed how summaries are written, so this is no longer exported. Regenerate it, then approve.",
-      "missing": "No summary yet.",
       "empty": "Nothing in this domain can go into a summary: its entries are above the chosen privacy level, or they are plans, commitments or outdated information.",
       "emptyFull": "No entry in this domain still holds.",
       "approve": "Approve",
@@ -650,7 +652,7 @@
       "chars_other": "{{count}} characters",
       "confirmFullTitle": "Copy this text?",
       "confirmFull": "This text has private and sensitive content, and once pasted it can't be taken back.",
-      "fullWarning": "This level has private and sensitive content, and once pasted it can't be taken back. To give your assistant less, switch to Normal or Public and generate another set.",
+      "fullWarning": "This level has private and sensitive content. To give your assistant less, switch to Normal or Public and generate another set.",
       "hint": "Paste it into your assistant's memory import or custom instructions, or send it to your assistant and ask it to remember. What you paste can't be taken back, so read it over before copying.",
       "empty": "Approve at least one domain summary, and the text to paste into your personal assistant shows up here."
     }
@@ -675,15 +677,10 @@
     "confirmWithdraw": "Once it's revoked, no assistant can read WeClone. You can create a new token later.",
     "loadFailed": "The assistants page can't be opened right now",
     "loading": "Reading the assistant settings",
-    "connected": "Connected · {{level}}",
-    "noToken": "No token yet",
-    "title": "Let your personal assistants read your portrait",
-    "intro": "Claude Code, Codex and other assistants with MCP support can connect to this WeClone to read the approved parts of your portrait summary and look up entries by keyword or domain. All assistants share one token. The level and domains chosen below decide what they can read, and every call is logged with what it returned.",
-    "address": "MCP address <code>{{url}}</code>",
-    "addressPlaintext": "MCP address <code>{{url}}</code>. Your data is stored unencrypted, so assistants can read it whenever the token is valid",
-    "summaryNote": "Cloud assistants such as dots, Muse and Grok Bot can't reach this address, but they can use the portrait summary: copy the export text on the <a>Portrait summary</a> page and paste it into the assistant's memory import or custom instructions, or send it and ask the assistant to remember it.",
+    "intro": "Claude Code, Codex and other assistants with MCP support can connect to this WeClone to read the approved parts of your portrait summary and look up entries by keyword or domain. All assistants share one token.",
+    "summaryNote": "Cloud assistants such as dots, Muse and Grok Bot can't reach WeClone here. Give them the export text on the <a>Portrait summary</a> page instead.",
     "scope": "What to share",
-    "level": "Privacy level",
+    "level": "Up to privacy level",
     "levels": {
       "full": {
         "label": "All",
@@ -708,8 +705,8 @@
     "domainFactsSummary_one": "{{count}} entry · summarized",
     "domainFactsSummary_other": "{{count}} entries · summarized",
     "noDomains": "No portrait yet. <a>Build one</a> and its domains are listed here.",
-    "domainsNote_one": "Unchecked domains share neither their summary nor their entries. Assistants can read {{count}} domain summary right now: one at this level, in a checked domain and approved on the <a>Portrait summary</a> page. Changes apply from the assistant's next call, with no need to set it up again.",
-    "domainsNote_other": "Unchecked domains share neither their summary nor their entries. Assistants can read {{count}} domain summaries right now: those at this level, in the checked domains and approved on the <a>Portrait summary</a> page. Changes apply from the assistant's next call, with no need to set it up again.",
+    "domainsNote_one": "Assistants can read {{count}} domain summary right now: one at this level, in a checked domain and approved on the <a>Portrait summary</a> page. Changes apply from the assistant's next call, with no need to set it up again.",
+    "domainsNote_other": "Assistants can read {{count}} domain summaries right now: those at this level, in the checked domains and approved on the <a>Portrait summary</a> page. Changes apply from the assistant's next call, with no need to set it up again.",
     "access": {
       "title": "Allow assistants to read",
       "until": "Closes on its own at {{time}}",
@@ -729,7 +726,7 @@
       "once": "The token is shown only this once. Run the matching command on the machine where the assistant runs, and its new sessions can call the WeClone tools.",
       "clients": "Assistants",
       "commands": "{{client}} setup command",
-      "other": "Other assistants: use the MCP address above and add the header <code>Authorization: Bearer TOKEN</code>.",
+      "other": "Other assistants: use the address <code>{{url}}</code> and add the header <code>Authorization: Bearer TOKEN</code>.",
       "done": "All set, hide this"
     }
   },
@@ -740,13 +737,9 @@
     "confirmWithdraw": "Once it's revoked, no bot can call the clone. You can create a new token later.",
     "loadFailed": "The bots page can't be opened right now",
     "loading": "Reading the bot settings",
-    "connected": "Connected",
-    "title": "Let chat bots call your clone",
     "intro": "Bot platforms such as AstrBot and LangBot call the fine-tuned clone model through an OpenAI-compatible API. All bots share one token, entered as the platform's API key.",
-    "address": "API address <code>{{url}}</code>",
-    "tokenLife": "A token stays valid once created, server restarts included, until you regenerate or revoke it.",
-    "encrypted": "Your data is encrypted, and bots read it with the token, without you signing in. Anyone holding both the token and the data on this computer can unlock all of it, so guard the token like a password. Changing your password doesn't affect the token. If you suspect a leak, regenerate it.",
     "noInference": "The server hasn't loaded the clone model. Start it as the <a>docs</a> describe before bots can call it.",
+    "guard": "Guard the token like a password, and regenerate it if you suspect a leak.",
     "unused": "No bot has used it yet",
     "noTokenHint": "Create a token, then enter it as the API key on your bot platform.",
     "setup": {
@@ -758,7 +751,7 @@
       "title": "Try your clone",
       "restart": "New chat",
       "hint": "Chat with your clone here and hear whether it sounds like you. It answers with the same model and settings bots use.",
-      "unavailable": "The server hasn't loaded the clone model, so it can't be tried yet.",
+      "unavailable": "Once the clone model is running, you can try it here.",
       "empty": "Send a message to start",
       "placeholder": "Type a message. Enter sends, Shift+Enter adds a line",
       "send": "Send",
@@ -788,14 +781,14 @@
       "title": "Model service",
       "hint": "Building a portrait hands your chats to the model set here.",
       "demo": "The demo doesn't read this computer's model service settings.",
-      "backend": "Backend",
+      "backend": "Connection",
       "backends": {
         "codex_exec": "Codex CLI",
         "api": "API"
       },
       "backendHints": {
         "codex_exec": "The Codex CLI signed in on this computer",
-        "api": "Any service with an OpenAI Chat Completions endpoint"
+        "api": "The API of DeepSeek, Qwen and other services"
       },
       "model": "Model",
       "effort": "Reasoning effort",
@@ -819,6 +812,7 @@
       "baseUrlHint": "Requests go to {{url}}",
       "baseUrlEmpty": "Usually ends in /v1",
       "key": "API key",
+      "advanced": "Advanced options",
       "showKey": "Show key",
       "hideKey": "Hide key",
       "models_one": "The endpoint lists {{count}} model to pick from as you type",
@@ -865,7 +859,7 @@
     "review": {
       "title": "Review",
       "privacy": "Privacy levels shown first",
-      "privacyHint": "The review list opens with entries of these levels. Choose none to show all. You can change it in the list at any time."
+      "privacyHint": "The review list opens with entries of these levels. Choose none to show all."
     },
     "security": {
       "title": "Security",
@@ -877,7 +871,8 @@
     },
     "session": {
       "title": "Sign-in length",
-      "hint": "Applies from your next sign-in. In encrypted mode your data stays unlocked while you are signed in, so longer means more exposure.",
+      "hint": "Applies from your next sign-in.",
+      "hintEncrypted": "Applies from your next sign-in. Your data stays unlocked while you are signed in, so longer means more exposure.",
       "saved": "Sign-in length set to {{duration}} from your next sign-in"
     },
     "password": {
@@ -943,9 +938,9 @@
     },
     "stages": {
       "snapshot": "Prepare chats",
-      "distill_profile": "Extract profile memories",
-      "distill_event": "Extract event memories",
-      "organize": "Sort memories into domains",
+      "distill_profile": "Extract details about you",
+      "distill_event": "Extract life events",
+      "organize": "Sort into domains and merge repeats",
       "hierarchy": "Build the portrait hierarchy",
       "summaries": "Write the portrait summary",
       "style": "Extract speaking style"
@@ -1010,36 +1005,31 @@
     "purposes": {
       "assistant": {
         "label": "Personal assistant",
-        "hint": "Builds your life portrait and recent events. Personal assistants such as Claude Code, Codex and dots read it and work with you in mind."
+        "hint": "Helps Claude Code, Codex, dots and other assistants know you"
       },
       "clone": {
         "label": "AI clone",
-        "hint": "Everything the assistant gets, plus your speaking style, so the clone learns to talk the way you do."
+        "hint": "Prepares your speaking style for an AI clone; a clone you can talk to is still in development"
       }
     },
     "prepare": {
       "last": "The last build finished {{time}} and is open.",
       "purpose": "Choose a purpose",
       "purposeHint": "You can build the other one any time later",
-      "confirmCloneTitle": "Choose AI clone anyway?",
-      "confirmClone": "The full path from portrait to clone is still in development. For now this build gives you the portrait and your speaking style, but not a clone you can talk to.",
-      "chooseClone": "Choose AI clone",
-      "backend": "Model backend",
+      "backend": "Model service",
       "backendHint": "Change it under Model service on the <a>Settings</a> page",
       "backendChoiceHint": "Saved choices apply to later builds too. Concurrency, timeouts and the rest are under Model service in <a>Settings</a>",
       "tuningInvalid": "Some options under Model service in <a>Settings</a>, such as concurrency or timeouts, aren't valid. Fix them there",
       "checking": "Checking",
       "chats": "Chats",
-      "chatsUploadHint": "Each chat is a folder of CSV files, named after the person you chatted with. An upload replaces the chats uploaded before",
       "chatCount_one": "{{count}} chat",
       "chatCount_other": "{{count}} chats",
       "problems": "Fix these first",
       "recheck": "Check again",
       "confirm": "Confirm and start",
-      "notice": "Chats may contain identities, contact details and private conversations, and the model service may log or keep them. Chats already processed aren't sent again.",
-      "consent": "I confirm I may process these chats and agree to send them to {{backend}}.",
+      "consent": "I may process these chats and agree to send them to the model service above (the provider may keep them)",
       "start": "Start building",
-      "startNeeds": "Before you start, {{needs}}.",
+      "startNeeds": "Still to do: {{needs}}",
       "needs": {
         "chats": "upload your chats",
         "problems": "fix the problems listed above",
@@ -1049,13 +1039,40 @@
       }
     },
     "upload": {
-      "drop": "Drop chat folders or zips here",
+      "sourceLabel": "Where your chats come from",
+      "source": {
+        "whatsapp": {
+          "name": "WhatsApp",
+          "drop": "Drop WhatsApp chats here",
+          "replace": "Drop here to replace the uploaded WhatsApp chats",
+          "hint": "Chats exported as zip or txt, or an Android backup (msgstore.db.crypt15), with your contacts as a .vcf if you like. <a>How to export</a>"
+        },
+        "telegram": {
+          "name": "Telegram",
+          "drop": "Drop a Telegram export folder here",
+          "replace": "Drop here to replace the uploaded Telegram chats",
+          "hint": "Export from Telegram Desktop in JSON format, one chat or your whole account. <a>How to export</a>"
+        },
+        "csv": {
+          "name": "Generic CSV",
+          "drop": "Drop chat folders or zips here",
+          "replace": "Drop here to replace the uploaded CSV chats",
+          "hint": "One folder per chat, named after the person you chatted with, holding CSV files. Convert chats from other apps to this format first. <a>Format</a>"
+        }
+      },
       "folder": "Choose folder",
-      "zip": "Choose zip",
-      "nothing": "No CSV chats or zips found",
+      "files": "Choose files",
+      "nothing": "No chat files found",
       "sending": "Uploading {{sent}} of {{total}}",
+      "reading": "Reading the chats",
       "done_one": "Uploaded 1 chat",
-      "done_other": "Uploaded {{count}} chats"
+      "done_other": "Uploaded {{count}} chats",
+      "doneSkipped_one": "Uploaded 1 chat. Left out group chats, channels and chats you never wrote in: {{skipped}}",
+      "doneSkipped_other": "Uploaded {{count}} chats. Left out group chats, channels and chats you never wrote in: {{skipped}}",
+      "keyLabel": "WhatsApp backup key",
+      "keyHint": "The 64-digit key WhatsApp gave you when you turned on end-to-end encrypted backup",
+      "continue": "Continue",
+      "ownerQuestion": "Which name is yours?"
     },
     "running": {
       "state": "Building",
@@ -1108,7 +1125,7 @@
       },
       "hierarchy": {
         "any": ["Your portrait is taking shape"],
-        "sort": ["Grouping facts into topics"],
+        "sort": ["Grouping entries into topics"],
         "write": ["Sketching who you are"]
       },
       "summaries": {
@@ -1127,8 +1144,8 @@
         "read_one": "Read {{count}} chat",
         "read_other": "Read {{count}} chats",
         "took": "Took {{time}}",
-        "hint": "Once open, every page shows it. Older versions stay under Portrait versions in settings, where you can switch back.",
-        "opened": "The new portrait is open. Older versions stay under Portrait versions in settings, where you can switch back.",
+        "hint": "Once open, every page shows it. Older versions stay under Portrait versions in <a>Settings</a>, where you can switch back.",
+        "opened": "The new portrait is open. Older versions stay under Portrait versions in <a>Settings</a>, where you can switch back.",
         "view": "See my portrait",
         "details": "Build details",
         "replay": "Celebrate again",
@@ -1157,7 +1174,7 @@
       },
       "spentCost": "Spent about {{amount}}.",
       "spentTokens": "Used {{tokens}}.",
-      "reviewsStay": "Your reviews stay with the portrait shown now. After opening the new one, you can switch back under Portrait versions in settings.",
+      "reviewsStay": "Your reviews stay with the portrait shown now. After opening the new one, you can switch back under Portrait versions in <a>Settings</a>.",
       "log": "Log file:\n{{log}}",
       "another": "Build another",
       "open": "Open the new portrait",

@@ -29,6 +29,24 @@ import { SettingsLink } from './settings/SettingsLink';
 import { ConfirmDialog } from './feedback/ConfirmDialog';
 import { Toaster } from './feedback/Toaster';
 
+const HELP_KEY = 'weclone.atlas.help.v1';
+
+function readHelpSeen(): boolean {
+  try {
+    return window.localStorage.getItem(HELP_KEY) === 'seen';
+  } catch {
+    return false;
+  }
+}
+
+function markHelpSeen() {
+  try {
+    window.localStorage.setItem(HELP_KEY, 'seen');
+  } catch {
+    // Storage may be unavailable, e.g. in a private window: the hint then shows on every visit.
+  }
+}
+
 function Atlas() {
   const { t } = useTranslation();
   const viewModel = useProfileStore((state) => state.viewModel)!;
@@ -42,6 +60,12 @@ function Atlas() {
   const closeDetail = useProfileStore((state) => state.closeDetail);
   const active = viewModel.nodes.get(`dimension:${focusedDimension}`);
   const byDomain = viewModel.grouping === 'domain';
+  // How the map works is told until a node is first opened; after that the hint only takes room.
+  const [helpSeen, setHelpSeen] = useState(readHelpSeen);
+  if (detailOpen && !helpSeen) setHelpSeen(true);
+  useEffect(() => {
+    if (helpSeen) markHelpSeen();
+  }, [helpSeen]);
 
   useEffect(() => {
     if (leftTouched) return;
@@ -107,9 +131,11 @@ function Atlas() {
           {!viewModel.facts.length && <div className="graph-empty">{t(($) => $.app.emptyView)}</div>}
           <GraphCanvas key={resetVersion} atlasRef={atlasRef} />
           <CanvasToolbar atlasRef={atlasRef} />
-          <div className="canvas-help">
-            <Move size={15} strokeWidth={1.8} /> {t(($) => $.app.canvasHelp)}
-          </div>
+          {!helpSeen && (
+            <div className="canvas-help">
+              <Move size={15} strokeWidth={1.8} /> {t(($) => $.app.canvasHelp)}
+            </div>
+          )}
         </main>
         <ReviewOverlays />
         <DetailPanel open={detailOpen} onClose={closeDetail} />

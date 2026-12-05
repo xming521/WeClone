@@ -293,20 +293,6 @@ function Prepare({ last }: { last: BuildStatus | null }) {
     }
   }
 
-  // The clone's build stops at the portrait and the speaking style for now, so picking it asks first.
-  async function pick(item: Purpose) {
-    if (
-      item === 'clone' &&
-      !(await confirm({
-        title: t(($) => $.build.prepare.confirmCloneTitle),
-        body: t(($) => $.build.prepare.confirmClone),
-        action: t(($) => $.build.prepare.chooseClone),
-      }))
-    )
-      return;
-    setPurpose(item);
-  }
-
   async function start(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -338,7 +324,6 @@ function Prepare({ last }: { last: BuildStatus | null }) {
   const listed = problems.filter((problem) => problem.code !== STYLE_PROBLEM && problem.code !== CHATS_PROBLEM);
   const styleProblems = problems.filter((problem) => problem.code === STYLE_PROBLEM);
   const backend = check?.backend;
-  const provider = pendingBackend ?? backend?.provider;
   const chats = check?.chats;
   const ready = Boolean(check) && !problems.length && !checking;
   // A build starts once a trial has priced it, unless it has nothing to try or the estimate could not be made.
@@ -387,7 +372,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
               purpose={item}
               checked={purpose === item}
               disabled={busy || probing}
-              onPick={() => void pick(item)}
+              onPick={() => setPurpose(item)}
             >
               {item === purpose &&
                 styleProblems.map((problem) => (
@@ -413,7 +398,8 @@ function Prepare({ last }: { last: BuildStatus | null }) {
                 {t(($) => $.build.prepare.chatCount, { count: chats.count })}
               </>
             ) : (
-              t(($) => $.build.prepare.checking)
+              // A check that failed says why under the form.
+              checking && t(($) => $.build.prepare.checking)
             )}
           </span>
         }
@@ -489,8 +475,6 @@ function Prepare({ last }: { last: BuildStatus | null }) {
             />
           )}
 
-          <p className="build-notice">{t(($) => $.build.prepare.notice)}</p>
-
           {error && (
             <div className="summary-error" role="alert">
               <span>{error}</span>
@@ -504,11 +488,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
             <label className="wc-check build-consent">
               <input type="checkbox" checked={consent} disabled={busy} onChange={() => setConsent(!consent)} />
               <span className="wc-check__box" aria-hidden="true" />
-              <span>
-                {t(($) => $.build.prepare.consent, {
-                  backend: provider ? t(($) => $.settings.model.backends[provider]) : '',
-                })}
-              </span>
+              <span>{t(($) => $.build.prepare.consent)}</span>
             </label>
             <button
               className="wc-btn wc-btn--primary wc-btn--lg"
@@ -674,9 +654,19 @@ function Celebration({ status }: { status: BuildStatus }) {
       </p>
       {failed > 0 && <p className="summary-hint">{t(($) => $.build.finished.succeeded.failed, { count: failed })}</p>}
       <p className="summary-hint">
-        {status.current ? t(($) => $.build.finished.succeeded.opened) : t(($) => $.build.finished.succeeded.hint)}
+        <Trans
+          i18nKey={status.current ? ($) => $.build.finished.succeeded.opened : ($) => $.build.finished.succeeded.hint}
+          components={{ a: <a className="wc-link" href="#/settings" /> }}
+        />
       </p>
-      {!status.current && run?.reviewed_at && <p className="summary-hint">{t(($) => $.build.finished.reviewsStay)}</p>}
+      {!status.current && run?.reviewed_at && (
+        <p className="summary-hint">
+          <Trans
+            i18nKey={($) => $.build.finished.reviewsStay}
+            components={{ a: <a className="wc-link" href="#/settings" /> }}
+          />
+        </p>
+      )}
       {error && (
         <div className="summary-error" role="alert">
           <span>{error}</span>
@@ -774,14 +764,16 @@ export function BuildApp() {
   else if (status?.state === 'succeeded' && status.run !== seen) body = <Celebration status={status} />;
   else if (status && status.state !== 'succeeded' && !fresh)
     body = <Finished status={status} onAgain={() => setFresh(true)} />;
-  else body = <Prepare last={status} />;
+  // What a build does is said once, before it starts.
+  const preparing = !body;
+  body ??= <Prepare last={status} />;
   return (
     <div className="summary-page">
       <PageTopbar mode="build" heading={t(($) => $.build.title)} />
       <main className="summary-main assistant-main build-main">
         <section className="summary-intro">
           <h1>{t(($) => $.build.title)}</h1>
-          <p>{t(($) => $.build.intro)}</p>
+          {preparing && <p>{t(($) => $.build.intro)}</p>}
         </section>
         {body}
       </main>

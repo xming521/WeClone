@@ -2,9 +2,6 @@
 .assistant-main {
   max-width: 860px;
 }
-.summary-intro > p.assistant-address {
-  margin-top: var(--space-3);
-}
 /* The other way to hand assistants the portrait summary: a quiet note led by that page's icon in the page switch. */
 .summary-intro > p.assistant-note {
   display: flex;

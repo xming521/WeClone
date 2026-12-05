@@ -75,6 +75,16 @@ function toDraft(saved: Saved): Draft {
 }
 
 type FieldKey = `codex.${keyof Draft['codex']}` | `api.${keyof Draft['api']}`;
+// The request tuning the settings page folds away: most services work with what is there.
+const ADVANCED: FieldKey[] = [
+  'codex.batch_size',
+  'codex.timeout',
+  'api.context_window',
+  'api.batch_size',
+  'api.timeout',
+  'api.structured_output',
+  'api.extra_body',
+];
 type FieldError = 'required' | 'number' | 'url' | 'json' | 'reserved';
 // The fields only the settings page shows.
 const TUNING: FieldKey[] = [
@@ -185,6 +195,7 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
   // Another service picked while its address is still empty.
   const [custom, setCustom] = useState(false);
   const [shown, setShown] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const pending = Boolean(saved && draft && JSON.stringify(draft) !== JSON.stringify(toDraft(saved)));
   const pendingProvider = pending && draft ? draft.provider : null;
   const onPending = build?.onPending;
@@ -208,8 +219,10 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
 
   async function save(): Promise<boolean> {
     if (!saved || !draft) return false;
-    const { body, blocking } = parse(draft, saved);
+    const { body, blocking, errors } = parse(draft, saved);
     setShown(true);
+    // A wrong field folded away would leave saving refused for no reason shown.
+    if (ADVANCED.some((key) => errors[key])) setAdvanced(true);
     if (blocking) return false;
     setBusy('save');
     setError('');
@@ -298,6 +311,7 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
   async function test() {
     if (blockingTest) {
       setShown(true);
+      if (ADVANCED.some((key) => errors[key])) setAdvanced(true);
       return;
     }
     setBusy('test');
@@ -378,12 +392,6 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
             options={CODEX_EFFORTS}
             {...codexField('effort')}
           />
-          {full && (
-            <>
-              <Field label={t(($) => $.settings.model.batchSize)} numeric {...codexField('batch_size')} />
-              <Field label={t(($) => $.settings.model.timeout)} numeric {...codexField('timeout')} />
-            </>
-          )}
         </div>
       ) : (
         <div className="settings-model__fields">
@@ -415,46 +423,61 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
             options={models ?? undefined}
             {...apiField('model')}
           />
-          {full && (
-            <Field
-              label={t(($) => $.settings.model.context)}
-              hint={t(($) => $.settings.model.contextHint)}
-              numeric
-              placeholder="128000"
-              {...apiField('context_window')}
-            />
-          )}
           <Field
             label={t(($) => $.settings.model.effort)}
             hint={t(($) => $.settings.model.effortHint)}
             options={API_EFFORTS}
             {...apiField('reasoning_effort')}
           />
-          {full && (
-            <>
-              <Field label={t(($) => $.settings.model.batchSize)} numeric {...apiField('batch_size')} />
-              <Field label={t(($) => $.settings.model.timeout)} numeric {...apiField('timeout')} />
-              <Choice
-                label={t(($) => $.settings.model.output)}
-                hint={t(($) => $.settings.model.outputHint)}
-                options={OUTPUTS.map((value) => ({
-                  value,
-                  label: t(($) => $.settings.model.outputs[value || 'auto']),
-                }))}
-                disabled={busy !== null}
-                {...apiField('structured_output')}
-              />
-              <Field
-                wide
-                area
-                label={t(($) => $.settings.model.extraBody)}
-                hint={t(($) => $.settings.model.extraBodyHint)}
-                placeholder={'{"thinking": {"type": "disabled"}}'}
-                {...apiField('extra_body')}
-              />
-            </>
-          )}
         </div>
+      )}
+
+      {full && (
+        <details
+          className="settings-model__advanced"
+          open={advanced}
+          onToggle={(event) => setAdvanced(event.currentTarget.open)}
+        >
+          <summary>{t(($) => $.settings.model.advanced)}</summary>
+          <div className="settings-model__fields">
+            {codex ? (
+              <>
+                <Field label={t(($) => $.settings.model.batchSize)} numeric {...codexField('batch_size')} />
+                <Field label={t(($) => $.settings.model.timeout)} numeric {...codexField('timeout')} />
+              </>
+            ) : (
+              <>
+                <Field
+                  label={t(($) => $.settings.model.context)}
+                  hint={t(($) => $.settings.model.contextHint)}
+                  numeric
+                  placeholder="128000"
+                  {...apiField('context_window')}
+                />
+                <Field label={t(($) => $.settings.model.batchSize)} numeric {...apiField('batch_size')} />
+                <Field label={t(($) => $.settings.model.timeout)} numeric {...apiField('timeout')} />
+                <Choice
+                  label={t(($) => $.settings.model.output)}
+                  hint={t(($) => $.settings.model.outputHint)}
+                  options={OUTPUTS.map((value) => ({
+                    value,
+                    label: t(($) => $.settings.model.outputs[value || 'auto']),
+                  }))}
+                  disabled={busy !== null}
+                  {...apiField('structured_output')}
+                />
+                <Field
+                  wide
+                  area
+                  label={t(($) => $.settings.model.extraBody)}
+                  hint={t(($) => $.settings.model.extraBodyHint)}
+                  placeholder={'{"thinking": {"type": "disabled"}}'}
+                  {...apiField('extra_body')}
+                />
+              </>
+            )}
+          </div>
+        </details>
       )}
 
       <div className="settings-model__actions">

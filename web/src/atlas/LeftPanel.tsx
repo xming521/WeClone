@@ -47,18 +47,17 @@ export function LeftPanel({
   const byDomain = grouping === 'domain';
   const heading = byDomain ? t(($) => $.atlas.left.domainsTitle) : t(($) => $.atlas.left.dimensionsTitle);
   // Review progress counts every fact, whatever view the review bar has filtered the map to.
-  const review = useMemo(() => {
-    const total = { pending: 0, approved: 0, rejected: 0 };
-    fullModel.facts.forEach((fact) => total[fact.status]++);
-    const perItem = new Map(
-      fullModel.dimensionIds.map((id) => {
-        const facts = collectFacts(fullModel, id);
-        const count = (status: ReviewStatus) => facts.filter((fact) => fact.status === status).length;
-        return [id, { facts: facts.length, pending: count('pending'), approved: count('approved') }] as const;
-      }),
-    );
-    return { total, perItem };
-  }, [fullModel]);
+  const perItem = useMemo(
+    () =>
+      new Map(
+        fullModel.dimensionIds.map((id) => {
+          const facts = collectFacts(fullModel, id);
+          const count = (status: ReviewStatus) => facts.filter((fact) => fact.status === status).length;
+          return [id, { facts: facts.length, pending: count('pending'), approved: count('approved') }] as const;
+        }),
+      ),
+    [fullModel],
+  );
   // A switch brings the new list and intro in from the chosen option's side, until the list's last item is in.
   // The list the page opens with, and items a review view adds, just show.
   const [entering, setEntering] = useState(false);
@@ -107,7 +106,7 @@ export function LeftPanel({
         {viewModel.dimensionIds.map((id, index) => {
           const node = viewModel.nodes.get(id)!;
           const Icon = byDomain ? null : DIMENSION_ICONS[node.dim as MapDimensionId];
-          const counts = review.perItem.get(id);
+          const counts = perItem.get(id);
           const pending = counts?.pending ?? 0;
           const share = counts?.facts ? counts.approved / counts.facts : 0;
           const { style: colorVars, ...color } = scopeColor(node.dim);
@@ -148,44 +147,14 @@ export function LeftPanel({
           );
         })}
       </nav>
-      <div className="left-bottom">
-        <div
-          className="wc-progress"
-          role="img"
-          aria-label={t(($) => $.atlas.detail.progressCounts, {
-            pending: review.total.pending,
-            approved: review.total.approved,
-            rejected: review.total.rejected,
-          })}
-        >
-          {review.total.approved > 0 && <i data-k="adopted" style={{ flex: review.total.approved }} />}
-          {review.total.pending > 0 && <i data-k="pending" style={{ flex: review.total.pending }} />}
-          {review.total.rejected > 0 && <i data-k="rejected" style={{ flex: review.total.rejected }} />}
+      {/* When the data was made, and from the settings which run it is. The review counts are on the map's rail. */}
+      {built && (
+        <div className="left-bottom data-footnote">
+          <a href="#/settings" title={run?.demo ? undefined : (run?.name ?? undefined)}>
+            {t(($) => $.settings.run.footnote, { date: built })}
+          </a>
         </div>
-        <div className="data-footnote">
-          <span>{t(($) => $.review.list.count, { count: fullModel.facts.length })}</span>
-          {/* When the data was made, and from the settings which run it is. */}
-          {built && (
-            <a href="#/settings" title={run?.demo ? undefined : (run?.name ?? undefined)}>
-              {t(($) => $.settings.run.footnote, { date: built })}
-            </a>
-          )}
-        </div>
-        <ul className="wc-legend">
-          <li>
-            <span className="wc-glyph" data-status="adopted" aria-hidden="true" />
-            {t(($) => $.review.status.approved)} <b>{review.total.approved}</b>
-          </li>
-          <li>
-            <span className="wc-glyph" data-status="pending" aria-hidden="true" />
-            {t(($) => $.review.status.pending)} <b>{review.total.pending}</b>
-          </li>
-          <li>
-            <span className="wc-glyph" data-status="rejected" aria-hidden="true" />
-            {t(($) => $.review.status.rejected)} <b>{review.total.rejected}</b>
-          </li>
-        </ul>
-      </div>
+      )}
     </aside>
   );
 }
