@@ -150,7 +150,7 @@ export function LeftPanel({
       {/* When the data was made, and from the settings which run it is. The review counts are on the map's rail. */}
       {built && (
         <div className="left-bottom data-footnote">
-          <a href="#/settings" title={run?.demo ? undefined : (run?.name ?? undefined)}>
+          <a href="#/settings" title={run?.name ?? undefined}>
             {t(($) => $.settings.run.footnote, { date: built })}
           </a>
         </div>

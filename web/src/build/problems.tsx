@@ -6,8 +6,7 @@ import type { Problem } from './progress';
 type ProblemCode = keyof Resources['translation']['build']['problems'];
 
 // Problems whose fix the docs site writes up, linked from the <a> of their text.
-const DOCS: Partial<Record<ProblemCode, 'telegram' | 'styleDeps'>> = {
-  telegram_id_missing: 'telegram',
+const DOCS: Partial<Record<ProblemCode, 'styleDeps'>> = {
   style_deps_missing: 'styleDeps',
 };
 

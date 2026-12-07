@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -113,7 +114,7 @@ def test_reader_excludes_raw_chat_deduplicates_auxiliary_and_retains_origins(tmp
     assert "RAW_CHAT" not in json.dumps(rows)
     assert len(next(row for row in rows if row["kind"] == "S")["origins"]) == 2
     assert peers == {"P1": {"chat_with": None}}
-    other = {**profile, "chat_with_id": "P3", "chat_with": "同学"}
+    other = {**profile, "id": "sample3", "chat_with_id": "P3", "chat_with": "同学"}
     (tmp_path / "state_people" / "other.json").write_text(json.dumps([other], ensure_ascii=False))
     rows, peers = organize.read_memories(tmp_path)
     assert len(rows) == 3
@@ -194,7 +195,7 @@ def test_token_budget_splits_summary_and_cross_batch_merge(reduced):
     rows = ([{"attr": "职业", "value": "B从事算法工作。", "source_ids": [rid]} for rid in ("a", "b")]
             if reduced else [organize.prompt_record(record(rid)) for rid in ("a", "b")])
     counter = organize.InputBudget(8192, "o200k_base")
-    limit = max(counter.count(organize.summarize_prompt(1, [row], reduced=reduced)) for row in rows)
+    limit = max(counter.count(organize.pack_summary(1, [row], reduced=reduced)[0]["prompt"]) for row in rows)
     budget = organize.InputBudget(limit, "o200k_base")
     tasks = organize.pack_summary(1, rows, reduced=reduced, budget=budget)
     assert [task["source_ids"] for task in tasks] == [["a"], ["b"]]
@@ -383,8 +384,10 @@ def test_summary_units_follow_domains_and_peers():
         {"dim": 5, "domain": "学业", "source_ids": ["e"]},
         {"dim": 6, "peer": "P1", "source_ids": ["a"]},
         {"dim": 6, "peer": "P2", "source_ids": ["b"]},
-        {"dim": 7, "domain": "出行旅行", "source_ids": ["e", "f"]},
-        {"dim": 7, "domain": "学业", "source_ids": ["g"]},
+        # The world around B is summarized per chat too, so a new chat leaves the others' groups as they were.
+        {"dim": 7, "domain": "出行旅行", "peer": "P1", "source_ids": ["e"]},
+        {"dim": 7, "domain": "出行旅行", "peer": "P2", "source_ids": ["f"]},
+        {"dim": 7, "domain": "学业", "peer": "P1", "source_ids": ["g"]},
     ]
 
 
@@ -437,6 +440,7 @@ def test_summary_requests_join_groups_of_different_domains_that_share_a_memory(d
 def test_task_schema_follows_stage_and_overrides():
     assert organize.task_schema({"stage": "domains"}) is organize.DOMAIN_SCHEMA
     assert organize.task_schema({"stage": "tag_domains"}) is organize.TAG_DOMAIN_SCHEMA
+    assert organize.task_schema({"stage": "new_domains"}) is organize.NEW_DOMAIN_SCHEMA
     assert organize.task_schema({"stage": "peers"}) is organize.PEER_SCHEMA
     assert organize.task_schema({"stage": "classify"}) is organize.CLASSIFY_SCHEMA
     assert organize.task_schema({"stage": "reduce"}) is organize.SUMMARY_SCHEMA
@@ -462,7 +466,8 @@ def fake_runner(fields_for, seen, *, value="B计划与朋友周末郊游。"):
                 elif task["stage"] == "peers":
                     payload = {"relation": " B的 朋友 "}
                 elif task["stage"] == "classify":
-                    payload = {"items": [{"id": rid, "fields": fields_for(rid), "sensitivity": "private"} for rid in task["ids"]]}
+                    payload = {"items": [{"id": local, "fields": fields_for(key), "sensitivity": "private"}
+                                         for local, key in zip(task["ids"], task["keys"])]}
                 elif "members" in task:
                     payload = {"groups": [
                         {"id": i, "facts": [{"attr": "安排", "value": value,
@@ -485,7 +490,7 @@ def run_args(input_dir, output_dir, stage="all", **overrides):
     return SimpleNamespace(stage=stage, dry_run=False, input_dir=input_dir,
                            output_dir=output_dir, max_context_tokens=272000, token_encoding="o200k_base",
                            tokenizer_file=None, max_records=20, max_summary_groups=30, max_summary_records=300,
-                           max_part_records=30, **overrides)
+                           max_part_records=30, **{"previous_run": None, "from_scratch": False, **overrides})
 
 
 @pytest.mark.parametrize("stagewise", [False, True])
@@ -495,12 +500,15 @@ def test_full_pipeline_keeps_inputs_and_joins_profile_goals_with_events(tmp_path
     input_dir, output_dir = tmp_path / "input", tmp_path / "output"
     _, profile = write_input(input_dir)
     if extra_sample:
-        extra = {**profile, "id": "sample2"} if extra_sample == "same_peer" else {**profile, "chat_with_id": "P2"}
+        extra = ({**profile, "id": "sample2"} if extra_sample == "same_peer"
+                 else {**profile, "id": "sample3", "chat_with_id": "P2"})
         organize.save(input_dir / "state_people" / "peer.json", [profile, extra])
     before = {p: p.read_bytes() for p in input_dir.rglob("*.json")}
     seen = []
-    def fields_for(rid):
-        return [field(5), field(6)] if rid.startswith("S:") else [field(5), field(7)]
+
+    def fields_for(key):
+        kinds = {row["id"]: row["kind"] for row in organize.load(output_dir / "records.json")}
+        return [field(5), field(6)] if kinds[key] == "S" else [field(5), field(7)]
 
     monkeypatch.setattr(organize, "LLMTasks", fake_runner(fields_for, seen))
     for stage in organize.STAGES if stagewise else ("all",):
@@ -515,7 +523,7 @@ def test_full_pipeline_keeps_inputs_and_joins_profile_goals_with_events(tmp_path
     # Relations stay per peer, with no domain; events stay per domain.
     peers = ["P1", "P2"] if extra_sample == "other_peer" else ["P1"]
     assert [(row["domain"], row.get("peer")) for row in by_dim[6]] == [(None, peer) for peer in peers]
-    assert [(row["domain"], row.get("peer"), len(row["source_ids"])) for row in by_dim[7]] == [("出行旅行", None, 1)]
+    assert [(row["domain"], row.get("peer"), len(row["source_ids"])) for row in by_dim[7]] == [("出行旅行", "P1", 1)]
     assert (fact["dim"], fact["domain"]) == (5, "出行旅行") and "topic" not in fact
     assert len(fact["source_ids"]) == 2 + bool(extra_sample)
     assert fact["support_count"] == 1 + bool(extra_sample)
@@ -581,12 +589,16 @@ def test_classify_stage_sends_preferences_with_preference_rules(tmp_path, monkey
     preference_ids = {row["id"] for row in records if row["type"] == "preference"}
     assert len(records) == 3 and len(preference_ids) == 1
     for task in tasks:
-        is_preference = set(task["ids"]) <= preference_ids
-        assert is_preference or not set(task["ids"]) & preference_ids
+        is_preference = set(task["keys"]) <= preference_ids
+        assert is_preference or not set(task["keys"]) & preference_ids
         assert task["prompt"].startswith(prompts.PREFERENCE_RULES if is_preference else prompts.CLASSIFY_RULES)
-    assert {rid for task in tasks for rid in task["ids"]} == {row["id"] for row in records}
+        # The prompt numbers its memories, and the answer is mapped back to their keys.
+        assert task["ids"] == [f"S{i}" for i in range(1, len(task["keys"]) + 1)]
+        assert all(f'"id":"{local}"' in task["prompt"] for local in task["ids"])
+        assert not any(key in task["prompt"] for key in task["keys"])
+    assert {rid for task in tasks for rid in task["keys"]} == {row["id"] for row in records}
     assert organize.load(output_dir / "classifications.json") == [
-        {"id": rid, "fields": [], "sensitivity": "private"} for task in tasks for rid in task["ids"]
+        {"id": row["id"], "fields": [], "sensitivity": "private"} for row in records
     ]
 
 
@@ -629,7 +641,7 @@ def test_peer_relations_reach_classify_prompts_and_organized_peers(tmp_path, mon
     profile["state_memories"].append(
         {"type": "goal", "content": "B打算和大学同学A一起去郊游。", "tags": ["出行旅行"], "importance": 2, "confidence": 3}
     )
-    organize.save(input_dir / "state_people" / "peer.json", [profile, {**profile, "chat_with_id": "P2",
+    organize.save(input_dir / "state_people" / "peer.json", [profile, {**profile, "id": "sample2", "chat_with_id": "P2",
                                                                        "state_memories": profile["state_memories"][:1]}])
     seen = []
     monkeypatch.setattr(organize, "LLMTasks", fake_runner(lambda rid: [field(5)], seen))
@@ -661,9 +673,9 @@ def test_relation_summary_isolates_peers_through_split_and_reduce(split):
               for peer in ("P1", "P2")]
     budget = organize.InputBudget(8192, "o200k_base")
     if split:
-        budget.max_tokens = max(budget.count(prompts.summarize_prompt(
-            6, [organize.prompt_record(row, include_sample_time=True)], peer=row["peer"],
-        )) for row in rows.values())
+        budget.max_tokens = max(budget.count(organize.pack_summary(
+            6, [organize.prompt_record(row, include_sample_time=True)], reduced=False, peer=row["peer"],
+        )[0]["prompt"]) for row in rows.values())
     stages = []
 
     class Runner:
@@ -671,7 +683,7 @@ def test_relation_summary_isolates_peers_through_split_and_reduce(split):
             results = []
             for task in tasks:
                 assert "members" not in task
-                peers = {rows[sid]["peer"] for sid in task["source_ids"]}
+                peers = {rows[key]["peer"] for key in task["keys"]}
                 assert len(peers) == 1
                 peer = peers.pop()
                 assert f'peer："{peer}"' in task["prompt"]
@@ -873,8 +885,9 @@ def test_summary_request_limit_counts_unique_sources_across_groups():
 
     organize.run_summary_tasks(tasks, Runner(), 30, None)
     assert len(requests) == 2
-    assert requests[0]["members"] == tasks[:2]
-    assert requests[1] == tasks[2]
+    assert [len(member["source_ids"]) for member in requests[0]["members"]] == [200, 200]
+    assert sorted(requests[0]["keys"], key=int) == [str(i) for i in range(300)]
+    assert requests[1]["keys"] == tasks[2]["source_ids"] and requests[1]["source_ids"] == ["S1"]
     batches = organize.pack_summary(5, [record(str(i)) for i in range(4)], reduced=False, max_records=2)
     assert [task["source_ids"] for task in batches] == [["0", "1"], ["2", "3"]]
 
@@ -896,9 +909,9 @@ def test_oversized_group_reduces_across_batches_without_losing_sources():
 
     group = {"dim": 5, "domain": "出行旅行", "source_ids": [row["id"] for row in rows]}
     budget = organize.InputBudget(8192, "o200k_base")
-    budget.max_tokens = max(budget.count(organize.summarize_prompt(
-        5, [organize.prompt_record(row, include_sample_time=True)], domain=group["domain"],
-    )) for row in rows)
+    budget.max_tokens = max(budget.count(organize.pack_summary(
+        5, [organize.prompt_record(row, include_sample_time=True)], reduced=False, domain=group["domain"],
+    )[0]["prompt"]) for row in rows)
     result = organize.summarize_groups([group], {row["id"]: row for row in rows}, Runner(), budget=budget, max_groups=1)[0]
     assert stages.count("summarize") > 1
     assert "reduce" in stages
@@ -970,7 +983,8 @@ def test_cross_group_references_warn_and_survive_final_summary(caplog):
         def run(self, tasks, validate):
             self.calls += len(tasks)
             return [validate({"groups": [
-                {"id": 0, "facts": [{"attr": "职业", "value": "已有事实", "source_ids": ["b"], "sensitivity": "normal", "time_scope": "current"}]},
+                {"id": 0, "facts": [{"attr": "职业", "value": "已有事实", "source_ids": task["members"][1]["source_ids"],
+                                     "sensitivity": "normal", "time_scope": "current"}]},
                 {"id": 1, "facts": []},
             ]}, task) for task in tasks]
 
@@ -995,8 +1009,295 @@ def test_combined_summary_deduplicates_shared_memories_and_respects_token_budget
         def run(self, requests, validate):
             calls.extend(requests)
             assert all(budget.fits(task["prompt"]) for task in requests)
-            return [validate({"facts": [{"attr": "属性", "value": "已有值", "source_ids": ["shared"], "sensitivity": "normal", "time_scope": "current"}]}, task) for task in requests]
+            return [validate({"facts": [{"attr": "属性", "value": "已有值", "source_ids": task["source_ids"], "sensitivity": "normal", "time_scope": "current"}]}, task) for task in requests]
 
     organize.run_summary_tasks(tasks, Runner(), 30, budget)
     assert len(calls) == 2
     assert all("members" not in task for task in calls)
+
+
+
+def session(sid, peer, profile, events=()):
+    """A sample of the distill output: its session key, its chat peer, and the memories extracted from it."""
+    common = {"id": sid, "chat_with_id": peer, "time": "2025-01-01", "messages": []}
+    state = {**common, "state_memories": [
+        {"type": "goal", "content": text, "tags": tags, "importance": 2, "confidence": 3} for text, tags in profile
+    ]}
+    event = {**common, "event_memories": {"surface_events": [
+        {"surface_event": text, "event_types": ["daily_event"], "tags": tags, "importance": 2, "confidence": 3}
+        for text, tags in events
+    ]}}
+    return state, event
+
+
+def write_sessions(root, files):
+    """files: file name → samples, as session() gives them."""
+    for folder in ("state_people", "event_people"):
+        (root / folder).mkdir(parents=True, exist_ok=True)
+    for name, samples in files.items():
+        organize.save(root / "state_people" / name, [state for state, _ in samples])
+        organize.save(root / "event_people" / name, [event for _, event in samples])
+
+
+def test_memory_keys_do_not_follow_the_reading_order_or_other_chats(tmp_path):
+    first = session("a1", "P1", [("B计划周末去郊游。", ["出行旅行"]), ("B想学潜水。", ["运动"])],
+                    [("B与朋友约定周末郊游。", ["出行旅行"])])
+    second = session("b1", "P2", [("B在读研究生。", ["学业"])])
+    write_sessions(tmp_path / "before", {"a.json": [first], "b.json": [second]})
+    # The same sessions read in the other order, one moved to another file, with a new chat besides.
+    third = session("c1", "P3", [("B养了一只猫。", ["宠物"])])
+    write_sessions(tmp_path / "after", {"a.json": [third, second], "z.json": [first]})
+    before, _ = organize.read_memories(tmp_path / "before")
+    after, peers = organize.read_memories(tmp_path / "after")
+    keys = {row["content"]: row["id"] for row in before}
+    assert {row["content"]: row["id"] for row in after if row["peer"] != "P3"} == keys
+    assert keys["B计划周末去郊游。"] == organize.memory_key("a1", "S", "B计划周末去郊游。")
+    assert keys["B与朋友约定周末郊游。"] == organize.memory_key("a1", "ES", "B与朋友约定周末郊游。")
+    assert all(len(key) == 16 for key in keys.values())
+    # Nor does their order: by session, then by place in its answer.
+    assert [row["id"] for row in after if row["peer"] != "P3"] == [row["id"] for row in before]
+    assert list(peers) == ["P1", "P2", "P3"]
+
+
+def tag_lines(prompt):
+    """The tags of a tag mapping prompt by number."""
+    lines = prompt.split("格式：标签编号 标签\n", 1)[1].splitlines()
+    return {int(number): tag for number, tag in (line.split(" ", 1) for line in lines)}
+
+
+class UpdateRunner:
+    """Answers every organizer stage from the memories themselves, the same way in each build, so a rebuild changes
+    only what new data changes. `seen` keeps every task it was given."""
+
+    seen: list = []
+
+    def __init__(self, args):
+        self.records = {row["id"]: row for row in organize.load(args.output_dir / "records.json")}
+
+    def run(self, tasks, validate):
+        results = []
+        for task in tasks:
+            UpdateRunner.seen.append(task)
+            if task["stage"] == "domains":
+                payload = {"domains": DOMAINS}
+            elif task["stage"] == "tag_domains":
+                tags = tag_lines(task["prompt"])
+                payload = {"items": [{"id": i, "domain": 1 if "出行" in tags[i] else 2} for i in task["ids"]]}
+            elif task["stage"] == "peers":
+                payload = {"relation": "朋友"}
+            elif task["stage"] == "classify":
+                payload = {"items": [{"id": local, "fields": self.fields(self.records[key]), "sensitivity": "normal"}
+                                     for local, key in zip(task["ids"], task["keys"])]}
+            else:
+                facts = [[{"attr": "事项", "value": "、".join(row["content"] for row in member["rows"]),
+                           "source_ids": member["source_ids"], "sensitivity": "normal", "time_scope": "current"}]
+                         for member in task.get("members", [task])]
+                payload = ({"groups": [{"id": i, "facts": rows} for i, rows in enumerate(facts)]}
+                           if "members" in task else {"facts": facts[0]})
+            results.append(validate(payload, task))
+        return results
+
+    @staticmethod
+    def fields(row):
+        if "读博" in row["content"]:
+            return [field(3, 2)]
+        return [field(5), field(6)] if row["kind"] == "S" else [field(5), field(7)]
+
+    def close(self):
+        pass
+
+
+def summary_targets(tasks):
+    """The (dimension, domain, peer) of each group the summary requests asked about."""
+    return sorted(
+        (member["dim"], member["domain"], member["peer"])
+        for task in tasks if task["stage"] == "summarize" for member in task.get("members", [task])
+    )
+
+
+FIRST = session("a1", "P1", [("B计划周末去郊游。", ["出行旅行"])], [("B与A约定周末郊游。", ["出行旅行"])])
+SECOND = session("b1", "P2", [("B准备申请读博。", ["读博"])])
+
+
+def organize_run(root, run, chats, previous=None, *, from_scratch=False):
+    """Organizes the chats into the run, an update of the previous run unless there is none, and returns the
+    organized memories and the tasks the model was given."""
+    write_sessions(root / run / "distill", {f"{peer}.json": [chat] for peer, chat in chats.items()})
+    output = root / run / "memory_organization"
+    UpdateRunner.seen = []
+    organize.run(run_args(root / run / "distill", output, previous_run=previous and root / previous,
+                          from_scratch=from_scratch))
+    return organize.load(output / "organized_memories.json"), list(UpdateRunner.seen)
+
+
+def test_an_update_asks_only_what_new_data_touches_and_keeps_fact_keys(tmp_path, monkeypatch):
+    monkeypatch.setattr(organize, "LLMTasks", UpdateRunner)
+    before, seen = organize_run(tmp_path, "run1", {"P1": FIRST})
+    assert before["format"] == organize.PROFILE_FORMAT
+    assert {fact["change"] for fact in before["facts"]} == {"new"}
+    assert [task["stage"] for task in seen][:2] == ["domains", "tag_domains"]
+    first_peers = [task["prompt"] for task in seen if task["stage"] == "peers"]
+
+    # A new chat, with a tag the domains have not seen.
+    after, seen = organize_run(tmp_path, "run2", {"P1": FIRST, "P2": SECOND}, "run1")
+    assert "domains" not in [task["stage"] for task in seen]
+    [mapping] = [task for task in seen if task["stage"] == "tag_domains"]
+    assert mapping["prompt"].startswith(prompts.NEW_TAG_DOMAIN_RULES) and tag_lines(mapping["prompt"]) == {1: "读博"}
+    assert organize.load(tmp_path / "run2" / "memory_organization" / "domains.json") == {
+        "domains": DOMAINS, "tags": {"出行旅行": 1, "读博": 2},
+    }
+    # The first chat's relation prompt is as before, so the cache answers it.
+    assert [task["prompt"] for task in seen if task["stage"] == "peers"] == first_peers
+    new_key = organize.memory_key("b1", "S", "B准备申请读博。")
+    assert [task["keys"] for task in seen if task["stage"] == "classify"] == [[new_key]]
+    assert summary_targets(seen) == [(3, "学业", None)]
+    old = {fact["key"]: fact for fact in before["facts"]}
+    kept = [fact for fact in after["facts"] if fact["key"] in old]
+    assert len(kept) == len(before["facts"]) and {fact["change"] for fact in kept} == {"same"}
+    assert all(fact["value"] == old[fact["key"]]["value"] for fact in kept)
+    [added] = [fact for fact in after["facts"] if fact["key"] not in old]
+    assert (added["dim"], added["domain"], added["change"], added["source_ids"]) == (3, "学业", "new", [new_key])
+
+    # Divided anew, everything is asked again, and the facts the same evidence gives keep their keys.
+    again, seen = organize_run(tmp_path, "run3", {"P1": FIRST, "P2": SECOND}, "run2", from_scratch=True)
+    assert [task["stage"] for task in seen].count("domains") == 1
+    assert sorted(key for task in seen if task["stage"] == "classify" for key in task["keys"]) == sorted(
+        after["sources"]
+    )
+    assert summary_targets(seen) == sorted(
+        (fact["dim"], fact["domain"], fact.get("peer") if fact["dim"] == 6 else None) for fact in after["facts"]
+    )
+    assert [(fact["key"], fact["change"]) for fact in again["facts"]] == [
+        (fact["key"], "same") for fact in after["facts"]
+    ]
+
+
+def test_a_reused_summary_must_cite_only_memories_of_this_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(organize, "LLMTasks", UpdateRunner)
+    organize_run(tmp_path, "run1", {"P1": FIRST})
+    # A rebuild of the same memories asks no classification or summary again.
+    before, seen = organize_run(tmp_path, "run2", {"P1": FIRST}, "run1")
+    assert {task["stage"] for task in seen} == {"peers"}
+    # Cached facts of a group that cite a memory this build lacks are asked again.
+    by_id = before["sources"]
+    group = {"dim": 5, "domain": "出行旅行", "source_ids": sorted(by_id)}
+    gone = {"attr": "事项", "value": "旧事项", "source_ids": ["gone"], "sensitivity": "normal", "time_scope": "current"}
+    organize.LLMCache().put_many(
+        [(organize.summary_unit(group, by_id), "summary_unit", {"facts": [gone]}, "")], replace=True
+    )
+    after, seen = organize_run(tmp_path, "run3", {"P1": FIRST}, "run2")
+    assert summary_targets(seen) == [(5, "出行旅行", None)]
+    assert [(fact["key"], fact["change"]) for fact in after["facts"]] == [
+        (fact["key"], "same") for fact in before["facts"]
+    ]
+
+def test_new_tags_that_fit_no_domain_get_domains_of_their_own(monkeypatch):
+    seen = []
+
+    class Runner:
+        def run(self, tasks, validate):
+            seen.extend(tasks)
+            task = tasks[0]
+            if task["stage"] == "tag_domains":
+                return [validate({"items": [{"id": i, "domain": 0 if i > 1 else 2} for i in task["ids"]]}, task)]
+            payload = {"domains": [{"name": "宠物", "description": "B养的猫和日常照料"}],
+                       "items": [{"id": 1, "domain": 3}, {"id": 2, "domain": 1}]}
+            return [validate(payload, task)]
+
+    previous = {"domains": DOMAINS, "tags": {"出行旅行": 1}}
+    counts = Counter({"出行旅行": 5, "读博": 4, "猫": 3, "露营": 2})
+    domains, mapping = organize.extend_domains(previous, ["出行旅行", "读博", "猫", "露营"], counts, Runner())
+    assert domains == DOMAINS + [{"name": "宠物", "description": "B养的猫和日常照料"}]
+    assert mapping == {"出行旅行": 1, "读博": 2, "猫": 3, "露营": 1}
+    assert previous == {"domains": DOMAINS, "tags": {"出行旅行": 1}}
+    [placing, adding] = seen
+    assert placing["prompt"].startswith(prompts.NEW_TAG_DOMAIN_RULES) and "出行旅行\n" not in placing["prompt"]
+    assert placing["prompt"].endswith("1 读博\n2 猫\n3 露营")
+    # The existing domains as they are, then only the tags that fit none, with their counts.
+    assert prompts.domain_block(DOMAINS) in adding["prompt"]
+    assert adding["prompt"].endswith("1 猫 3\n2 露营 2")
+    assert f"最多新增 {organize.MAX_DOMAINS - 2} 个领域" in adding["prompt"] and "从 3 起" in adding["prompt"]
+    # No room for a domain leaves the tags unmapped, without asking.
+    full = {"domains": [{"name": f"领域{i}", "description": "描述"} for i in range(organize.MAX_DOMAINS)], "tags": {}}
+    seen.clear()
+    domains, mapping = organize.extend_domains(full, ["读博", "猫"], counts, Runner())
+    assert len(domains) == organize.MAX_DOMAINS and mapping == {"读博": 2}
+    assert [task["stage"] for task in seen] == ["tag_domains"]
+
+
+@pytest.mark.parametrize("defect", [None, "too_many", "taken_name", "empty_domain", "missing_tag", "zero"])
+def test_new_domains_are_new_named_and_hold_a_tag(defect):
+    payload = {"domains": [{"name": "宠物", "description": "养猫"}], "items": [{"id": 1, "domain": 3}, {"id": 2, "domain": 1}]}
+    if defect == "too_many":
+        payload["domains"].append({"name": "露营", "description": "户外"})
+        payload["items"][1]["domain"] = 4
+    elif defect == "taken_name":
+        payload["domains"][0]["name"] = "学业"
+    elif defect == "empty_domain":
+        payload["items"][0]["domain"] = 1
+    elif defect == "missing_tag":
+        payload["items"].pop()
+    elif defect == "zero":
+        payload["items"][1]["domain"] = 0
+    if defect is None:
+        assert organize.validate_new_domains(payload, {1, 2}, DOMAINS, 1) == (
+            [{"name": "宠物", "description": "养猫"}], {1: 3, 2: 1},
+        )
+    else:
+        with pytest.raises(ValueError):
+            organize.validate_new_domains(payload, {1, 2}, DOMAINS, 1)
+
+
+def test_from_scratch_asks_again_and_replaces_answers_but_keeps_peer_relations(tmp_path):
+    client = FakeClient(lambda request: LLMResponse(ok=True, parsed_json={"n": len(client.sent)}, finish_reason="stop"))
+    runner = bare_runner(tmp_path / "cache.sqlite", client)
+    tasks = [{"prompt": "classify a", "stage": "classify"}, {"prompt": "peer a", "stage": "peers"}]
+    assert runner.run(tasks, lambda payload, task: payload) == [{"n": 1}, {"n": 2}]
+    runner.from_scratch = True
+    assert runner.run(tasks, lambda payload, task: payload) == [{"n": 3}, {"n": 2}]
+    runner.from_scratch = False
+    # The answer given from scratch is the one later builds read.
+    assert runner.run(tasks, lambda payload, task: payload) == [{"n": 3}, {"n": 2}]
+    assert len(client.sent) == 3
+
+
+def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch, storage, tmp_path):
+    from weclone.data.agent import build_cost, chat_snapshot, distill_event, distill_profile, llm_profile_hierarchy
+    from weclone.data.agent import profile_pipeline as pipeline
+    from weclone.server import profile_summary
+
+    codex = {"model": "m", "effort": "low", "batch_size": 1, "timeout": 30, "command": "codex", "sandbox": "read-only"}
+    settings = storage(extra={"codex_exec_args": codex})
+    found = {"backend": {"max_context_tokens": 64000}, "chats": {}, "problems": []}
+    monkeypatch.setattr(pipeline, "check", lambda *args, **kwargs: found)
+    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people: None)
+    monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
+    wholes = []
+    monkeypatch.setattr(build_cost, "count", lambda chats, args, purpose, whole: wholes.append(whole) or ({}, {}))
+    monkeypatch.setattr(build_cost, "chats_of_snapshot", lambda people: [])
+    monkeypatch.setattr(build_cost, "describe", lambda *args: None)
+    for module in (distill_profile, distill_event):
+        monkeypatch.setattr(module, "main", lambda **kwargs: None)
+    argvs = {}
+
+    def hierarchy(argv):
+        argvs["hierarchy"] = argv
+        output = Path(argv[argv.index("--output-dir") + 1])
+        output.mkdir(parents=True)
+        (output / "profile_hierarchy.json").write_text("{}")
+
+    monkeypatch.setattr(organize, "main", lambda argv: argvs.update(organize=argv))
+    monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
+    monkeypatch.setattr(profile_summary, "build_summaries", lambda run: "")
+
+    def build(run, shown, **kwargs):
+        monkeypatch.setattr(pipeline, "shown_run", lambda: shown)
+        pipeline.run(with_style=False, output_dir=tmp_path / run, config_path=settings, confirmed=True, **kwargs)
+        organize_argv, hierarchy_argv = argvs["organize"], argvs["hierarchy"]
+        previous = organize_argv[organize_argv.index("--previous-run") + 1] if "--previous-run" in organize_argv else None
+        return previous, "--from-scratch" in organize_argv, "--from-scratch" in hierarchy_argv, wholes[-1]
+
+    shown = tmp_path / "shown"
+    assert build("first", None) == (None, False, False, True)
+    assert build("update", shown) == (str(shown), False, False, False)
+    assert build("again", shown, reorganize=True) == (str(shown), True, True, True)

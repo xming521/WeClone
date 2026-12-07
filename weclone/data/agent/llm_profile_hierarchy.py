@@ -3,6 +3,8 @@
 Each domain's profile facts are grouped into topics of at most --leaf-facts facts, and the domain description
 is rewritten from them in the same request. Topics that still hold more facts are split into smaller topics.
 The output also keeps a per-dimension view (dimension → domain → topic → attribute) for the review UI.
+
+A domain whose facts are as before reads its topics from the LLM cache, unless --from-scratch asks them anew.
 """
 
 import argparse
@@ -14,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from weclone.data.agent.organize_memories import LLMTasks, chinese_attr, save
+from weclone.data.agent.profile_pipeline import PROFILE_FORMAT
 from weclone.prompts.memory_organization import PROFILE_DIMS, dimension_name
 from weclone.prompts.profile_hierarchy import SPLIT_SCHEMA, TOPIC_SCHEMA, split_prompt, topic_prompt
 from weclone.utils import secure_storage
@@ -232,6 +235,11 @@ def main(argv: list[str] | None = None):
         default=8,
         help="Facts a topic should reach; sparse facts join the closest topic",
     )
+    parser.add_argument(
+        "--from-scratch",
+        action="store_true",
+        help="Ask the topics anew instead of reading the answers of earlier builds from the LLM cache",
+    )
     args = parser.parse_args(argv)
     if args.leaf_facts < 1 or args.topic_min_facts < 1:
         parser.error("--leaf-facts and --topic-min-facts must be positive")
@@ -259,6 +267,7 @@ def main(argv: list[str] | None = None):
     save(
         args.output_dir / "profile_hierarchy.json",
         {
+            "format": PROFILE_FORMAT,
             "input_path": str(args.input_path.resolve()),
             "input_sha256": input_sha256,
             "domains": domains,

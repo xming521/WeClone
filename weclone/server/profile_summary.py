@@ -45,13 +45,6 @@ SUMMARY_MAX_CHARS = {level: SUMMARY_CHARS[length] * 3 // 2 for level, length in 
 EXPORT_HEADER = (
     "以下是我的背景资料，由 WeClone 根据我的聊天记录整理，可能已经过时，涉及重要决定时请先跟我确认。"
 )
-TABLE = """CREATE TABLE IF NOT EXISTS domain_summaries (
-    level TEXT NOT NULL CHECK(level IN ('full','normal','public')), domain TEXT NOT NULL,
-    title TEXT NOT NULL, summary TEXT NOT NULL, input_sha256 TEXT NOT NULL, fact_ids TEXT NOT NULL,
-    origin TEXT NOT NULL CHECK(origin IN ('generated','edited')),
-    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
-    version INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (level, domain)
-)"""
 # One generation at a time, held until its summaries are stored. Its model calls run outside any database connection.
 GENERATING = threading.Lock()
 
@@ -249,7 +242,8 @@ def public_row(row: dict, stale: bool) -> dict:
 
 
 class SummaryStore:
-    """Summary rows kept in the review store's database, next to the facts they are written from."""
+    """Summary rows kept in the conclusions database, by level and domain name, so they hold across runs. The facts
+    they are written from come from the review store's run, and a run whose facts differ makes them stale."""
 
     def __init__(self, store):
         self.store = store
@@ -260,11 +254,13 @@ class SummaryStore:
     @contextmanager
     def connect(self):
         with self.store.connect() as db:
-            db.execute(TABLE)
             yield db
 
     def state(self, level: str) -> tuple[list[dict], dict[str, dict]]:
         inputs = domain_inputs(self.store.profile(), level)
+        # Reading leaves the conclusions database uncreated.
+        if not secure.file_exists(self.store.path()):
+            return inputs, {}
         with self.connect() as db:
             rows = {
                 row["domain"]: dict(row)
@@ -445,15 +441,13 @@ class SummaryStore:
             return {"updated": len(rows)}
 
 
-def build_summaries(directory: Path) -> str:
-    """build-profile's last stage: the full summary of each domain of the profile in `directory`, stored in the
-    review database next to it. Returns why some domains have none, empty when all do."""
+def build_summaries(run: Path) -> str:
+    """build-profile's last stage: the full summary of each domain of the run's profile, stored in the conclusions
+    database. Returns why some domains have none, empty when all do."""
     from weclone.server.profile_review import ReviewStore
 
     try:
-        store = SummaryStore(
-            ReviewStore(directory / "profile_review.sqlite3", directory / "profile_hierarchy.json")
-        )
+        store = SummaryStore(ReviewStore(run))
         store.generate("full", wait=True)
     except Exception as exc:
         # The profile is already written, so any failure here only leaves the summaries for a later run.

@@ -680,8 +680,71 @@
   border-top: 0;
 }
 
-/* The sources of chats, a tile each with the app's mark in its colours and the chats uploaded from it, picked like
-   the purposes; the box under them says what the picked one's files are. */
+/* The sources uploaded so far, a row each, deleted one by one. Under them the source types, a tile each with the app's
+   mark in its colours, picked like the purposes; the box under those says what the picked one's files are. */
+.build-source-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  list-style: none;
+}
+
+.build-source-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.build-source-list li + li {
+  border-top: 1px solid var(--line-1);
+}
+
+.build-source-list .build-source__icon {
+  width: 32px;
+  height: 32px;
+}
+
+.build-source-list__text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.build-source-list__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-1);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+.build-source-list__meta {
+  color: var(--ink-3);
+  font: var(--text-caption);
+}
+
+.build-source-list__delete:hover:not(:disabled) {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.build-source-list__delete:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The tiles start what is added, apart from the list of what is there. */
+.build-source-list ~ .build-upload-group {
+  margin-top: var(--space-5);
+}
+
 .build-upload-group {
   display: grid;
   gap: var(--space-3);
@@ -737,12 +800,12 @@
 }
 
 /* The apps' brand colours (Simple Icons). */
-.build-source[data-source='whatsapp'] .build-source__icon {
+[data-source='whatsapp'] > .build-source__icon {
   background: rgba(37, 211, 102, 0.12);
   color: #25d366;
 }
 
-.build-source[data-source='telegram'] .build-source__icon {
+[data-source='telegram'] > .build-source__icon {
   background: rgba(38, 165, 228, 0.12);
   color: #26a5e4;
 }
@@ -751,15 +814,6 @@
   flex: 1;
   min-width: 0;
   color: var(--ink-1);
-  font: var(--text-label);
-  font-weight: 600;
-}
-
-.build-source__count {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--adopt);
   font: var(--text-label);
   font-weight: 600;
 }
@@ -946,6 +1000,21 @@
 .build-start {
   justify-content: space-between;
   align-items: center;
+}
+
+/* Grouping the domains anew, above the consent and the start: its note sits under the label, past the box. */
+.build-reorganize {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
+.build-reorganize .build-step__note {
+  padding-left: 26px;
+}
+
+.build-reorganize + .build-start {
+  margin-top: var(--space-3);
 }
 
 /* What the start button waits for, under it. */

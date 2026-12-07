@@ -19,6 +19,8 @@ import { ProblemText } from './problems';
 import { Party } from './Party';
 import { PurposeArt } from './PurposeArt';
 import { BuildBar } from './BuildBar';
+import { SourceList } from './SourceList';
+import { useSources } from './useSources';
 import {
   buildStep,
   clock,
@@ -202,8 +204,12 @@ function Prepare({ last }: { last: BuildStatus | null }) {
   const chatsId = useId();
   const confirmId = useId();
   const needsId = useId();
+  const reorganizeId = useId();
+  // With a portrait open, a build updates it from every source, and may group its domains anew.
+  const profiled = Boolean(useRun()?.name);
   const [purpose, setPurpose] = useState<Purpose>(last?.purpose ?? 'assistant');
-  // Runs the check again.
+  const [reorganize, setReorganize] = useState(false);
+  // Runs the check and reads the sources again.
   const [round, setRound] = useState(0);
   const [check, setCheck] = useState<BuildCheck | null>(null);
   const [checking, setChecking] = useState(true);
@@ -236,13 +242,18 @@ function Prepare({ last }: { last: BuildStatus | null }) {
     }
   }, []);
 
-  // A new build starts from its own upload, so chats uploaded on an earlier visit go before the first check.
-  const cleared = useRef<Promise<unknown>>(null);
   useEffect(() => {
-    cleared.current ??= api.delete('data/uploaded').catch(() => undefined);
-    void cleared.current.then(() => runCheck(purpose));
+    void runCheck(purpose);
   }, [purpose, round, runCheck]);
   const recheck = () => setRound((value) => value + 1);
+  const {
+    sources,
+    setSources,
+    error: sourcesError,
+    setError: setSourcesError,
+    removing,
+    remove: removeSource,
+  } = useSources(profiled, round, recheck);
 
   // The estimate waits for a check that found nothing, and is made again after each check and after a retry, which is
   // also what changing the purpose or saving the model settings leads to.
@@ -255,7 +266,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
     const asked = Date.now();
     setEstimating(true);
     api
-      .get<Estimate>(`build/estimate?${new URLSearchParams({ purpose })}`)
+      .get<Estimate>(`build/estimate?${new URLSearchParams({ purpose, reorganize: String(reorganize) })}`)
       .then((result) => {
         if (!stale && asked >= probedAt.current) setEstimate(result);
       })
@@ -269,7 +280,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
       stale = true;
       setEstimating(false);
     };
-  }, [estimable, purpose, round, estimateRound]);
+  }, [estimable, purpose, reorganize, round, estimateRound]);
 
   // Sends the trial requests, which the estimate then comes from. Like starting, it reads the saved settings.
   async function probe() {
@@ -277,9 +288,10 @@ function Prepare({ last }: { last: BuildStatus | null }) {
     setProbeError(null);
     try {
       if (pendingBackend && !(await saveBackend.current?.())) return;
-      setEstimate(await api.post<Estimate>('build/probe', { purpose }));
+      const result = await api.post<Estimate>('build/probe', { purpose, reorganize });
       probedAt.current = Date.now();
       setEstimateError('');
+      setEstimate(result);
     } catch (reason) {
       const detail = reason instanceof ApiError ? reason.data.reason : null;
       setProbeError({
@@ -302,10 +314,11 @@ function Prepare({ last }: { last: BuildStatus | null }) {
       // does not price the new ones, which then wait for their own.
       if (pendingBackend) {
         if (!(await saveBackend.current?.())) return;
-        const fresh = await api.get<Estimate>(`build/estimate?${new URLSearchParams({ purpose })}`);
+        const query = new URLSearchParams({ purpose, reorganize: String(reorganize) });
+        const fresh = await api.get<Estimate>(`build/estimate?${query}`);
         if (trialNeeded(fresh, false)) return;
       }
-      const body = { purpose, consent };
+      const body = { purpose, consent, reorganize };
       useBuildStore.setState({ status: await api.post<BuildStatus>('build', body) });
       void useBuildStore.getState().refresh();
     } catch (reason) {
@@ -388,7 +401,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
       <Step
         n={2}
         id={chatsId}
-        title={t(($) => $.build.prepare.chats)}
+        title={t(($) => $.build.prepare.sources)}
         done={Boolean(chats?.count)}
         aside={
           <span className="build-step__aside build-count" data-ok={Boolean(chats?.count) || undefined}>
@@ -404,7 +417,30 @@ function Prepare({ last }: { last: BuildStatus | null }) {
           </span>
         }
       >
-        <ChatUpload disabled={busy} empty={!chats?.count} onUploaded={() => setRound((value) => value + 1)} />
+        {Boolean(sources?.length) && (
+          <SourceList
+            sources={sources!}
+            profiled={profiled}
+            disabled={busy || removing !== null}
+            onDelete={(source) => void removeSource(source)}
+          />
+        )}
+        {sourcesError && (
+          <div className="summary-error" role="alert">
+            <span>{sourcesError}</span>
+            <button className="wc-btn wc-btn--ghost wc-btn--sm" type="button" onClick={() => setSourcesError('')}>
+              {t(($) => $.common.dismiss)}
+            </button>
+          </div>
+        )}
+        <ChatUpload
+          disabled={busy}
+          empty={!sources?.length}
+          onUploaded={({ source }) => {
+            setSources((list) => list && [...list.filter((item) => item.id !== source.id), source]);
+            recheck();
+          }}
+        />
       </Step>
 
       <Step n={3} id={confirmId} title={t(($) => $.build.prepare.confirm)} done={startable}>
@@ -484,6 +520,25 @@ function Prepare({ last }: { last: BuildStatus | null }) {
             </div>
           )}
 
+          {profiled && (
+            <div className="build-reorganize">
+              <label className="wc-check build-consent">
+                <input
+                  type="checkbox"
+                  checked={reorganize}
+                  disabled={busy}
+                  aria-describedby={reorganizeId}
+                  onChange={() => setReorganize(!reorganize)}
+                />
+                <span className="wc-check__box" aria-hidden="true" />
+                <span>{t(($) => $.build.prepare.reorganize)}</span>
+              </label>
+              <p className="build-step__note" id={reorganizeId}>
+                {t(($) => $.build.prepare.reorganizeHint)}
+              </p>
+            </div>
+          )}
+
           <div className="build-actions build-start">
             <label className="wc-check build-consent">
               <input type="checkbox" checked={consent} disabled={busy} onChange={() => setConsent(!consent)} />
@@ -496,7 +551,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
               disabled={!startable || busy}
               aria-describedby={needs.length ? needsId : undefined}
             >
-              {t(($) => $.build.prepare.start)}
+              {profiled ? t(($) => $.build.prepare.update) : t(($) => $.build.prepare.start)}
             </button>
           </div>
           {needs.length > 0 && !busy && (
@@ -604,7 +659,6 @@ function Running({ status }: { status: BuildStatus }) {
 /** A succeeded build, celebrated until the owner goes to see the portrait or builds another. */
 function Celebration({ status }: { status: BuildStatus }) {
   const { t } = useTranslation();
-  const run = useRun();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Counts the celebrations, so the picture can start again.
@@ -617,7 +671,7 @@ function Celebration({ status }: { status: BuildStatus }) {
   async function open() {
     setBusy(true);
     try {
-      // The server opens a build on finishing unless the portrait shown has reviews.
+      // The server opens a build on finishing, but another version may have been opened since.
       if (!status.current) {
         await api.put('run', { name: status.run });
         useProfileStore.getState().resetSession();
@@ -659,14 +713,6 @@ function Celebration({ status }: { status: BuildStatus }) {
           components={{ a: <a className="wc-link" href="#/settings" /> }}
         />
       </p>
-      {!status.current && run?.reviewed_at && (
-        <p className="summary-hint">
-          <Trans
-            i18nKey={($) => $.build.finished.reviewsStay}
-            components={{ a: <a className="wc-link" href="#/settings" /> }}
-          />
-        </p>
-      )}
       {error && (
         <div className="summary-error" role="alert">
           <span>{error}</span>

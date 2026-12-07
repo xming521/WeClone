@@ -1,4 +1,4 @@
-// The files sent to weclone/server/chat_upload.py, whose chats replace the ones uploaded before.
+// The files sent to weclone/server/chat_upload.py, whose chats become a new source.
 
 export interface Picked {
   /** Relative to what was picked or dropped, the picked folder's own name first. */
@@ -7,14 +7,28 @@ export interface Picked {
 }
 
 /** Where uploaded chats come from: an app whose files the server reads, or chat folders in the generic CSV format. */
-export type Source = 'whatsapp' | 'telegram' | 'csv';
+export type SourceType = 'whatsapp' | 'telegram' | 'csv';
+
+/** One upload's chats, kept until deleted; every build reads them all. Shape of GET /api/sources. */
+export interface ChatSource {
+  id: string;
+  type: SourceType;
+  imported_at: string;
+  chats: number;
+  /** Times of the first and last message, null when there is none. */
+  first_at: string | null;
+  last_at: string | null;
+  /** The chats the demo comes with. */
+  demo: boolean;
+  /** Whether the portrait shown was built from it. */
+  in_profile: boolean;
+}
 
 export interface UploadResult {
+  source: ChatSource;
   chats: number;
   /** App chats left out: of a full backup or account export the group chats, and chats you wrote no text in. */
   skipped: number;
-  /** The uploaded chats of each source, this upload's and the ones it left in place. */
-  sources: Partial<Record<Source, number>>;
 }
 
 /** What the server reads WhatsApp chats from: exported chats, a backup, and the address book that names contacts. */

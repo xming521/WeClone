@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
+from weclone.data.agent import profile_pipeline as pipeline
 from weclone.server import api_service, auth
 from weclone.server.app import create_app
 from weclone.utils import secure_storage as secure
@@ -38,9 +39,11 @@ class WebSecurityChecks(unittest.TestCase):
         secure.configure(config)
         secure.lock()
         run = self.root / "run"
+        run.mkdir()
+        pipeline.write_status(run, {**pipeline.new_status("assistant"), "state": "succeeded"})
         self.options = {"run": run, "static_dir": self.root / "web"}
-        self.database = run / "profile_hierarchy" / "profile_review.sqlite3"
-        self.source = run / "profile_hierarchy" / "profile_hierarchy.json"
+        self.database = self.root / "state" / "conclusions.sqlite3"
+        self.source = run / pipeline.PROFILE_FILE
         self.headers = {"X-WeClone-Request": "1"}
 
     def tearDown(self):
@@ -59,6 +62,7 @@ class WebSecurityChecks(unittest.TestCase):
         secure.write_json(
             self.source,
             {
+                "format": pipeline.PROFILE_FORMAT,
                 "domains": [],
                 "dimensions": [
                     {
@@ -73,7 +77,14 @@ class WebSecurityChecks(unittest.TestCase):
                     }
                 ],
                 "facts": [
-                    {"dim": 1, "attr": "Preference", "value": "synthetic-private-fact", "source_ids": ["s1"]}
+                    {
+                        "key": "synthetic-fact",
+                        "change": "new",
+                        "dim": 1,
+                        "attr": "Preference",
+                        "value": "synthetic-private-fact",
+                        "source_ids": ["s1"],
+                    }
                 ],
                 "sources": {"s1": {"id": "s1", "content": "synthetic-private-source"}},
             },
@@ -108,7 +119,8 @@ class WebSecurityChecks(unittest.TestCase):
             response = self.setup_owner(client)
             expires = response.json()["expires_at"]
             self.assertAlmostEqual(expires - time.time(), 7200, delta=5)
-            self.assertIn("Max-Age=7200", response.headers["set-cookie"])
+            # The cookie counts down from the session's expiry, which may have passed a second boundary.
+            self.assertRegex(response.headers["set-cookie"], r"Max-Age=7(199|200);")
             profile = client.get("/api/profile")
             self.assertEqual(profile.status_code, 200, profile.text)
             first = profile.json()["facts"][0]
@@ -135,7 +147,6 @@ class WebSecurityChecks(unittest.TestCase):
             self.assertEqual(client.get("/api/profile").status_code, 401)
             self.assertEqual(client.post("/api/auth/login", json={"password": "x"}).status_code, 200)
             cookies = type(client.cookies)(client.cookies)
-        secure.encrypted_path(self.source).unlink()
         with TestClient(create_app(**self.options)) as restarted:
             restarted.headers.update(self.headers)
             restarted.cookies.update(cookies)

@@ -1,8 +1,10 @@
-import { Layers, ListChecks } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tip } from '../atlas/IconButton';
+import { hasNewFacts, type ReviewView } from '../data';
 import { useProfileStore } from '../store';
-import { MARK_STATUS, REVIEW_VIEWS } from './status';
+import { ViewMark } from './ReviewFilter';
+import { NEW_VIEW, REVIEW_VIEWS } from './status';
 
 export function ReviewBar() {
   const { t } = useTranslation();
@@ -10,8 +12,13 @@ export function ReviewBar() {
   const currentView = useProfileStore((state) => state.view);
   const setView = useProfileStore((state) => state.setView);
   const startReview = useProfileStore((state) => state.startReview);
-  const counts = { all: input.facts.length, pending: 0, approved: 0, rejected: 0 };
-  input.facts.forEach((fact) => counts[fact.status]++);
+  const counts = { all: input.facts.length, pending: 0, approved: 0, rejected: 0, new: 0 };
+  input.facts.forEach((fact) => {
+    counts[fact.status]++;
+    if (fact.change === 'new') counts.new++;
+  });
+  const views: ReviewView[] =
+    hasNewFacts(input.facts) || currentView === NEW_VIEW ? [...REVIEW_VIEWS, NEW_VIEW] : REVIEW_VIEWS;
   return (
     <div className="review-bar">
       <nav className="wc-rail" aria-label={t(($) => $.review.statusLabel)}>
@@ -28,7 +35,7 @@ export function ReviewBar() {
           {counts.pending > 0 && <i data-k="pending" style={{ flex: counts.pending }} />}
           {counts.rejected > 0 && <i data-k="rejected" style={{ flex: counts.rejected }} />}
         </div>
-        {REVIEW_VIEWS.map((view, index, views) => {
+        {views.map((view, index) => {
           const label = t(($) => $.review.status[view]);
           // Every exit leaves out only rejected facts, so the rejected tip states the one rule.
           const tip =
@@ -55,11 +62,7 @@ export function ReviewBar() {
                 }}
               >
                 <span className="wc-rail__n" aria-hidden="true">
-                  {view === 'all' ? (
-                    <Layers size={13} strokeWidth={1.8} />
-                  ) : (
-                    <span className="wc-glyph" data-status={MARK_STATUS[view]} />
-                  )}
+                  <ViewMark view={view} size={13} />
                   {counts[view]}
                 </span>
                 <span className="wc-rail__label" aria-hidden="true">

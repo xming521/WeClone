@@ -18,7 +18,7 @@ from typing import Any
 
 from weclone.utils import secure_storage
 
-DEFAULT_PATH = Path("dataset/res_csv/agent/llm_cache.sqlite")
+DEFAULT_PATH = secure_storage.HOME / "dataset/res_csv/agent/llm_cache.sqlite"
 _QUERY_CHUNK = 500
 
 
@@ -54,8 +54,9 @@ class LLMCache:
                 found.update((key, json.loads(answer)) for key, answer in rows)
         return found
 
-    def put_many(self, rows: Iterable[tuple[str, str, Any, str]]) -> None:
-        """Store (key, task, answer, model) rows. A key answered before keeps its first answer."""
+    def put_many(self, rows: Iterable[tuple[str, str, Any, str]], *, replace: bool = False) -> None:
+        """Store (key, task, answer, model) rows. A key answered before keeps its first answer, unless `replace`:
+        a question asked anew without reading the cache leaves its new answer for the builds after it."""
         at = datetime.now().isoformat(timespec="seconds")
         values = [
             (key, task, json.dumps(answer, ensure_ascii=False), model or "", at)
@@ -66,6 +67,7 @@ class LLMCache:
         with secure_storage.encrypted_sqlite(self.path) as db:
             _create_table(db)
             db.executemany(
-                "INSERT OR IGNORE INTO answers (key, task, answer, model, created_at) VALUES (?, ?, ?, ?, ?)",
+                f"INSERT OR {'REPLACE' if replace else 'IGNORE'} INTO answers "
+                "(key, task, answer, model, created_at) VALUES (?, ?, ?, ?, ?)",
                 values,
             )

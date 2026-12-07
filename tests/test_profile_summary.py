@@ -10,7 +10,8 @@ from weclone.prompts.profile_summary import SUMMARY_RULES, SUMMARY_SCHEMA
 
 SHORT, LONG = SUMMARY_RULES["short"], SUMMARY_RULES["long"]
 from tests.fake_llm import FakeClient
-from tests.profile_data import fact
+from tests.profile_data import fact, write_run
+from weclone.data.agent import profile_pipeline as pipeline
 from weclone.server import profile_summary
 from weclone.server.profile_review import ReviewStore, create_app
 from weclone.utils import secure_storage
@@ -67,10 +68,8 @@ def hierarchy():
 @pytest.fixture
 def setup(tmp_path, monkeypatch, storage):
     storage()
-    source = tmp_path / "profile_hierarchy.json"
-    source.write_text(json.dumps(hierarchy(), ensure_ascii=False), encoding="utf-8")
-    database = tmp_path / "profile_review.sqlite3"
-    client = TestClient(create_app(database, source, tmp_path / "static"))
+    run = write_run(tmp_path / "run", hierarchy())
+    client = TestClient(create_app(run, tmp_path / "static"))
     client.headers["X-WeClone-Request"] = "1"
     password = {"password": "summary-test", "confirmation": "summary-test"}
     assert client.post("/api/auth/setup", json=password).status_code == 200
@@ -95,7 +94,7 @@ def setup(tmp_path, monkeypatch, storage):
             pass
 
     monkeypatch.setattr(profile_summary, "summary_runner", Runner)
-    return client, ReviewStore(database, source), prompts
+    return client, ReviewStore(run), prompts
 
 
 def generate(client, level="normal"):
@@ -352,7 +351,7 @@ def test_failed_runner_stores_nothing_and_reports_why(setup, monkeypatch):
 
 def test_build_profile_ends_with_the_full_summary_of_every_domain(setup, tmp_path):
     client, _, prompts = setup
-    assert profile_summary.build_summaries(tmp_path) == ""
+    assert profile_summary.build_summaries(tmp_path / "run") == ""
     assert prompts[0] == LONG + "\n".join(FULL_STUDY) and len(prompts) == 3
     rows = summaries(client, "full")
     assert [rows[domain]["title"] for domain in ("学业", "饮食", "感情")] == ["标题1", "标题2", "标题3"]
@@ -360,12 +359,22 @@ def test_build_profile_ends_with_the_full_summary_of_every_domain(setup, tmp_pat
     assert not profile_summary.GENERATING.locked()
     # Versions for an assistant are written only when asked for.
     assert all(row is None for row in summaries(client).values())
-    assert profile_summary.build_summaries(tmp_path) == "" and len(prompts) == 3
+    assert profile_summary.build_summaries(tmp_path / "run") == "" and len(prompts) == 3
+
+
+def test_summaries_hold_for_a_later_run_with_the_same_facts(setup, tmp_path):
+    client, _, prompts = setup
+    assert profile_summary.build_summaries(tmp_path / "run") == ""
+    later = write_run(pipeline.RUNS_DIR / "20260102_000000", hierarchy())
+    assert client.put("/api/run", json={"name": later.name}).status_code == 200
+    row = summaries(client, "full")["学业"]
+    assert (row["title"], row["stale"]) == ("标题1", False)
+    assert profile_summary.build_summaries(later) == "" and len(prompts) == 3
 
 
 def test_build_profile_notes_domains_left_without_a_summary(setup, tmp_path, monkeypatch):
     monkeypatch.setattr(profile_summary, "summary_runner", Failing)
-    note = profile_summary.build_summaries(tmp_path)
+    note = profile_summary.build_summaries(tmp_path / "run")
     assert note == "3 个板块没有生成成功，下次生成只补这些板块。原因：codex not found"
 
 
@@ -374,15 +383,14 @@ def test_build_profile_notes_a_failure_outside_the_model_run_and_frees_the_lock(
         raise sqlite3.OperationalError("database is locked")
 
     monkeypatch.setattr(profile_summary, "domain_inputs", locked)
-    assert profile_summary.build_summaries(tmp_path) == "没有生成成功。原因：database is locked"
+    assert profile_summary.build_summaries(tmp_path / "run") == "没有生成成功。原因：database is locked"
     assert not profile_summary.GENERATING.locked()
 
 
 def test_background_generation_reads_and_writes_with_the_session_key(tmp_path, monkeypatch, storage):
     storage("encrypted")
     secure_storage.ensure_initialized("summary-test")
-    source = tmp_path / "profile_hierarchy.json"
-    secure_storage.write_json(source, hierarchy())
+    run = write_run(tmp_path / "run", hierarchy())
     # From here on only the logged-in session holds the key.
     secure_storage.lock()
 
@@ -404,7 +412,7 @@ def test_background_generation_reads_and_writes_with_the_session_key(tmp_path, m
             pass
 
     monkeypatch.setattr(profile_summary, "summary_runner", Runner)
-    client = TestClient(create_app(tmp_path / "profile_review.sqlite3", source, tmp_path / "static"))
+    client = TestClient(create_app(run, tmp_path / "static"))
     client.headers["X-WeClone-Request"] = "1"
     assert client.post("/api/auth/login", json={"password": "summary-test"}).status_code == 200
     assert generate(client) == {"generating": 2}

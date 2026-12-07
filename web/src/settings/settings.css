@@ -253,6 +253,24 @@
   font: var(--text-label);
 }
 
+/* The sources, as on the build page, but rows of the section like the versions above rather than a card of their own. */
+.settings-section .build-source-list {
+  display: grid;
+  gap: var(--space-1);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.settings-section .build-source-list li {
+  padding: var(--space-2) var(--space-3);
+}
+
+.settings-section .build-source-list li + li {
+  border-top: 0;
+}
+
 /* The model service form: fields two to a row, the long ones across, then save and test with the test's outcome. */
 .settings-model__fields {
   display: grid;

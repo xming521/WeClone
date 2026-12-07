@@ -1,12 +1,12 @@
 import { useId, useState, type DragEvent } from 'react';
-import { CircleCheck, FileSpreadsheet, FolderUp, LoaderCircle } from 'lucide-react';
+import { FolderUp, LoaderCircle } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api, ApiError, errorCode } from '../api';
 import i18n from '../i18n';
-import { TelegramIcon, WhatsAppIcon } from './SourceIcons';
-import { droppedFiles, pickedFiles, type Picked, type Source, type UploadResult } from './upload';
+import { SourceIcon } from './SourceIcons';
+import { droppedFiles, pickedFiles, type Picked, type SourceType, type UploadResult } from './upload';
 
-const SOURCES: Source[] = ['whatsapp', 'telegram', 'csv'];
+const SOURCES: SourceType[] = ['whatsapp', 'telegram', 'csv'];
 const SOURCE_KEY = 'weclone.build.source';
 /** Each source's section of the page on preparing data. */
 const DOCS = {
@@ -19,27 +19,21 @@ const DOCS = {
     page: 'https://docs.weclone.love/en/docs/deploy/export-chat-history',
     anchors: { whatsapp: 'whatsapp', telegram: 'telegram', csv: 'generic-csv-format' },
   },
-} satisfies Record<string, { page: string; anchors: Record<Source, string> }>;
+} satisfies Record<string, { page: string; anchors: Record<SourceType, string> }>;
 /** What each source's files are picked as: WhatsApp's are files, a Telegram export and CSV chats are folders too. */
-const PICK: Record<Source, { accept: string; folder: boolean }> = {
+const PICK: Record<SourceType, { accept: string; folder: boolean }> = {
   whatsapp: { accept: '.zip,application/zip,.txt,text/plain,.crypt15,.vcf,text/vcard', folder: false },
   telegram: { accept: '.json,application/json,.zip,application/zip', folder: true },
   csv: { accept: '.zip,application/zip', folder: true },
 };
 
-function readSource(): Source {
+function readSource(): SourceType {
   try {
     const saved = localStorage.getItem(SOURCE_KEY);
     return SOURCES.find((source) => source === saved) ?? 'whatsapp';
   } catch {
     return 'whatsapp';
   }
-}
-
-function SourceIcon({ source, size }: { source: Source; size: number }) {
-  if (source === 'whatsapp') return <WhatsAppIcon size={size} />;
-  if (source === 'telegram') return <TelegramIcon size={size} />;
-  return <FileSpreadsheet size={size} strokeWidth={1.8} aria-hidden="true" />;
 }
 
 /** What an app's upload is asked for before its chats are placed: the WhatsApp backup's key, and your name in chats
@@ -94,11 +88,10 @@ type Upload =
   | { state: 'done'; result: UploadResult }
   | { state: 'failed'; message: string };
 
-/** The sources to pick from, each with the chats uploaded from it, and the box their files are picked or dropped on,
- * which says what the picked source's files are. Any source's files are read wherever they are dropped; they replace
- * the chats uploaded before from their own source, which the title says once there are some. An app's upload may
- * first ask for the WhatsApp backup's key or which name is yours. With no chats yet (`empty`) the box is the step's
- * one task and stands larger. */
+/** The source types to pick from, and the box their files are picked or dropped on, which says what the picked type's
+ * files are. Any type's files are read wherever they are dropped, and each upload becomes a source of its own. An
+ * app's upload may first ask for the WhatsApp backup's key or which name is yours. With no chats yet (`empty`) the box
+ * is the step's one task and stands larger. */
 export function ChatUpload({
   disabled,
   empty,
@@ -106,13 +99,11 @@ export function ChatUpload({
 }: {
   disabled: boolean;
   empty: boolean;
-  onUploaded: () => void;
+  onUploaded: (result: UploadResult) => void;
 }) {
   const { t } = useTranslation();
   const [upload, setUpload] = useState<Upload>({ state: 'idle' });
   const [source, setSource] = useState(readSource);
-  // The chats uploaded from each source on this visit: the page clears the ones of earlier visits.
-  const [counts, setCounts] = useState<UploadResult['sources']>({});
   const [over, setOver] = useState(false);
   const [key, setKey] = useState('');
   const keyId = useId();
@@ -126,8 +117,7 @@ export function ChatUpload({
       const result = await api.post<UploadResult>(`data/uploads/${id}/done`, answers);
       setKey('');
       setUpload({ state: 'done', result });
-      setCounts(result.sources);
-      onUploaded();
+      onUploaded(result);
     } catch (reason) {
       const code = errorCode(reason);
       // The upload stays open for the answer. A wrong key stays in the field to be corrected; once the key is
@@ -184,7 +174,7 @@ export function ChatUpload({
     );
   }
 
-  function pick(next: Source) {
+  function pick(next: SourceType) {
     setSource(next);
     try {
       localStorage.setItem(SOURCE_KEY, next);
@@ -219,31 +209,21 @@ export function ChatUpload({
   return (
     <div className="build-upload-group">
       <div className="build-sources" role="radiogroup" aria-label={t(($) => $.build.upload.sourceLabel)}>
-        {SOURCES.map((item) => {
-          const count = counts[item] ?? 0;
-          return (
-            <label key={item} className="build-source" data-source={item}>
-              <input
-                type="radio"
-                className="wc-sr"
-                name="chat-source"
-                checked={source === item}
-                onChange={() => pick(item)}
-              />
-              <span className="build-source__icon">
-                <SourceIcon source={item} size={22} />
-              </span>
-              <span className="build-source__name">{t(($) => $.build.upload.source[item].name)}</span>
-              {count > 0 && (
-                <span className="build-source__count" title={t(($) => $.build.upload.done, { count })}>
-                  <CircleCheck size={14} strokeWidth={2} aria-hidden="true" />
-                  <span aria-hidden="true">{count}</span>
-                  <span className="wc-sr">{t(($) => $.build.upload.done, { count })}</span>
-                </span>
-              )}
-            </label>
-          );
-        })}
+        {SOURCES.map((item) => (
+          <label key={item} className="build-source" data-source={item}>
+            <input
+              type="radio"
+              className="wc-sr"
+              name="chat-source"
+              checked={source === item}
+              onChange={() => pick(item)}
+            />
+            <span className="build-source__icon">
+              <SourceIcon type={item} size={22} />
+            </span>
+            <span className="build-source__name">{t(($) => $.build.upload.source[item].name)}</span>
+          </label>
+        ))}
       </div>
       <div
         className="build-upload"
@@ -260,11 +240,7 @@ export function ChatUpload({
           <FolderUp size={20} strokeWidth={1.8} />
         </span>
         <span className="build-upload__text">
-          <strong>
-            {counts[source]
-              ? t(($) => $.build.upload.source[source].replace)
-              : t(($) => $.build.upload.source[source].drop)}
-          </strong>
+          <strong>{t(($) => $.build.upload.source[source].drop)}</strong>
           <span>
             <Trans
               i18nKey={($) => $.build.upload.source[source].hint}

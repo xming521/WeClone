@@ -95,25 +95,58 @@ PEER_SCHEMA = {
     "additionalProperties": False,
 }
 
-DOMAIN_RULES = """你在整理 B 的记忆。查找记忆时，先判断要查的内容属于 B 生活的哪个方面，再到那个方面里找需要的记忆。
+NEW_DOMAIN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "domains": DOMAIN_SCHEMA["properties"]["domains"],
+        "items": TAG_DOMAIN_SCHEMA["properties"]["items"],
+    },
+    "required": ["domains", "items"],
+    "additionalProperties": False,
+}
+
+# What makes a domain, shared by the induction of all domains and the domains added for new tags in an update.
+DOMAIN_TOPIC_RULE = (
+    '领域是 B 生活的一个方面，按"聊天时在聊什么"划分：只看一句话或一个问题，就能判断话题属于哪个领域。'
+)
+DOMAIN_CONTENT_RULE = "一个领域应能同时容纳身份、目标、条件、计划、偏好、经历等各类信息。只描述一类信息、不对应具体话题的标签（例如沟通偏好、时间安排、风险偏好）不单独成领域。"
+DOMAIN_NAME_RULE = "领域名用简洁中文，不超过 10 个字。每个领域写一句描述，说明包括哪些内容，带上 B 在这个领域的具体对象或话题词，便于根据聊天内容识别，不超过 50 字。"
+
+DOMAIN_RULES = f"""你在整理 B 的记忆。查找记忆时，先判断要查的内容属于 B 生活的哪个方面，再到那个方面里找需要的记忆。
 下面是从 B 的聊天记忆中抽出的检索标签及出现次数。请据此把 B 的生活划分为若干领域。
 
 领域的要求：
-1. 领域是 B 生活的一个方面，按"聊天时在聊什么"划分：只看一句话或一个问题，就能判断话题属于哪个领域。
-2. 一个领域应能同时容纳身份、目标、条件、计划、偏好、经历等各类信息。只描述一类信息、不对应具体话题的标签（例如沟通偏好、时间安排、风险偏好）不单独成领域。
+1. {DOMAIN_TOPIC_RULE}
+2. {DOMAIN_CONTENT_RULE}
 3. 按 B 的实际情况和话题粒度切分：B 经常聊、内容多的方面可以单独成领域，内容很少的方面并入相近领域。宽泛标签（例如人际关系、职业发展）覆盖面大，要按具体标签反映的话题拆分，不直接照搬为领域。领域数量 10 到 16 个，标签很少时可以更少。单个领域涵盖的内容不超过全部的四分之一。
 4. 领域之间尽量互斥。姓名、年龄、籍贯这类基本身份信息归入"个人背景"类领域。
-5. 领域名用简洁中文，不超过 10 个字。每个领域写一句描述，说明包括哪些内容，带上 B 在这个领域的具体对象或话题词，便于根据聊天内容识别，不超过 50 字。
+5. {DOMAIN_NAME_RULE}
 
-只输出 JSON：{"domains":[{"name":"领域名","description":"描述"}]}
+只输出 JSON：{{"domains":[{{"name":"领域名","description":"描述"}}]}}
 
 ## 标签
 格式：标签 出现次数
 """
 
-TAG_DOMAIN_RULES = """你在整理 B 的记忆。下面是 B 的生活领域，以及从 B 的聊天记忆中抽出的检索标签。
+TAG_DOMAIN_TASK = """你在整理 B 的记忆。下面是 B 的生活领域，以及从 B 的聊天记忆中抽出的检索标签。
 把每个标签归入最相关的一个领域，填领域编号。宽泛标签填它最常对应的领域。
-只输出 JSON：{"items":[{"id":标签编号,"domain":领域编号}]}。items 覆盖每个标签编号且各一次。
+"""
+TAG_DOMAIN_OUTPUT = """只输出 JSON：{"items":[{"id":标签编号,"domain":领域编号}]}。items 覆盖每个标签编号且各一次。
+"""
+TAG_DOMAIN_RULES = TAG_DOMAIN_TASK + TAG_DOMAIN_OUTPUT
+# An update keeps the domains it has, so the tags new to it may fit none of them.
+NEW_TAG_DOMAIN_RULES = TAG_DOMAIN_TASK + "标签的话题不属于任何领域时填 0。\n" + TAG_DOMAIN_OUTPUT
+
+NEW_DOMAIN_RULES = f"""你在整理 B 的记忆。下面是 B 现有的生活领域，以及归不进这些领域的检索标签和出现次数。为这些标签新增领域。
+
+新领域的要求：
+1. {DOMAIN_TOPIC_RULE}
+2. {DOMAIN_CONTENT_RULE}
+3. 新领域之间、新领域与现有领域之间尽量互斥。最多新增 {{limit}} 个领域；出现次数少的标签并入相近的领域，可以是现有领域。
+4. {DOMAIN_NAME_RULE}
+
+每个标签填一个领域编号：现有领域用列表里的编号，新领域从 {{first}} 起依次编号。每个新领域至少有一个标签。
+只输出 JSON：{{{{"domains":[{{{{"name":"领域名","description":"描述"}}}}],"items":[{{{{"id":标签编号,"domain":领域编号}}}}]}}}}。domains 按编号顺序只列新领域；items 覆盖每个标签编号且各一次。
 """
 
 PEER_RULES = """你在整理 B 的记忆。下面是从 B 与一位聊天对象的聊天中抽取的记忆，正文里的聊天对象编号就是这个人，sample_time 是来源聊天时间。
@@ -245,6 +278,27 @@ BATCH_SUMMARY_SCHEMA = {
 }
 
 
+BATCH_SUMMARY_RULES = """本次包含多个组。groups中id是组编号，domain是该组所属领域，source_ids是该组候选来源；memories是各组共用、按id去重的原记忆。
+若组内提供facts，则它们是该组分批归纳结果，合并时保留原source_ids，按合并后的value重新定sensitivity和time_scope。
+同次请求内跨组统一同义属性、合并重复事实；依据正文选择支持结论的来源，可引用其他组的来源，不得引用输入外的编号。每条合并事实只放入一个相关组，其余组不重复输出；组内仍有其他事实则保留，全部并入其他组时facts为空数组。覆盖所有组id且各一次。
+只输出JSON对象：{"groups":[{"id":0,"facts":[{"attr":"中文属性","value":"具体取值","source_ids":["原记忆编号"],"sensitivity":"normal","time_scope":"current"}]}]}。
+"""
+REDUCE_RULES = "\n本轮输入是分批归纳的facts；合并时保留原source_ids，不用分批编号替代来源，按合并后的value重新定sensitivity和time_scope。\n"
+
+
+def summary_rules(dim: int) -> tuple:
+    """Every rule a group of this dimension may be summarized under, whether alone, with other groups or in parts."""
+    return (
+        SUMMARIZE_RULES,
+        BATCH_SUMMARY_RULES,
+        REDUCE_RULES,
+        DIMENSION_TIME_RULES[dim],
+        DIMENSIONS[dim],
+        SUMMARY_SCHEMA,
+        BATCH_SUMMARY_SCHEMA,
+    )
+
+
 def batch_summary_prompt(tasks: list[dict]) -> str:
     reduced = tasks[0]["stage"] == "reduce"
     groups, memories = [], {}
@@ -261,15 +315,10 @@ def batch_summary_prompt(tasks: list[dict]) -> str:
     payload = {"groups": groups}
     if not reduced:
         payload["memories"] = list(memories.values())
-    rules = """本次包含多个组。groups中id是组编号，domain是该组所属领域，source_ids是该组候选来源；memories是各组共用、按id去重的原记忆。
-若组内提供facts，则它们是该组分批归纳结果，合并时保留原source_ids，按合并后的value重新定sensitivity和time_scope。
-同次请求内跨组统一同义属性、合并重复事实；依据正文选择支持结论的来源，可引用其他组的来源，不得引用输入外的编号。每条合并事实只放入一个相关组，其余组不重复输出；组内仍有其他事实则保留，全部并入其他组时facts为空数组。覆盖所有组id且各一次。
-只输出JSON对象：{"groups":[{"id":0,"facts":[{"attr":"中文属性","value":"具体取值","source_ids":["原记忆编号"],"sensitivity":"normal","time_scope":"current"}]}]}。
-"""
     return (
         SUMMARY_CONTENT_RULES
         + f"\n当前维度{tasks[0]['dim']}的时间规则：{DIMENSION_TIME_RULES[tasks[0]['dim']]}\n"
-        + rules
+        + BATCH_SUMMARY_RULES
         + f"\n维度 {tasks[0]['dim']}: {DIMENSIONS[tasks[0]['dim']]}\n"
         + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     )
@@ -293,12 +342,21 @@ def domain_prompt(tags: list[tuple[str, int]]) -> str:
     return DOMAIN_RULES + "\n".join(f"{tag} {count}" for tag, count in tags)
 
 
-def tag_domain_prompt(domains: list[dict], tags: list[tuple[int, str]]) -> str:
+def tag_lines(tags: list[tuple[int, str]]) -> str:
+    return "\n## 标签\n格式：标签编号 标签\n" + "\n".join(f"{i} {tag}" for i, tag in tags)
+
+
+def tag_domain_prompt(domains: list[dict], tags: list[tuple[int, str]], *, new: bool = False) -> str:
+    """`new`: the tags are new to domains kept from the previous version, and may fit none of them."""
+    return (NEW_TAG_DOMAIN_RULES if new else TAG_DOMAIN_RULES) + domain_block(domains) + tag_lines(tags)
+
+
+def new_domain_prompt(domains: list[dict], tags: list[tuple[int, str, int]], limit: int) -> str:
     return (
-        TAG_DOMAIN_RULES
+        NEW_DOMAIN_RULES.format(limit=limit, first=len(domains) + 1)
         + domain_block(domains)
-        + "\n## 标签\n格式：标签编号 标签\n"
-        + "\n".join(f"{i} {tag}" for i, tag in tags)
+        + "\n## 标签\n格式：标签编号 标签 出现次数\n"
+        + "\n".join(f"{i} {tag} {count}" for i, tag, count in tags)
     )
 
 
@@ -311,6 +369,15 @@ def peer_prompt(peer: str, records: list[dict]) -> str:
     )
 
 
+def classify_rules(dimensions: tuple[int, ...]) -> tuple[str, str]:
+    """The rules and the dimension definitions memories allowed these dimensions are classified under."""
+    if dimensions == (8,):
+        return PREFERENCE_RULES, ""
+    return CLASSIFY_RULES, "\n本次维度：\n" + "\n".join(
+        f"{dim}: {DIMENSIONS[dim]}" for dim in dimensions
+    ) + "\n"
+
+
 def classify_prompt(
     records: list[dict],
     dimensions: tuple[int, ...],
@@ -318,11 +385,7 @@ def classify_prompt(
     relations: dict[str, str] | None = None,
 ) -> str:
     # Rules, the domain list and the peer relations come first so every batch of one person shares the cached prefix.
-    if dimensions == (8,):
-        rules, definitions = PREFERENCE_RULES, ""
-    else:
-        rules = CLASSIFY_RULES
-        definitions = "\n本次维度：\n" + "\n".join(f"{dim}: {DIMENSIONS[dim]}" for dim in dimensions) + "\n"
+    rules, definitions = classify_rules(dimensions)
     return (
         rules
         + domain_block(domains)
@@ -341,11 +404,7 @@ def summarize_prompt(
     peer: str | None = None,
     domain: str | None = None,
 ) -> str:
-    extra = (
-        "\n本轮输入是分批归纳的facts；合并时保留原source_ids，不用分批编号替代来源，按合并后的value重新定sensitivity和time_scope。\n"
-        if reduced
-        else ""
-    )
+    extra = REDUCE_RULES if reduced else ""
     if peer is not None:
         extra += "\npeer：" + json.dumps(peer, ensure_ascii=False) + "\n"
     if domain is not None:

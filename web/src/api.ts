@@ -48,7 +48,8 @@ export function errorCode(reason: unknown): string | undefined {
 /** The server's error in the page's language: known errors by `code`, others by the server's own `detail`. */
 function errorMessage(data: { code?: unknown; detail?: unknown } | null, status: number) {
   const key = `errors.${String(data?.code)}`;
-  if (typeof data?.code === 'string' && i18n.exists(key)) return i18n.t(key);
+  // Fields sent next to the code, such as the name of a chat, fill in the text.
+  if (typeof data?.code === 'string' && i18n.exists(key)) return i18n.t(key, { ...data });
   return typeof data?.detail === 'string' ? data.detail : i18n.t(($) => $.common.httpError, { status });
 }
 

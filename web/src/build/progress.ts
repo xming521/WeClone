@@ -2,7 +2,6 @@
 import type { Vendor } from '../settings/modelSettings';
 
 export type Purpose = 'assistant' | 'clone';
-/** upload: the chats uploaded from the web. config: the platform and csv_folder of settings.jsonc. */
 export type StageKey =
   'snapshot' | 'distill_profile' | 'distill_event' | 'organize' | 'hierarchy' | 'summaries' | 'style';
 export type StageState = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -115,8 +114,8 @@ export interface Problem {
 
 export interface BuildCheck {
   backend: { provider: 'codex_exec' | 'api' | null; model: string | null; max_context_tokens: number | null };
-  /** The chats the build would read: the uploaded ones when there are any. */
-  chats: { platform: 'chat' | 'telegram' | null; folder: string | null; count: number };
+  /** The chats the build would read: those of every source. */
+  chats: { count: number };
   problems: Problem[];
 }
 
@@ -130,7 +129,6 @@ export interface RunVersion {
   /** When its build started, null for a run made before builds kept a status. */
   started_at: string | null;
   generated_at: string | null;
-  reviewed_at: string | null;
   style: boolean;
 }
 

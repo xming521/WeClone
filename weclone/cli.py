@@ -1,3 +1,4 @@
+import contextlib
 import functools
 import os
 import sys
@@ -148,8 +149,8 @@ def distill_style(ctx: click.Context):
 
 @cli.command(
     "build-profile",
-    help="Build the life portrait from chat data: prepare the chats, extract and organize memories, "
-    "then build the portrait. For a clone, also extract speaking style.",
+    help="Build the life portrait from the chats of every source (see add-source): prepare the chats, extract and "
+    "organize memories, then build the portrait. For a clone, also extract speaking style.",
 )
 @click.option(
     "--purpose",
@@ -170,10 +171,10 @@ def distill_style(ctx: click.Context):
     "required for API models.",
 )
 @click.option(
-    "--csv-folder",
-    type=click.Path(path_type=Path, file_okay=False, resolve_path=True),
-    help="Read the chats of this folder in the generic CSV format, one folder per chat, instead of the platform "
-    "and csv_folder in make_dataset_args.",
+    "--reorganize",
+    is_flag=True,
+    help="Divide the domains anew and organize every memory again, instead of updating the portrait shown now. "
+    "Most reviewed memories will need another look.",
 )
 @click.option(
     "--yes", is_flag=True, help="Skip the confirmation that chat content goes to the model service."
@@ -183,7 +184,7 @@ def build_profile(
     purpose: str | None,
     output_dir: Path | None,
     max_context_tokens: int | None,
-    csv_folder: Path | None,
+    reorganize: bool,
     yes: bool,
 ):
     from weclone.data.agent.profile_pipeline import run
@@ -200,7 +201,7 @@ def build_profile(
             config_path=config_path,
             max_context_tokens=max_context_tokens,
             confirmed=yes,
-            chats_folder=csv_folder,
+            reorganize=reorganize,
         )
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
@@ -209,9 +210,9 @@ def build_profile(
 
 @cli.command(
     "import-whatsapp",
-    help="Turn WhatsApp chats into chats in the generic CSV format for build-profile --csv-folder: chats exported "
-    "on the phone (.txt or .zip), an Android backup (msgstore.db.crypt15) with its 64-digit key, and the phone's "
-    "address book (.vcf) for contact names. PATHS are files or folders holding them.",
+    help="Turn WhatsApp chats into chats in the generic CSV format for make-dataset: chats exported on the phone "
+    "(.txt or .zip), an Android backup (msgstore.db.crypt15) with its 64-digit key, and the phone's address book "
+    "(.vcf) for contact names. PATHS are files or folders holding them.",
 )
 @click.argument("paths", nargs=-1, required=True, type=click.Path(path_type=Path, exists=True))
 @click.option(
@@ -260,7 +261,134 @@ def import_whatsapp(paths: tuple[Path, ...], output: Path, me: str | None):
     chat_csv.write_chats(imported.chats, output, whatsapp.CSV_NAME)
     skipped = f"，跳过 {imported.skipped} 个群聊或你没发过文字的聊天" if imported.skipped else ""
     click.echo(f"导入了 {len(imported.chats)} 个聊天{skipped}：{output}")
-    click.echo(f"下一步：weclone-cli build-profile --csv-folder {output}")
+    click.echo(
+        f"make-dataset 读取 settings.jsonc 里 make_dataset_args 的 csv_folder，要用这些聊天就把它改成 {output}"
+    )
+
+
+# Sources stay as they are while a build reads them.
+SOURCES_BUSY = "有一次画像构建正在运行，等它结束或取消后再改动来源。"
+
+
+@contextlib.contextmanager
+def _sources_locked():
+    """The build lock, held while a source is added or removed, so no build starts on half of it."""
+    from filelock import Timeout
+
+    from weclone.data.agent.profile_pipeline import build_lock
+
+    lock = build_lock()
+    try:
+        # A server polling the lock holds it for a moment.
+        lock.acquire(timeout=5)
+    except Timeout:
+        raise click.ClickException(SOURCES_BUSY) from None
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def _source_line(source: dict, used: set[str] | None) -> str:
+    from weclone.data import sources
+
+    span = (
+        f"{source['first_at'][:7]} 至 {source['last_at'][:7]}"
+        if source["first_at"] and source["last_at"]
+        else "没有消息"
+    )
+    name = "演示数据" if source.get("demo") else sources.LABELS[source["type"]]
+    line = f"{source['id']}  {name}  {source['chats']} 个聊天  {span}"
+    return line if used is None or source["id"] in used else f"{line}  未加入画像"
+
+
+@cli.command(
+    "add-source",
+    help="Add chats as a new source of the portrait: chats in the generic CSV format (a folder of CSV files per "
+    "chat), WhatsApp's exported chats (.txt or .zip), Android backup (msgstore.db.crypt15) and address book (.vcf), "
+    "or Telegram Desktop's exports (result.json). PATHS are files, folders or zips of one of these sources; the "
+    "source is told from the files.",
+)
+@click.argument("paths", nargs=-1, required=True, type=click.Path(path_type=Path, exists=True))
+@click.option("--key", help="The 64-digit key of a WhatsApp backup; asked for when needed.")
+@click.option(
+    "--me", help="Your name in the chats, when they don't tell it themselves; asked for when needed."
+)
+@apply_common_decorators()
+def add_source(paths: tuple[Path, ...], key: str | None, me: str | None):
+    import shutil
+
+    from weclone.data import sources
+    from weclone.data.agent.profile_pipeline import build_running
+
+    # Before the files are read, which can take minutes for a backup.
+    if build_running():
+        raise click.ClickException(SOURCES_BUSY)
+    staging = sources.new_staging()
+    folder = None
+    try:
+        try:
+            if not sources.stage_paths(list(paths), staging):
+                raise click.ClickException("没有找到聊天记录")
+            while folder is None:
+                try:
+                    folder = sources.prepare(staging, whatsapp_key=key, whatsapp_owner=me, telegram_owner=me)
+                except sources.SourceError as exc:
+                    if exc.code == "whatsapp_key_missing":
+                        key = click.prompt("WhatsApp 备份的 64 位密钥", hide_input=True)
+                    elif exc.code in ("whatsapp_owner_unknown", "telegram_owner_unknown"):
+                        names = exc.params["names"]
+                        click.echo("聊天记录里分不出哪个名字是你：")
+                        for index, name in enumerate(names, start=1):
+                            click.echo(f"{index}. {name}")
+                        me = names[click.prompt("请选择你的名字", type=click.IntRange(1, len(names))) - 1]
+                    else:
+                        raise
+        except sources.SourceError as exc:
+            raise click.ClickException(exc.message) from None
+        with _sources_locked():
+            source = sources.place(folder)
+    finally:
+        for left in (staging, folder):
+            if left is not None:
+                shutil.rmtree(left, ignore_errors=True)
+    skipped = f"，跳过 {source['skipped']} 个群聊或你没发过文字的聊天" if source["skipped"] else ""
+    click.echo(f"添加了来源 {source['id']}：{source['chats']} 个聊天{skipped}")
+    click.echo("下一步：weclone-cli build-profile，用全部来源构建画像")
+
+
+@cli.command("list-sources", help="List the sources the portrait is built from, oldest first.")
+@apply_common_decorators()
+def list_sources():
+    from weclone.data import sources
+    from weclone.data.agent import chat_snapshot
+    from weclone.data.agent.profile_pipeline import shown_run
+
+    found = sources.list_sources()
+    if not found:
+        click.echo("还没有添加聊天记录，用 weclone-cli add-source 添加。")
+        return
+    shown = shown_run()
+    used = chat_snapshot.run_sources(shown) if shown is not None else None
+    for source in found:
+        click.echo(_source_line(source, used))
+
+
+@cli.command(
+    "remove-source",
+    help="Delete a source and its chats from this computer. The next build of the portrait leaves them out.",
+)
+@click.argument("source_id")
+@apply_common_decorators()
+def remove_source(source_id: str):
+    from weclone.data import sources
+
+    folder = sources.find(source_id)
+    if folder is None:
+        raise click.ClickException(f"没有这个来源：{source_id}，用 weclone-cli list-sources 查看来源")
+    with _sources_locked():
+        sources.remove(folder)
+    click.echo(f"删除了来源 {source_id}")
 
 
 @cli.command(
@@ -272,7 +400,7 @@ def import_whatsapp(paths: tuple[Path, ...], output: Path, me: str | None):
     "--run",
     "run_dir",
     type=click.Path(path_type=Path, exists=True, file_okay=False),
-    help="build-profile result directory; defaults to the newest one.",
+    help="build-profile result directory; defaults to the one the web page shows.",
 )
 @click.option(
     "--max-context-tokens",
@@ -281,19 +409,21 @@ def import_whatsapp(paths: tuple[Path, ...], output: Path, me: str | None):
 )
 @apply_common_decorators()
 def deep_insights(run_dir: Path | None, max_context_tokens: int | None):
+    from weclone.data.agent import profile_pipeline
     from weclone.server.deep_insights import OUTPUT_NAME, build_insights
-    from weclone.server.profile_review import newest_run
 
-    run_dir = run_dir or newest_run()
+    run_dir = run_dir or profile_pipeline.shown_run()
     if run_dir is None:
         raise click.ClickException("没有找到画像，请先运行 build-profile")
-    directory = run_dir / "profile_hierarchy"
+    if not profile_pipeline.run_complete(run_dir):
+        raise click.ClickException(f"{run_dir} 不是这个版本的 WeClone 构建的画像，请重新构建")
     try:
-        result = build_insights(directory, max_context_tokens)
+        result = build_insights(run_dir, max_context_tokens)
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
+    output = (run_dir / profile_pipeline.PROFILE_FILE).parent / OUTPUT_NAME
     click.echo(
-        f"隐含事实 {len(result['implicit_facts'])} 条，深度洞察 {len(result['insights'])} 条：{directory / OUTPUT_NAME}"
+        f"隐含事实 {len(result['implicit_facts'])} 条，深度洞察 {len(result['insights'])} 条：{output}"
     )
 
 
@@ -426,8 +556,8 @@ def decrypt(input_path: Path, output_path: Path):
     type=click.Choice(["zh", "en"]),
     is_flag=False,
     flag_value="zh",
-    help="Serve the synthetic test profile (Chinese, or English with en) in a temporary workspace removed on exit. "
-    "Password: demo.",
+    help="Serve the synthetic test profile and chats (Chinese, or English with en) from a temporary workspace removed "
+    "on exit, with a copy of the model settings. Password: demo.",
 )
 @clear_argv
 def server(host: str, port: int, run_dir: Path | None, inference: bool, demo: str | None):
@@ -444,13 +574,17 @@ def server(host: str, port: int, run_dir: Path | None, inference: bool, demo: st
     type=click.Choice(["zh", "en"]),
     is_flag=False,
     flag_value="zh",
-    help="Have the backend serve the synthetic test profile, as server --demo does.",
+    help="Have the backend serve the synthetic test profile and chats, as server --demo does, from one temporary "
+    "workspace across its restarts.",
 )
 @click.pass_context
 def dev(ctx: click.Context, demo: str | None):
     import signal
     import subprocess
     import time
+    from contextlib import ExitStack
+
+    from weclone.server.app import demo_home
 
     processes = []
     shutdown_signal = None
@@ -488,13 +622,14 @@ def dev(ctx: click.Context, demo: str | None):
         return found
 
     handlers = {sig: signal.signal(sig, interrupt) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    home = ExitStack()
     try:
         server = [sys.executable, "-m", "weclone.cli", "server", "--port", "5175"]
-        server += ["--demo", demo] if demo else []
+        env = home.enter_context(demo_home(demo)) if demo else None
         for command in (server, ["pnpm", "--dir", "web", "dev"]):
             if shutdown_signal is not None:
                 ctx.exit(128 + shutdown_signal)
-            processes.append(subprocess.Popen(command, start_new_session=True))
+            processes.append(subprocess.Popen(command, start_new_session=True, env=env if command is server else None))
         click.echo(
             "前端 dev: http://127.0.0.1:5174\n后端: http://127.0.0.1:5175，改了 weclone 的 Python 代码会自动重启\n"
             "按 Ctrl+C 关闭全部服务。"
@@ -515,7 +650,7 @@ def dev(ctx: click.Context, demo: str | None):
                     seen = found
                     click.echo("后端代码有改动，正在重启后端。")
                     stop(processes[0])
-                    processes[0] = subprocess.Popen(server, start_new_session=True)
+                    processes[0] = subprocess.Popen(server, start_new_session=True, env=env)
                     ended = False
             time.sleep(0.1)
         ctx.exit(128 + shutdown_signal)
@@ -535,6 +670,7 @@ def dev(ctx: click.Context, demo: str | None):
                 signal_group(process, signal.SIGKILL)
                 process.wait()
         finally:
+            home.close()
             for sig, handler in handlers.items():
                 signal.signal(sig, handler)
 
@@ -623,11 +759,13 @@ def _check_project_root():
 
 def _check_versions():
     """Compare local settings.jsonc version with config file guide version in pyproject.toml"""
+    from weclone.utils import secure_storage as secure
+
     if tomllib is None:  # Skip check if toml parser failed to import
         return
 
     ROOT_DIR = Path(__file__).parent.parent
-    SETTINGS_PATH = ROOT_DIR / "settings.jsonc"
+    SETTINGS_PATH = Path(os.environ.get("WECLONE_CONFIG_PATH") or secure.HOME / "settings.jsonc")
     PYPROJECT_PATH = ROOT_DIR / "pyproject.toml"
 
     settings_version = None

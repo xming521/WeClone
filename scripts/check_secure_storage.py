@@ -330,25 +330,27 @@ class SecureStorageChecks(unittest.TestCase):
         self.assertTrue((source / "chat.json.enc").exists())
 
     def test_snapshot_and_checkpoints_use_suffixed_files_on_rerun(self):
+        from weclone.data import sources
         from weclone.data.agent import chat_snapshot, distill_profile
         from weclone.data.agent.llm_cache import LLMCache
-        from weclone.utils.config_models import MakeDatasetArgs
 
-        chats, people, registry = self.root / "csv", self.root / "people", self.root / "contacts.json"
-        (chats / "synthetic-person").mkdir(parents=True)
-        (chats / "synthetic-person" / "synthetic-person_1_1.csv").write_text(
+        chats, people, registry = self.root / "sources", self.root / "people", self.root / "contacts.json"
+        source = chats / "20250101_000000_000000_csv"
+        (source / "synthetic-person").mkdir(parents=True)
+        (source / "synthetic-person" / "synthetic-person_1_1.csv").write_text(
             "id,MsgSvrID,type_name,is_sender,talker,room_name,msg,src,CreateTime\n"
             "1,1,文本,0,synthetic-person,,a sufficiently long synthetic message,,2025-01-01 10:00:00\n",
             encoding="utf-8",
         )
-        args = MakeDatasetArgs(platform="chat", csv_folder=str(chats))
-        chat_snapshot.build_snapshot(people, args, registry_path=registry)
-        self.assertTrue((people / "P1.json.enc").is_file())
-        self.assertTrue((people / f"{chat_snapshot.MANIFEST_NAME}.enc").is_file())
-        self.assertTrue(secure.encrypted_path(registry).is_file())
-        self.assertEqual(len(list(distill_profile.iter_chat_files(people))), 1)
-        with self.assertRaisesRegex(ValueError, "not empty"):
-            chat_snapshot.build_snapshot(people, args, registry_path=registry)
+        (source / sources.SOURCE_FILE).write_text(json.dumps({"type": "csv", "chats": 1}))
+        with patch.object(sources, "SOURCES_DIR", chats):
+            chat_snapshot.build_snapshot(people, registry_path=registry)
+            self.assertTrue((people / "P1.json.enc").is_file())
+            self.assertTrue((people / f"{chat_snapshot.MANIFEST_NAME}.enc").is_file())
+            self.assertTrue(secure.encrypted_path(registry).is_file())
+            self.assertEqual(len(list(distill_profile.iter_chat_files(people))), 1)
+            with self.assertRaisesRegex(ValueError, "not empty"):
+                chat_snapshot.build_snapshot(people, registry_path=registry)
         cache_path = self.root / "llm_cache.sqlite"
         LLMCache(cache_path).put_many([("sample", "state", {"memories": ["synthetic-fact"]}, "")])
         self.assertFalse(cache_path.exists())

@@ -23,17 +23,22 @@
 ### 导入
 
 - 网页：在「构建画像」页选 Telegram，把导出的 `ChatExport_*` 或 `DataExport_*` 文件夹（或它们的 zip）拖进上传框。WeClone 会认出哪个发送者是你，整个账号的导出自带你的 ID；认不出来时请你选。
-- 命令行：把导出的 `ChatExport_*` 文件夹都放进 `dataset/telegram/`，每个联系人一个文件夹，再在 `settings.jsonc` 的 `make_dataset_args` 中设置：
-   - `platform`：改为 `telegram`
-   - `telegram_args.my_id`：你自己的 Telegram 用户 ID，即 `result.json` 中你发出的消息的 `from_id`
-   - `language`：聊天常用语言，`zh` 或 `en`
-   - `include_type`：微调使用的消息类型，默认 `["text"]`，微调多模态模型时加上 `"image"`，导出时消息类型也要选照片
+- 命令行：运行 `weclone-cli add-source <文件夹或 zip>...`。认不出哪个发送者是你时请你选，也可以用 `--me` 直接给出你的名字。
 
-网页导入时：
+导入时：
 
 - 整个账号的导出只导入单聊，单独导出的群聊照常导入。
 - 你没发过文字的聊天不导入。
 - 同一个聊天导出了多次时，只算一个。
+
+### 微调分身
+
+把导出的 `ChatExport_*` 文件夹都放进 `dataset/telegram/`，每个联系人一个文件夹，再在 `settings.jsonc` 的 `make_dataset_args` 中设置：
+
+- `platform`：改为 `telegram`
+- `telegram_args.my_id`：你自己的 Telegram 用户 ID，即 `result.json` 中你发出的消息的 `from_id`
+- `language`：聊天常用语言，`zh` 或 `en`
+- `include_type`：微调使用的消息类型，默认 `["text"]`，微调多模态模型时加上 `"image"`，导出时消息类型也要选照片
 
 ## WhatsApp
 
@@ -61,7 +66,7 @@ WhatsApp 的聊天记录有两种拿法，可以只用一种，也可以一起�
 ### 导入
 
 - 网页：在「构建画像」页选 WhatsApp，把这些文件拖进上传框，或者点「选择文件」。上传了备份会要你填 64 位密钥。
-- 命令行：运行 `weclone-cli import-whatsapp <文件或文件夹>...`，聊天写到 `dataset/whatsapp/`，可以用 `--output` 换位置。之后用 `weclone-cli build-profile --csv-folder dataset/whatsapp` 构建。有备份时会提示输入密钥；分不出哪个名字是你时会让你选，也可以用 `--me` 直接指定。
+- 命令行：运行 `weclone-cli add-source <文件或文件夹>...`。有备份时会提示输入密钥，分不出哪个名字是你时请你选，也可以用 `--key` 和 `--me` 直接给出密钥和你的名字。
 
 导入时：
 
@@ -70,6 +75,27 @@ WhatsApp 的聊天记录有两种拿法，可以只用一种，也可以一起�
 - 同一个聊天既在备份里、又单独导出过时，消息用备份里的，名字用导出里的。
 - 备份里的时间按这台电脑的时区换算，导出的聊天保留手机上显示的时间。
 
+### 微调分身
+
+先用 `weclone-cli import-whatsapp <文件或文件夹>...` 把聊天转成通用 CSV，写到 `dataset/whatsapp/`，可以用 `--output` 换位置。再在 `settings.jsonc` 的 `make_dataset_args` 中把 `csv_folder` 改成这个目录，`platform` 保持 `chat`。
+
 ## 通用 CSV 格式
 
-其他平台的聊天记录可以转换成 WeClone 的通用 CSV 格式，放进 `dataset/csv/`，并保持 `platform` 为 `chat`。也可以在网页的「构建画像」页选「通用 CSV」上传：选择或拖入聊天文件夹或 zip，每个聊天是一个放着 CSV 的文件夹，以聊天对象命名。上传的聊天单独保存在 `dataset/uploaded/`，不看 `platform` 设置，加密模式下加密保存。每次上传只替换之前从同一来源（WhatsApp、Telegram 或 CSV）上传的聊天。网页构建只读上传的聊天，不读 `settings.jsonc` 里配置的聊天。CSV 的列和目录结构见文档站的[准备数据](https://docs.weclone.love/zh/docs/deploy/export-chat-history#%E9%80%9A%E7%94%A8-csv-%E6%A0%BC%E5%BC%8F)。
+其他平台的聊天记录可以转换成 WeClone 的通用 CSV 格式：每个聊天是一个放着 CSV 的文件夹，以聊天对象命名。CSV 的列和目录结构见文档站的[准备数据](https://docs.weclone.love/zh/docs/deploy/export-chat-history#%E9%80%9A%E7%94%A8-csv-%E6%A0%BC%E5%BC%8F)。
+
+### 导入
+
+- 网页：在「构建画像」页选「通用 CSV」，选择或拖入这些文件夹或它们的 zip。
+- 命令行：运行 `weclone-cli add-source <文件夹或 zip>...`。
+
+### 微调分身
+
+把聊天文件夹放进 `dataset/csv/`，`platform` 保持 `chat`。
+
+## 管理来源
+
+每上传一次或运行一次 `add-source`，就新建一个来源，保存在 `dataset/sources/` 下，加密模式下加密保存。构建画像时读取全部来源。同一个聊天分几次导入时，重复的消息只算一次。
+
+「构建画像」页和设置页的「数据来源」都列出所有来源，当前画像还没用到的标「未加入画像」，点「更新画像」或运行 `weclone-cli build-profile` 后加入。命令行用 `weclone-cli list-sources` 查看来源和编号，同样标出未加入画像的来源。
+
+删除来源会把它的聊天从本机删掉，无法恢复。网页上点来源那一行的删除按钮，命令行运行 `weclone-cli remove-source <来源编号>`。更新画像后，只来自这些聊天的记忆也会去掉。画像构建期间不能添加或删除来源。

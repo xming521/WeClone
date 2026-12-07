@@ -1,0 +1,13 @@
+10/8/26, 8:03 PM - Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.
+10/8/26, 8:03 PM - Leo: how's Murmur 2.0 coming along
+10/8/26, 8:05 PM - Nora Chen: reminders are done, this week I'm reworking onboarding
+10/8/26, 8:06 PM - Nora Chen: I want the first entry to take three taps at most
+10/8/26, 8:09 PM - Leo: raising the price?
+10/8/26, 8:12 PM - Nora Chen: not yet. early subscribers keep their price, I don't want them to feel cheated
+10/12/26, 2:20 PM - Leo: indie dev meetup in SoMa on Saturday, you in?
+10/12/26, 2:31 PM - Nora Chen: yes, I want to hear how people handle retention
+10/12/26, 2:33 PM - Nora Chen: I've been up until 2am again and my wrist is sore
+10/12/26, 2:35 PM - Leo: don't let it eat your climbing time again
+10/18/26, 10:41 PM - Nora Chen: 2.0 is in review. last time they rejected it because the subscription terms were unclear, fixed that
+10/18/26, 10:43 PM - Leo: fingers crossed
+10/18/26, 10:46 PM - Nora Chen: TestFlight folks say reminders are too frequent, going to default to once a day

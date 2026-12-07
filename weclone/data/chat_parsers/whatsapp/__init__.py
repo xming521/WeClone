@@ -5,29 +5,26 @@ Only chats the owner wrote text in are kept, and of a backup only the one-to-one
 kept whatever kind it is. A backup names a contact only by number: the address book (vcard.py) gives the name,
 written as the contact's remark in users.json. When a chat comes both ways, the backup's copy is the one kept, under
 the name the export gives it when the address book gives none. The two copies are known by their names, or by the
-export's text messages, most of which the backup's copy holds at the same times.
+export's text messages, most of which the backup's copy holds at the same times (chat_csv.same_chat).
 """
 
 import re
 import zipfile
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 from pandas import Timestamp
 
-from weclone.data.chat_csv import Chat, Imported, folder_name
+from weclone.data.chat_csv import Chat, Imported, folder_name, message_texts, same_chat
 from weclone.data.chat_parsers.whatsapp import backup, export, vcard
 from weclone.data.models import ChatMessage
 from weclone.utils import secure_storage
 
-SUFFIXES = (".txt", ".crypt15", ".vcf")
+BACKUP_SUFFIX = ".crypt15"
+SUFFIXES = (".txt", BACKUP_SUFFIX, ".vcf")
 CSV_NAME = "whatsapp.csv"
 # For the owner's messages in a backup that carries no WhatsApp name.
 OWNER_FALLBACK = "me"
-# The fewest text messages an export must share with a backup's chat, sent at the same times, to be taken for it.
-# One proves nothing: a "hi" is in many chats, and any one message has some time offset to another. Two whose
-# offsets agree are rarely a coincidence.
-SAME_CHAT_MIN = 2
 
 KeyWrong = backup.KeyWrong
 
@@ -47,6 +44,19 @@ class OwnerUnknown(ValueError):
 def is_source(name: str) -> bool:
     """Whether a file of this name is read here: an export's text, a backup, or an address book."""
     return name.lower().endswith(SUFFIXES)
+
+
+def holds_chats(files: list[tuple[str, Path]]) -> bool:
+    """Whether these (name, plaintext path) files hold chats, a backup or an export, rather than only an address book
+    or text files of something else."""
+    texts, backups, _ = _gather(files)
+    if backups:
+        return True
+    try:
+        return bool(export.parse(texts))
+    except ValueError:
+        # Lines that read as messages whose dates no order of their fields fits: an export reading it will report.
+        return True
 
 
 def chat_name(name: str) -> str:
@@ -84,7 +94,7 @@ def _gather(files: list[tuple[str, Path]]) -> tuple[list[tuple[str, str]], list[
             texts.append((name, _text(path.read_bytes())))
         elif lower.endswith(".vcf"):
             cards.append(_text(path.read_bytes()))
-        elif lower.endswith(".crypt15"):
+        elif lower.endswith(BACKUP_SUFFIX):
             backups.append(path)
     return texts, backups, cards
 
@@ -102,31 +112,6 @@ def _add(chats: dict[str, Chat], chat: Chat) -> None:
     known = {message.MsgSvrID for message in chats[key].messages}
     chats[key].messages += [message for message in chat.messages if message.MsgSvrID not in known]
     chats[key].messages.sort(key=lambda message: message.CreateTime)
-
-
-def _shared(texts: list[ChatMessage], chat: Chat) -> int:
-    """How many of these text messages the chat has at the same times, give or take one offset in whole minutes: a
-    backup's times are in this computer's time zone, an export's in the phone's."""
-    times = defaultdict(set)
-    for message in chat.messages:
-        if message.type_name == "文本":
-            times[(message.is_sender, message.msg)].add(message.CreateTime.floor("min"))
-    offsets: Counter = Counter()
-    for message in texts:
-        minute = message.CreateTime.floor("min")
-        offsets.update({minute - time for time in times[(message.is_sender, message.msg)]})
-    return max(offsets.values(), default=0)
-
-
-def _same_chat(messages: list[ChatMessage], chats: dict[str, Chat], keys: set[str]) -> str | None:
-    """Of the chats of `keys`, the one holding at least half of these text messages at the same times, and at least
-    SAME_CHAT_MIN of them."""
-    texts = [message for message in messages if message.type_name == "文本"]
-    counts = {key: _shared(texts, chats[key]) for key in keys}
-    best = max(counts, key=counts.__getitem__, default=None)
-    if best is None or counts[best] < SAME_CHAT_MIN or counts[best] * 2 < len(texts):
-        return None
-    return best
 
 
 def _rename(chats: dict[str, Chat], key: str, name: str, remark: str) -> str:
@@ -224,11 +209,16 @@ def _export_chats(exports: list[export.Export], me: str, chats: dict[str, Chat])
             continue
         if not _spoke(messages):
             skipped += 1
-        elif (same := _same_chat(messages, chats, from_backup)) is None:
+        elif (
+            found := same_chat(
+                message_texts(messages),
+                {key: message_texts(chats[key].messages) for key in sorted(from_backup)},
+            )
+        ) is None:
             _add(chats, Chat(name, messages, partner, partner))
-        elif partner and not chats[same].remark:
-            from_backup.remove(same)
-            from_backup.add(_rename(chats, same, name, partner))
+        elif partner and not chats[found[0]].remark:
+            from_backup.remove(found[0])
+            from_backup.add(_rename(chats, found[0], name, partner))
     return skipped
 
 

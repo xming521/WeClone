@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
+from tests.profile_data import write_run
 from weclone.server import api_service, app, style_view
 from weclone.utils import secure_storage
 
@@ -51,30 +52,75 @@ def test_server_cli_rejects_demo_with_run(monkeypatch, tmp_path):
     serve.assert_not_called()
 
 
+def test_demo_home_copies_the_model_settings_with_plaintext_storage(tmp_path, monkeypatch):
+    real = tmp_path / "settings.jsonc"
+    text = '{\n  // a comment\n  "security_args": {"storage_mode": "encrypted"},\n  "llm_api": {"model": "m"},\n}\n'
+    real.write_text(text)
+    monkeypatch.setenv("WECLONE_CONFIG_PATH", str(real))
+    with app.demo_home("en") as env:
+        home = Path(env[secure_storage.HOME_ENV])
+        assert env[app.DEMO_ENV] == "en" and env["WECLONE_CONFIG_PATH"] == str(home / "settings.jsonc")
+        copied = json.loads((home / "settings.jsonc").read_text())
+        assert copied == {"security_args": {"storage_mode": "plaintext"}, "llm_api": {"model": "m"}}
+    assert not home.exists()
+    assert real.read_text() == text
+
+
+def test_demo_serves_from_a_process_of_its_own_in_the_demo_home(monkeypatch):
+    started = []
+
+    class Server:
+        def __init__(self, command, *, env, cwd):
+            started.append((command, env, Path(env[secure_storage.HOME_ENV]).is_dir()))
+            assert cwd == secure_storage.ROOT
+
+        def poll(self):
+            self.returncode = 3
+            return 3
+
+    monkeypatch.setattr(app.subprocess, "Popen", Server)
+    with pytest.raises(SystemExit) as ended:
+        app.serve(port=5180, demo="zh")
+    assert ended.value.code == 3
+    (command, env, existed), = started
+    assert command[-6:] == ["weclone.cli", "server", "--host", "127.0.0.1", "--port", "5180"]
+    assert existed and env[app.DEMO_ENV] == "zh"
+    assert not Path(env[secure_storage.HOME_ENV]).exists()
+
+
 @pytest.mark.parametrize("language", ["zh", "en"])
-def test_demo_serves_test_profile_apart_from_real_storage(tmp_path, storage, language):
-    real_state = tmp_path / "state"
-    storage("encrypted")
+def test_the_demo_seeds_its_portrait_and_chats_once(tmp_path, storage, monkeypatch, language):
+    storage()
+    monkeypatch.setattr(secure_storage, "HOME", tmp_path)
     profile = json.loads((app.DEMO_DATA / app.DEMO_PROFILES[language]).read_text())
-    with app.demo_run(language) as run:
-        assert not secure_storage.is_encrypted_mode()
-        options = {"run": run, "static_dir": tmp_path / "no-static", "demo_password": app.DEMO_PASSWORD}
-        with TestClient(app.create_app(**options)) as client:
-            client.headers["X-WeClone-Request"] = "1"
-            status = client.get("/api/auth/status").json()
-            assert status["initialized"] and status["demo_password"] == app.DEMO_PASSWORD
-            assert client.post("/api/auth/login", json={"password": app.DEMO_PASSWORD}).status_code == 200
-            assert len(client.get("/api/profile").json()["facts"]) == len(profile["facts"])
-            assert client.get("/api/profile/intro").json()["message_total"] == profile["_demo"]["message_total"]
-    assert not run.exists()
-    assert not real_state.exists()
-    assert secure_storage.is_encrypted_mode()
+    app.seed_demo(language)
+    app.seed_demo(language)
+    with TestClient(app.create_app(static_dir=tmp_path / "no-static", demo_password=app.DEMO_PASSWORD)) as client:
+        client.headers["X-WeClone-Request"] = "1"
+        status = client.get("/api/auth/status").json()
+        assert status["initialized"] and status["demo_password"] == app.DEMO_PASSWORD
+        assert client.post("/api/auth/login", json={"password": app.DEMO_PASSWORD}).status_code == 200
+        assert len(client.get("/api/profile").json()["facts"]) == len(profile["facts"])
+        assert client.get("/api/profile/intro").json()["message_total"] == profile["_demo"]["message_total"]
+        assert len(client.get("/api/runs").json()) == 1
+        (source,) = client.get("/api/sources").json()
+        assert source["type"] == "whatsapp" and source["chats"] == 2 and source["in_profile"] and source["demo"]
+        # Changed like any other: only the password stays, shown on the sign-in page.
+        (chat,) = (app.DEMO_DATA / "demo_upload").iterdir()
+        upload = client.post("/api/data/uploads").json()["id"]
+        sent = client.put(f"/api/data/uploads/{upload}/files", params={"path": chat.name}, content=chat.read_bytes())
+        assert sent.json() == {"kept": 1}
+        added = client.post(f"/api/data/uploads/{upload}/done", json={}).json()["source"]
+        assert added["chats"] == 1 and not added["in_profile"] and not added["demo"]
+        assert client.delete(f"/api/sources/{source['id']}").json() == {"ok": True}
+        assert [item["id"] for item in client.get("/api/sources").json()] == [added["id"]]
+        assert client.put("/api/auth/session-length", json={"seconds": 8 * 3600}).status_code == 200
+        body = {"old_password": app.DEMO_PASSWORD, "password": "other-one", "confirmation": "other-one"}
+        assert client.post("/api/auth/password", json=body).json()["code"] == "demo_password_fixed"
 
 
 def write_profile(run):
-    source = run / "profile_hierarchy" / "profile_hierarchy.json"
-    source.parent.mkdir(parents=True)
-    source.write_text('{"domains":[],"dimensions":[],"facts":[],"sources":{}}')
+    write_run(run, {"domains": [], "dimensions": [], "facts": [], "sources": {}})
 
 
 def test_unified_routes_lifespan_auth_and_streaming(tmp_path, monkeypatch, storage):

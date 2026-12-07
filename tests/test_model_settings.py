@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import weclone.core.inference as inference
+from tests.profile_data import write_run
 from weclone.core.inference import LLMResponse
 from weclone.data.agent import profile_pipeline
 from weclone.server import model_settings
@@ -36,10 +37,8 @@ def web(tmp_path, storage):
         "    }\n"
         "}\n"
     )
-    source = tmp_path / "run" / "profile_hierarchy" / "profile_hierarchy.json"
-    source.parent.mkdir(parents=True)
-    source.write_text('{"domains":[],"dimensions":[],"facts":[],"sources":{}}')
-    client = TestClient(create_app(None, source, tmp_path / "web"))
+    run = write_run(tmp_path / "run", {"domains": [], "dimensions": [], "facts": [], "sources": {}})
+    client = TestClient(create_app(run, tmp_path / "web"))
     body = {"password": "old", "confirmation": "old"}
     assert client.post("/api/auth/setup", json=body, headers=HEADERS).status_code == 200
     client.settings = settings
@@ -259,16 +258,3 @@ def test_testing_codex_checks_the_cli(web, monkeypatch):
     del body["version"]
     result = web.post("/api/settings/model/test", json=body, headers=HEADERS).json()
     assert result == {"ok": False, "problem": {"code": "codex_missing", "params": {"command": "codex"}}}
-
-
-def test_the_demo_shows_no_model_settings(web, tmp_path):
-    demo = TestClient(
-        create_app(
-            None,
-            tmp_path / "run" / "profile_hierarchy" / "profile_hierarchy.json",
-            tmp_path / "web",
-            demo_password="old",
-        )
-    )
-    assert demo.post("/api/auth/login", json={"password": "old"}, headers=HEADERS).status_code == 200
-    assert demo.get("/api/settings/model").json()["code"] == "demo_settings_fixed"

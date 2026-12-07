@@ -1,12 +1,14 @@
-"""Local profile review API and persistent review store."""
+"""Local profile review API: a run's profile read with the owner's conclusions laid over it.
+
+The run's profile file is only read. Reviews, edits and facts added by hand go to the conclusions database in the
+state directory, keyed by fact key, so they hold for every run that carries the same facts.
+"""
 
 import hashlib
 import json
 import shutil
-import sqlite3
 import threading
 import tomllib
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path
@@ -18,7 +20,9 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from weclone.data.agent import profile_pipeline
+from weclone.data.agent import conclusions
+from weclone.data.agent import profile_pipeline as pipeline
+from weclone.prompts.memory_organization import dimension_name
 from weclone.server import style_view
 from weclone.server.assistant import install_assistant
 from weclone.server.auth import AuthStore, install_auth
@@ -26,7 +30,7 @@ from weclone.server.bots import install_bots
 from weclone.server.chat_upload import install_upload
 from weclone.server.errors import ApiError, error_response, install_errors, security_response
 from weclone.server.model_settings import install_model_settings
-from weclone.server.profile_build import install_build, reviewed_at, run_complete, same
+from weclone.server.profile_build import install_build, same
 from weclone.server.profile_intro import profile_intro
 from weclone.server.profile_summary import (
     GENERATING,
@@ -43,18 +47,8 @@ Status = Literal["pending", "approved", "rejected"]
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_STATIC_DIR = Path(__file__).resolve().parents[1] / "web" / "dist"
 AUTH_FILE = "web.sqlite3"
-
-
-def newest_run() -> Path | None:
-    runs = profile_pipeline.RUNS_DIR
-    return next((run for run in sorted(runs.glob("*/"), reverse=True) if run_complete(run)), None)
-
-
-def review_paths(database: Path | None = None, source: Path | None = None) -> tuple[Path, Path]:
-    if source is None:
-        run = newest_run()
-        source = (run / "profile_hierarchy" if run else profile_pipeline.RUNS_DIR) / "profile_hierarchy.json"
-    return database or source.parent / "profile_review.sqlite3", source
+# Attributes placed straight on a dimension are shown as one group of it, named by the page.
+DIRECT = ":direct"
 
 
 def weclone_version():
@@ -73,6 +67,18 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def node_id(path: tuple, attr: str | None = None) -> str:
+    """A tree node's id, the same in every run: a dimension is `dimension:<dim>`, any other node hashes the names
+    from its dimension down."""
+    if attr is None and len(path) == 1:
+        return f"dimension:{path[0]}"
+    return hashlib.sha256(encode([list(path), attr]).encode()).hexdigest()[:16]
+
+
 class FactWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     value: str
@@ -88,13 +94,14 @@ class FactWrite(BaseModel):
 
 
 class FactEdit(FactWrite):
-    version: int = Field(ge=1)
+    # 0 until the owner first acts on the fact.
+    version: int = Field(ge=0)
 
 
 class ReviewItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
-    version: int = Field(ge=1)
+    version: int = Field(ge=0)
 
 
 class ReviewBatch(BaseModel):
@@ -103,218 +110,318 @@ class ReviewBatch(BaseModel):
     status: Status
 
 
-class ReviewStore:
-    def __init__(self, database: Path, source: Path):
-        self.database = database
-        self.source = source
+class Tree:
+    """Dimension, domain and topic groups by the path of their names, each holding child groups and attributes in
+    the order they first appear. A path a conclusion names and the run lacks is made by name."""
 
-    def initialize(self, db):
-        # Sensitive sources are read only inside an authenticated request.
-        exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='snapshot'").fetchone()
-        if exists and db.execute("SELECT 1 FROM snapshot").fetchone():
-            return
-        if not exists:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, sha256 TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS nodes (
-                    id TEXT PRIMARY KEY, parent_id TEXT REFERENCES nodes(id), kind TEXT NOT NULL,
-                    name TEXT NOT NULL, dim INTEGER NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS facts (
-                    id TEXT PRIMARY KEY, node_id TEXT NOT NULL REFERENCES nodes(id),
-                    value TEXT NOT NULL, original TEXT NOT NULL, origin TEXT NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
-                    version INTEGER NOT NULL DEFAULT 1
-                );
-                CREATE TABLE IF NOT EXISTS history (
-                    seq INTEGER PRIMARY KEY, fact_id TEXT NOT NULL REFERENCES facts(id),
-                    at TEXT NOT NULL, action TEXT NOT NULL, before_json TEXT, after_json TEXT NOT NULL
-                );
-            """)
-        db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT 1 FROM snapshot").fetchone():
-            raw = secure.read_bytes(self.source)
-            data = json.loads(raw)
-            seen = set()
+    def __init__(self):
+        self.groups: dict[tuple, dict] = {}
+        self.ids: dict[str, tuple] = {}
 
-            def add(items, parent_id, dim):
-                for item in items:
-                    node_id = str(uuid4())
-                    attribute = "attr" in item
-                    db.execute(
-                        "INSERT INTO nodes VALUES (?,?,?,?,?)",
-                        (
-                            node_id,
-                            parent_id,
-                            "attribute" if attribute else "topic",
-                            item.get("attr", item.get("name")),
-                            dim,
-                        ),
-                    )
-                    if attribute:
-                        for index in item["fact_indices"]:
-                            if index in seen:
-                                raise ValueError("Duplicate fact reference in input hierarchy")
-                            seen.add(index)
-                            fact = data["facts"][index]
-                            db.execute(
-                                "INSERT INTO facts VALUES (?,?,?,?,?,?,1)",
-                                (
-                                    str(uuid4()),
-                                    node_id,
-                                    fact["value"],
-                                    encode(fact),
-                                    "extracted",
-                                    "pending",
-                                ),
-                            )
-                    else:
-                        add(item["items"], node_id, dim)
-
-            for dimension in data["dimensions"]:
-                dim = dimension["dim"]
-                node_id = f"dimension:{dim}"
-                db.execute(
-                    "INSERT INTO nodes VALUES (?,NULL,'dimension',?,?)", (node_id, dimension["name"], dim)
-                )
-                add(dimension["groups"], node_id, dim)
-            if seen != set(range(len(data["facts"]))):
-                raise ValueError("Input hierarchy must reference every fact exactly once")
-            db.execute("INSERT INTO snapshot VALUES (1,?,?)", (encode(data), hashlib.sha256(raw).hexdigest()))
-
-    @contextmanager
-    def connect(self):
-        if not secure.file_exists(self.database) and not secure.file_exists(self.source):
-            raise FileNotFoundError(self.source)
-        with secure.encrypted_sqlite(self.database) as db:
-            db.row_factory = sqlite3.Row
-            db.execute("PRAGMA foreign_keys=ON")
-            self.initialize(db)
-            # Initialization and the requested edit have separate transactions.
-            db.commit()
-            yield db
-
-    def fact(self, db, fact_id):
-        row = db.execute(
-            """SELECT f.*, n.name AS attr, n.dim, n.parent_id AS group_id
-                            FROM facts f JOIN nodes n ON f.node_id=n.id WHERE f.id=?""",
-            (fact_id,),
-        ).fetchone()
-        if row is None:
-            raise ApiError(404, "fact_not_found", "画像记录不存在")
-        original = json.loads(row["original"])
-        return {
-            **original,
-            **{
-                key: row[key]
-                for key in (
-                    "id",
-                    "node_id",
-                    "value",
-                    "attr",
-                    "dim",
-                    "group_id",
-                    "origin",
-                    "status",
-                    "version",
-                )
-            },
-            "original": original,
-            "source_ids": original.get("source_ids", []),
+    def group(self, path: tuple, name: str | None = None) -> dict:
+        if path in self.groups:
+            return self.groups[path]
+        parent = self.group(path[:-1]) if len(path) > 1 else None
+        group = {
+            "id": node_id(path),
+            "parent_id": parent["id"] if parent else None,
+            "kind": "dimension" if len(path) == 1 else "topic",
+            "name": name or (dimension_name(path[0]) if len(path) == 1 else path[-1]),
+            "dim": path[0],
+            "children": [],
+            "attrs": {},
         }
+        if parent is not None:
+            parent["children"].append(("group", path))
+        self.groups[path] = group
+        self.ids[group["id"]] = path
+        return group
 
-    def record(self, db, fact_id, action, before):
-        after = self.fact(db, fact_id)
-        db.execute(
-            "INSERT INTO history(fact_id,at,action,before_json,after_json) VALUES (?,?,?,?,?)",
-            (
-                fact_id,
-                datetime.now(timezone.utc).isoformat(),
-                action,
-                encode(before) if before else None,
-                encode(after),
-            ),
-        )
-        return after
+    def place(self, path: tuple, attr: str, index: int):
+        group = self.group(path)
+        if attr not in group["attrs"]:
+            group["attrs"][attr] = []
+            group["children"].append(("attr", attr))
+        group["attrs"][attr].append(index)
 
-    def attribute(self, db, request):
-        group = db.execute(
-            "SELECT * FROM nodes WHERE id=? AND kind IN ('dimension','topic')", (request.group_id,)
-        ).fetchone()
-        if group is None:
-            raise ApiError(422, "location_invalid", "请选择已有维度或主题")
-        row = db.execute(
-            "SELECT id FROM nodes WHERE parent_id=? AND kind='attribute' AND name=?",
-            (request.group_id, request.attr),
-        ).fetchone()
-        if row:
-            return row["id"]
-        node_id = str(uuid4())
-        db.execute(
-            "INSERT INTO nodes VALUES (?,?,'attribute',?,?)",
-            (node_id, request.group_id, request.attr, group["dim"]),
-        )
-        return node_id
+    def roots(self) -> list[dict]:
+        return [group for path, group in self.groups.items() if len(path) == 1]
 
-    def create(self, request):
-        with self.connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            node_id = self.attribute(db, request)
-            fact_id = str(uuid4())
-            original = {"value": request.value, "attr": request.attr, "source_ids": []}
-            db.execute(
-                "INSERT INTO facts VALUES (?,?,?,?,?,?,1)",
-                (
-                    fact_id,
-                    node_id,
-                    request.value,
-                    encode(original),
-                    "manual",
-                    "approved",
-                ),
+
+def run_placement(data: dict, tree: Tree) -> dict[int, tuple[tuple, str]]:
+    """Where the run puts each fact: its group's path and its attribute. Registers the run's groups in its order."""
+    placed: dict[int, tuple[tuple, str]] = {}
+
+    def visit(items, path):
+        for item in items:
+            if "attr" in item:
+                for index in item["fact_indices"]:
+                    if index in placed:
+                        raise ValueError("Duplicate fact reference in input hierarchy")
+                    placed[index] = (path, item["attr"])
+            else:
+                child = (*path, item["name"])
+                tree.group(child, item["name"])
+                visit(item["items"], child)
+
+    for dimension in data["dimensions"]:
+        root = (dimension["dim"],)
+        tree.group(root, dimension["name"])
+        visit(dimension["groups"], root)
+    if set(placed) != set(range(len(data["facts"]))):
+        raise ValueError("Input hierarchy must reference every fact exactly once")
+    return placed
+
+
+def evidence(fact: dict, sources: dict) -> tuple[list[str], list[str]]:
+    """A fact's memory keys and the session keys they come from."""
+    memories = sorted(set(fact.get("source_ids", [])))
+    sessions = sorted({sources[sid]["sample"] for sid in memories if sources.get(sid, {}).get("sample")})
+    return memories, sessions
+
+
+def shown_state(fact: dict, row: dict | None, memories: list[str]) -> dict:
+    """What a run's fact shows with its review, as the spec's table has it: content, status, whether the owner has
+    to look again, and the new machine version beside content the owner wrote."""
+    machine = (fact["attr"], fact["value"])
+    edited = (row["attr"], row["value"]) if row is not None and row["attr"] is not None else None
+    shown = {"content": edited or machine, "status": "pending", "outdated": False, "suggestion": None}
+    if row is None or (row["status"] == "pending" and edited is None):
+        return shown
+    if row["status"] == "rejected":
+        if set(memories) <= set(json.loads(row["memory_keys"])):
+            shown["status"] = "rejected"
+            return shown
+    elif (row["machine_attr"], row["machine_value"]) == machine:
+        shown["status"] = row["status"]
+        return shown
+    shown["outdated"] = True
+    if edited is not None and edited != machine:
+        shown["suggestion"] = {"attr": machine[0], "value": machine[1]}
+    return shown
+
+
+class View:
+    """A run's profile with the conclusions laid over it: the tree, and every fact as the page shows it."""
+
+    def __init__(self, data: dict, reviews: dict[str, dict], manual: list[dict]):
+        self.data = data
+        self.tree = Tree()
+        self.facts: list[dict] = []
+        # The run's own fact, its group path and attribute, by fact id, for writes.
+        self.machine: dict[str, tuple[dict, tuple, str]] = {}
+        sources = data.get("sources", {})
+        placed = run_placement(data, self.tree)
+        for index, fact in enumerate(data["facts"]):
+            key = fact.get("key")
+            if not isinstance(key, str) or not key or key in self.machine:
+                raise ValueError("Every fact needs its own fact key")
+            path, attr = placed[index]
+            self.machine[key] = (fact, path, attr)
+            row = reviews.get(key)
+            memories, _ = evidence(fact, sources)
+            state = shown_state(fact, row, memories)
+            location = tuple(json.loads(row["location"])) if row is not None and row["location"] else path
+            shown = {
+                **fact,
+                "id": key,
+                "attr": state["content"][0],
+                "value": state["content"][1],
+                "dim": location[0],
+                "origin": "extracted",
+                "status": state["status"],
+                "version": row["version"] if row is not None else 0,
+                "original": fact,
+                "source_ids": fact.get("source_ids", []),
+            }
+            if state["outdated"]:
+                shown["outdated"] = True
+            if state["suggestion"] is not None:
+                shown["suggestion"] = state["suggestion"]
+            self.add(shown, location)
+        for row in manual:
+            location = tuple(json.loads(row["location"]))
+            self.add(
+                {
+                    "id": row["fact_key"],
+                    "attr": row["attr"],
+                    "value": row["value"],
+                    "dim": location[0],
+                    "origin": "manual",
+                    "status": row["status"],
+                    "version": row["version"],
+                    "original": {"value": row["value"], "attr": row["attr"], "source_ids": []},
+                    "source_ids": [],
+                },
+                location,
             )
-            return self.record(db, fact_id, "create", None)
+        self.by_id = {fact["id"]: fact for fact in self.facts}
 
-    def edit(self, fact_id, request):
+    def add(self, fact: dict, location: tuple):
+        fact["group_id"] = self.tree.group(location)["id"]
+        fact["node_id"] = node_id(location, fact["attr"])
+        self.tree.place(location, fact["attr"], len(self.facts))
+        self.facts.append(fact)
+
+    def fact(self, fact_id: str) -> dict:
+        if fact_id not in self.by_id:
+            raise ApiError(404, "fact_not_found", "画像记录不存在")
+        return self.by_id[fact_id]
+
+    def location(self, group_id: str) -> tuple:
+        if group_id not in self.tree.ids:
+            raise ApiError(422, "location_invalid", "请选择已有维度或主题")
+        return self.tree.ids[group_id]
+
+
+class ReviewStore:
+    """The profile of one run and the conclusions database. `conclusions_path` defaults to the one in the state
+    directory."""
+
+    def __init__(self, run: Path, conclusions_path: Path | None = None):
+        self.run = run
+        self.source = run / pipeline.PROFILE_FILE
+        self.conclusions_path = conclusions_path
+
+    def read(self) -> tuple[dict, bytes]:
+        raw = secure.read_bytes(self.source)
+        return json.loads(raw), raw
+
+    def connect(self):
+        return conclusions.connect(self.conclusions_path)
+
+    @staticmethod
+    def rows(db) -> tuple[dict[str, dict], list[dict]]:
+        reviews = {row["fact_key"]: dict(row) for row in db.execute("SELECT * FROM fact_reviews")}
+        manual = [dict(row) for row in db.execute("SELECT * FROM manual_facts ORDER BY rowid")]
+        return reviews, manual
+
+    def view(self, db, data: dict) -> View:
+        return View(data, *self.rows(db))
+
+    def path(self) -> Path:
+        return self.conclusions_path or conclusions.default_path()
+
+    def shown(self, data: dict) -> View:
+        """The view for reading, which leaves the conclusions database uncreated until the owner first acts."""
+        if not secure.file_exists(self.path()):
+            return View(data, {}, [])
+        with self.connect() as db:
+            return self.view(db, data)
+
+    def record(self, db, fact_id: str, action: str, before: dict | None, after: dict):
+        db.execute(
+            "INSERT INTO fact_review_history(fact_key,at,action,before_json,after_json) VALUES (?,?,?,?,?)",
+            (fact_id, now(), action, encode(before) if before else None, encode(after)),
+        )
+
+    def conclude(self, db, view: View, fact_id: str, status: str, content=None, location=None, *, keep=True):
+        """Writes the owner's conclusion on a run's fact, with its machine version and evidence as they are now, so
+        it shows as decided until either changes. `keep` carries over the owner's content and place from before;
+        content equal to the machine version is no edit, and a place equal to the run's is no move."""
+        fact, path, _ = view.machine[fact_id]
+        row = db.execute("SELECT * FROM fact_reviews WHERE fact_key=?", (fact_id,)).fetchone()
+        if keep and row is not None:
+            content = (row["attr"], row["value"]) if row["attr"] is not None else None
+            location = tuple(json.loads(row["location"])) if row["location"] else None
+        if content == (fact["attr"], fact["value"]):
+            content = None
+        if location == path:
+            location = None
+        memories, sessions = evidence(fact, view.data.get("sources", {}))
+        values = (
+            fact["dim"],
+            status,
+            *(content or (None, None)),
+            encode(list(location)) if location else None,
+            fact["attr"],
+            fact["value"],
+            encode(memories),
+            encode(sessions),
+            (row["version"] if row is not None else 0) + 1,
+            now(),
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO fact_reviews(fact_key,dim,status,attr,value,location,machine_attr,"
+            "machine_value,memory_keys,session_keys,version,at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (fact_id, *values),
+        )
+
+    def create(self, request: FactWrite):
+        data, _ = self.read()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            before = self.fact(db, fact_id)
+            location = self.view(db, data).location(request.group_id)
+            fact_id = str(uuid4())
+            db.execute(
+                "INSERT INTO manual_facts(fact_key,dim,location,attr,value,status,version,at) "
+                "VALUES (?,?,?,?,?,'approved',1,?)",
+                (fact_id, location[0], encode(list(location)), request.attr, request.value, now()),
+            )
+            after = self.view(db, data).fact(fact_id)
+            self.record(db, fact_id, "create", None, after)
+            return after
+
+    def edit(self, fact_id: str, request: FactEdit):
+        data, _ = self.read()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            view = self.view(db, data)
+            before = view.fact(fact_id)
             if before["version"] != request.version:
                 raise ApiError(409, "fact_changed", "记录已被修改，请刷新数据后核对并重试")
-            # What the owner writes is checked by the owner, so saving a change adopts the fact.
-            if all(before[key] == getattr(request, key) for key in ("value", "attr", "group_id")):
+            # Saving a fact marked as changed as it stands keeps it, against the new machine version.
+            unchanged = all(before[key] == getattr(request, key) for key in ("value", "attr", "group_id"))
+            if unchanged and not before.get("outdated"):
                 return before
-            node_id = self.attribute(db, request)
-            db.execute(
-                "UPDATE facts SET node_id=?,value=?,status=?,version=version+1 WHERE id=?",
-                (
-                    node_id,
-                    request.value,
-                    "approved",
-                    fact_id,
-                ),
-            )
-            return self.record(db, fact_id, "edit", before)
+            location = view.location(request.group_id)
+            # What the owner writes is checked by the owner, so saving a change adopts the fact.
+            if before["origin"] == "manual":
+                db.execute(
+                    "UPDATE manual_facts SET dim=?,location=?,attr=?,value=?,status='approved',"
+                    "version=version+1,at=? WHERE fact_key=?",
+                    (location[0], encode(list(location)), request.attr, request.value, now(), fact_id),
+                )
+            else:
+                self.conclude(
+                    db, view, fact_id, "approved", (request.attr, request.value), location, keep=False
+                )
+            after = self.view(db, data).fact(fact_id)
+            self.record(db, fact_id, "edit", before, after)
+            return after
 
-    def review(self, request):
+    def review(self, request: ReviewBatch):
         if len({item.id for item in request.items}) != len(request.items):
             raise ApiError(422, "duplicate_facts", "批量操作不能包含重复记录")
+        data, _ = self.read()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            before = [self.fact(db, item.id) for item in request.items]
+            view = self.view(db, data)
+            before = [view.fact(item.id) for item in request.items]
             if any(fact["version"] != item.version for fact, item in zip(before, request.items)):
                 raise ApiError(409, "batch_changed", "记录已被修改，整批操作未保存，请刷新后重试")
-            for fact in before:
-                if fact["status"] != request.status:
+            # A fact marked as changed is decided again even when its status stays.
+            changed = [fact for fact in before if fact["status"] != request.status or fact.get("outdated")]
+            for fact in changed:
+                if fact["origin"] == "manual":
                     db.execute(
-                        "UPDATE facts SET status=?,version=version+1 WHERE id=?", (request.status, fact["id"])
+                        "UPDATE manual_facts SET status=?,version=version+1,at=? WHERE fact_key=?",
+                        (request.status, now(), fact["id"]),
                     )
-                    self.record(db, fact["id"], "review", fact)
+                else:
+                    self.conclude(db, view, fact["id"], request.status)
+            if changed:
+                after = self.view(db, data)
+                for fact in changed:
+                    self.record(db, fact["id"], "review", fact, after.fact(fact["id"]))
             return {"updated": len(before)}
 
-    def history(self, fact_id):
+    def history(self, fact_id: str):
+        data, _ = self.read()
+        self.shown(data).fact(fact_id)
+        if not secure.file_exists(self.path()):
+            return []
         with self.connect() as db:
-            self.fact(db, fact_id)
             return [
                 {
                     "at": row["at"],
@@ -322,147 +429,147 @@ class ReviewStore:
                     "before": json.loads(row["before_json"]) if row["before_json"] else None,
                     "after": json.loads(row["after_json"]),
                 }
-                for row in db.execute("SELECT * FROM history WHERE fact_id=? ORDER BY seq DESC", (fact_id,))
+                for row in db.execute(
+                    "SELECT * FROM fact_review_history WHERE fact_key=? ORDER BY seq DESC", (fact_id,)
+                )
             ]
 
-    def chat(self, source_id):
-        with self.connect() as db:
-            data = json.loads(db.execute("SELECT data FROM snapshot WHERE id=1").fetchone()["data"])
-            source = data.get("sources", {}).get(source_id)
+    def chat(self, source_id: str):
+        data, _ = self.read()
+        source = data.get("sources", {}).get(source_id)
         if not isinstance(source, dict):
             raise ApiError(404, "source_not_found", "来源记录不存在")
         return source_chat(source_id, source)
 
+    def reviewed_at(self) -> str | None:
+        """When the owner last changed a conclusion, on any run."""
+        if not secure.file_exists(self.path()):
+            return None
+        with self.connect() as db:
+            return db.execute("SELECT MAX(at) FROM fact_review_history").fetchone()[0]
+
     def run_info(self):
         """Which build-profile run the server shows and when it was made and last reviewed."""
-        run = self.source.parent.parent
         source = secure.resolve_path(self.source)
-        try:
-            with self.connect() as db:
-                reviewed = db.execute("SELECT MAX(at) FROM history").fetchone()[0]
-        except FileNotFoundError:
-            reviewed = None
         return {
-            "name": run.name,
-            "path": str(run),
+            "name": self.run.name,
+            "path": str(self.run),
             "generated_at": (
                 datetime.fromtimestamp(source.stat().st_mtime, timezone.utc).isoformat()
                 if source.is_file()
                 else None
             ),
-            "reviewed_at": reviewed,
-            "style": style_view.complete(run / "style"),
+            "reviewed_at": self.reviewed_at(),
+            "style": style_view.complete(self.run / "style"),
         }
 
     def intro(self):
-        profile = self.profile()
-        with self.connect() as db:
-            snapshot = json.loads(db.execute("SELECT data FROM snapshot WHERE id=1").fetchone()["data"])
+        data, _ = self.read()
         # Demo profiles carry their message counts beside the facts.
-        return profile_intro({**profile, "_demo": snapshot.get("_demo")})
+        return profile_intro({**self.profile(), "_demo": data.get("_demo")})
 
     def profile(self, export=False):
-        """The whole review state, or with `export` the facts the owner did not reject, for other programs."""
-        with self.connect() as db:
-            db.execute("BEGIN")
-            snapshot = db.execute("SELECT * FROM snapshot").fetchone()
-            source_data = json.loads(snapshot["data"])
-            nodes = [dict(row) for row in db.execute("SELECT * FROM nodes ORDER BY rowid")]
+        """The profile as the owner has decided it, or with `export` the facts the owner did not reject, for other
+        programs."""
+        data, raw = self.read()
+        view = self.shown(data)
+        facts = view.facts
+        kept = [index for index, fact in enumerate(facts) if not export or fact["status"] != "rejected"]
+        numbered = {index: position for position, index in enumerate(kept)}
+
+        def expand(group: dict) -> dict | None:
+            items = []
+            for kind, child in group["children"]:
+                if kind == "group":
+                    expanded = expand(view.tree.groups[child])
+                    if expanded is not None:
+                        items.append(expanded)
+                    continue
+                refs = [numbered[index] for index in group["attrs"][child] if index in numbered]
+                if refs:
+                    path = view.tree.ids[group["id"]]
+                    items.append({"id": node_id(path, child), "attr": child, "fact_indices": refs})
+            if export and not items:
+                return None
+            return {"id": group["id"], "name": group["name"], "items": items}
+
+        dimensions = []
+        for root in view.tree.roots():
+            group = expand(root)
+            if group is None:
+                continue
+            direct = [item for item in group["items"] if "attr" in item]
+            groups = [item for item in group["items"] if "attr" not in item]
+            if direct:
+                groups.append({"id": f"{root['id']}{DIRECT}", "name": "直属属性", "items": direct})
+            dimensions.append({"dim": root["dim"], "name": root["name"], "groups": groups})
+        facts = [facts[index] for index in kept]
+        used = {sid for fact in facts for sid in fact["source_ids"]}
+        sources = {sid: data["sources"][sid] for sid in used if sid in data.get("sources", {})}
+        if export:
+            # Unreviewed facts go out too, so the privacy level goes with them for the reader to filter on.
             facts = [
-                self.fact(db, row["id"])
-                for row in db.execute(
-                    "SELECT id FROM facts"
-                    + (" WHERE status!='rejected'" if export else "")
-                    + " ORDER BY rowid"
-                )
+                {
+                    key: fact[key]
+                    for key in ("id", "dim", "attr", "value", "source_ids", "origin", "sensitivity")
+                    if key in fact
+                }
+                for fact in facts
             ]
-            indices = {}
-            for index, fact in enumerate(facts):
-                indices.setdefault(fact["node_id"], []).append(index)
-            children = {}
-            for node in nodes:
-                children.setdefault(node["parent_id"], []).append(node)
-
-            def expand(node):
-                if node["kind"] == "attribute":
-                    refs = indices.get(node["id"], [])
-                    return {"id": node["id"], "attr": node["name"], "fact_indices": refs} if refs else None
-                items = [
-                    result for child in children.get(node["id"], []) if (result := expand(child)) is not None
-                ]
-                if export and not items:
-                    return None
-                return {"id": node["id"], "name": node["name"], "items": items}
-
-            dimensions = []
-            for node in children.get(None, []):
-                group = expand(node)
-                if group:
-                    # Direct attributes are represented as a group for the existing hierarchy format.
-                    items = group["items"]
-                    direct = [item for item in items if "attr" in item]
-                    groups = [item for item in items if "attr" not in item]
-                    if direct:
-                        groups.append({"id": f"{node['id']}:direct", "name": "直属属性", "items": direct})
-                    dimensions.append({"dim": node["dim"], "name": node["name"], "groups": groups})
-            used = {sid for fact in facts for sid in fact["source_ids"]}
-            sources = {sid: source_data["sources"][sid] for sid in used if sid in source_data["sources"]}
-            if export:
-                # Unreviewed facts go out too, so the privacy level goes with them for the reader to filter on.
-                facts = [
-                    {
-                        key: fact[key]
-                        for key in ("id", "dim", "attr", "value", "source_ids", "origin", "sensitivity")
-                        if key in fact
-                    }
-                    for fact in facts
-                ]
-            result = {"dimensions": dimensions, "facts": facts, "sources": sources}
-            if not export:
-                result["locations"] = [node for node in nodes if node["kind"] != "attribute"]
-                result["snapshot_sha256"] = snapshot["sha256"]
-                # Each dimension is grouped by domain, then topic. The domain view of the review UI
-                # regroups that tree, taking order and descriptions from here.
-                result["domains"] = [
-                    {
-                        "name": domain["name"],
-                        "description": domain["description"],
-                        "topics": [topic["name"] for topic in domain["topics"]],
-                    }
-                    for domain in source_data["domains"]
-                ]
-            return result
+            return {"dimensions": dimensions, "facts": facts, "sources": sources}
+        return {
+            "dimensions": dimensions,
+            "facts": facts,
+            "sources": sources,
+            "locations": [
+                {key: group[key] for key in ("id", "parent_id", "kind", "name", "dim")}
+                for group in view.tree.groups.values()
+            ],
+            "snapshot_sha256": hashlib.sha256(raw).hexdigest(),
+            # Each dimension is grouped by domain, then topic. The domain view of the review UI regroups that tree,
+            # taking order and descriptions from here.
+            "domains": [
+                {
+                    "name": domain["name"],
+                    "description": domain["description"],
+                    "topics": [topic["name"] for topic in domain["topics"]],
+                }
+                for domain in data["domains"]
+            ],
+        }
 
 
 class Runs:
     """The build-profile run the server shows. Switching replaces its review and summary stores as a pair, and a
     request takes the pair once, so one that is running during a switch finishes on the run it started with."""
 
-    def __init__(self, settings: AuthStore, database: Path | None = None, source: Path | None = None):
+    def __init__(self, settings: AuthStore, run: Path | None = None):
         self.settings = settings
         self.lock = threading.Lock()
         self.pairs: dict[Path, tuple[ReviewStore, SummaryStore]] = {}
         self.pair: tuple[ReviewStore, SummaryStore] | None = None
         # Whether the server was started on this run, as by `server --run`.
-        self.chosen = source is not None
-        if source is None:
+        self.chosen = run is not None
+        if run is None:
             saved = settings.setting("current_run")
-            run = Path(saved) if saved and run_complete(Path(saved)) else newest_run()
-            if run is not None:
-                database, source = review_paths(None, run / "profile_hierarchy" / "profile_hierarchy.json")
-        if source is not None:
-            self.pair = self.stores(database or source.parent / "profile_review.sqlite3", source)
+            run = Path(saved) if saved and pipeline.run_complete(Path(saved)) else pipeline.newest_run()
+        elif (pipeline.read_status(run) or {}).get("format") != pipeline.PROFILE_FORMAT:
+            # A run of this version whose profile is not written yet is served, and shows as missing until it is.
+            raise ValueError(f"{run} 不是这个版本的 WeClone 构建的画像，请重新构建")
+        if run is not None:
+            self.pair = self.stores(run)
 
-    def stores(self, database: Path, source: Path) -> tuple[ReviewStore, SummaryStore]:
-        if source not in self.pairs:
-            store = ReviewStore(database, source)
-            self.pairs[source] = (store, SummaryStore(store))
-        return self.pairs[source]
+    def stores(self, run: Path) -> tuple[ReviewStore, SummaryStore]:
+        key = run.resolve()
+        if key not in self.pairs:
+            store = ReviewStore(run)
+            self.pairs[key] = (store, SummaryStore(store))
+        return self.pairs[key]
 
     def current(self) -> tuple[ReviewStore, SummaryStore]:
         pair = self.pair
         if pair is None:
-            raise FileNotFoundError(profile_pipeline.RUNS_DIR)
+            raise FileNotFoundError(pipeline.RUNS_DIR)
         return pair
 
     def store(self) -> ReviewStore:
@@ -473,32 +580,24 @@ class Runs:
 
     def run_dir(self) -> Path | None:
         pair = self.pair
-        return pair[0].source.parent.parent if pair else None
-
-    def reviewed(self) -> bool:
-        pair = self.pair
-        return pair is not None and reviewed_at(pair[0].database) is not None
+        return pair[0].run if pair else None
 
     def switch(self, run: Path):
-        if not run_complete(run):
+        if not pipeline.run_complete(run):
             raise ApiError(409, "run_incomplete", "这个版本没有生成完整的画像")
         with self.lock:
-            self.pair = self.stores(*review_paths(None, run / "profile_hierarchy" / "profile_hierarchy.json"))
+            self.pair = self.stores(run)
             self.settings.save_setting("current_run", str(run.resolve()))
 
     def remove(self, run: Path):
         """Removes a run's folder, or only the link when it is linked from elsewhere, with the stores opened on it.
-        Not the run shown, nor one that may be writing its summaries."""
+        Not the run shown, nor one that summaries may be read from. The conclusions stay."""
         with self.lock:
             if same(self.run_dir(), run):
                 raise ApiError(409, "run_current", "正在显示的版本不能删除")
-            opened = [
-                source for source, (store, _) in self.pairs.items() if same(store.source.parent.parent, run)
-            ]
-            if opened and GENERATING.locked():
+            if run.resolve() in self.pairs and GENERATING.locked():
                 raise ApiError(409, "summary_generating", "正在生成画像总结，请稍候")
-            for source in opened:
-                del self.pairs[source]
+            self.pairs.pop(run.resolve(), None)
             if run.is_symlink():
                 run.unlink()
             else:
@@ -506,15 +605,14 @@ class Runs:
 
 
 def create_app(
-    database: Path | None = None,
-    source: Path | None = None,
+    run: Path | None = None,
     static_dir: Path | None = None,
     *,
     inference_router: APIRouter | None = None,
     demo_password: str | None = None,
     build_script: Path | None = None,
 ):
-    """Serves the run of `source`, or else the run last opened on the web, or else the newest one.
+    """Serves `run`, or else the run last opened on the web, or else the newest one.
     `build_script` replaces weclone/cli.py as the program a web build runs, for tests."""
     app = FastAPI(title="WeClone")
     install_errors(app)
@@ -522,10 +620,10 @@ def create_app(
     auth = AuthStore(secure.configure()["state_dir"] / AUTH_FILE)
     install_auth(app, auth, demo_password)
     install_bots(app, inference=inference_router is not None)
-    runs = Runs(auth, database, source)
-    builds = install_build(app, runs, demo=demo_password is not None, script=build_script)
-    install_upload(app, builds, demo=demo_password is not None)
-    install_model_settings(app, demo=demo_password is not None)
+    runs = Runs(auth, run)
+    builds = install_build(app, runs, script=build_script)
+    install_upload(app, builds)
+    install_model_settings(app)
 
     @app.exception_handler(secure.SecurityError)
     async def security_error(request, exc):
@@ -546,15 +644,11 @@ def create_app(
     @app.get("/api/run")
     def run_info():
         builds.settle()
-        demo = demo_password is not None
         try:
             info = runs.store().run_info()
         except FileNotFoundError:
             info = {"name": None, "path": None, "generated_at": None, "reviewed_at": None, "style": False}
-        # The demo is open to anyone with its published password: the server's directories stay out of it.
-        if demo:
-            info["path"] = None
-        return {**info, "demo": demo, "version": weclone_version()}
+        return {**info, "version": weclone_version()}
 
     @app.get("/api/profile/intro")
     def intro():
@@ -607,7 +701,7 @@ def create_app(
     def style():
         # The style of the run the profile comes from. Read per request: the files are read with the session key,
         # and a style stage that finishes after the server started shows up without a restart.
-        run = runs.store().source.parent.parent / "style"
+        run = runs.store().run / "style"
         if not style_view.complete(run):
             raise ApiError(
                 404, "style_missing", "这个版本没有抽取语言风格，要用 AI 分身，请在构建画像时选择 AI 分身"

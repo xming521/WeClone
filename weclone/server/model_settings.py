@@ -281,27 +281,19 @@ class ModelSettingsStore:
         }
 
 
-def install_model_settings(app: FastAPI, *, demo: bool) -> ModelSettingsStore:
+def install_model_settings(app: FastAPI) -> ModelSettingsStore:
     store = ModelSettingsStore()
-
-    def writable() -> None:
-        # The demo shows no settings of the machine it runs on.
-        if demo:
-            raise ApiError(409, "demo_settings_fixed", "演示模式不能修改这项设置")
 
     @app.get("/api/settings/model")
     def model_settings():
-        writable()
         return read_settings()
 
     @app.put("/api/settings/model")
     def model_settings_save(request: SavedSettings):
-        writable()
         return store.save(request)
 
     @app.post("/api/settings/model/test")
     def model_settings_test(request: ModelSettings):
-        writable()
         return store.test(request)
 
     return store

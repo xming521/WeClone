@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from weclone.data.agent import profile_pipeline as pipeline
 from weclone.server.profile_review import create_app
 from weclone.utils import secure_storage as secure
 
@@ -33,7 +34,10 @@ class ProfileSourceChecks(unittest.TestCase):
         )
         secure.configure(config)
         secure.lock()
-        profile_path, chat_path = root / "profile.json", root / "chat.json"
+        run, chat_path = root / "run", root / "chat.json"
+        profile_path = run / pipeline.PROFILE_FILE
+        run.mkdir()
+        pipeline.write_status(run, {**pipeline.new_status("assistant"), "state": "succeeded"})
         sample = {
             "id": "stable-sample",
             "chat_with": "合成联系人",
@@ -59,6 +63,7 @@ class ProfileSourceChecks(unittest.TestCase):
             "legacy": {"content": "旧来源"},
         }
         profile = {
+            "format": pipeline.PROFILE_FORMAT,
             "domains": [],
             "dimensions": [
                 {
@@ -69,6 +74,8 @@ class ProfileSourceChecks(unittest.TestCase):
             ],
             "facts": [
                 {
+                    "key": "synthetic-fact",
+                    "change": "new",
                     "dim": 8,
                     "attr": "交流偏好",
                     "value": "喜欢先看结论",
@@ -80,7 +87,7 @@ class ProfileSourceChecks(unittest.TestCase):
             ],
             "sources": sources,
         }
-        with TestClient(create_app(root / "review.sqlite3", profile_path, root / "no-static")) as client:
+        with TestClient(create_app(run, root / "no-static")) as client:
             url = "/api/sources/S:1/chat"
             self.assertEqual(client.get(url).status_code, 401)
             client.headers["X-WeClone-Request"] = "1"
@@ -98,12 +105,12 @@ class ProfileSourceChecks(unittest.TestCase):
             self.assertEqual(response.headers["cache-control"], "no-store")
             data = response.json()
             self.assertEqual(len(data["messages"]), 3)
-            self.assertEqual(data["messages"][0]["speaker"], "合成联系人")
-            self.assertEqual(data["messages"][1]["speaker"], "本人")
+            self.assertEqual(data["chat_with"], "合成联系人")
+            self.assertEqual(data["messages"][0]["role"], "user")
+            self.assertEqual(data["messages"][1]["role"], "assistant")
             self.assertIsNone(data["messages"][1]["time"])
             self.assertEqual(data["messages"][1]["content"], "先看结论。")
             self.assertEqual(data["messages"][2]["content"], "再说理由。<script>text only</script>")
-            self.assertEqual(data["messages"][2]["speaker"], "本人")
             self.assertEqual(data["messages"][2]["role"], "assistant")
             self.assertEqual(len({message["id"] for message in data["messages"]}), 3)
             self.assertNotIn(str(chat_path), response.text)

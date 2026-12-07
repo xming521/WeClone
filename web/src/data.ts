@@ -1,5 +1,6 @@
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
-export type ReviewView = 'all' | ReviewStatus;
+/** What the map and the review list show: every fact, the facts of one status, or the ones new in this build. */
+export type ReviewView = 'all' | ReviewStatus | 'new';
 /** What the first level of the map holds: the five dimensions, or the person's life domains. */
 export type Grouping = 'dimension' | 'domain';
 
@@ -14,12 +15,20 @@ export const SENSITIVITY_LEVELS: Sensitivity[] = ['public', 'normal', 'private',
 export type PrivacyLevel = Sensitivity | 'unrated';
 
 export interface ProfileFact {
+  /** The fact key, the same in every build that finds the fact. */
   id: string;
   node_id: string;
   group_id: string;
   status: ReviewStatus;
+  /** 0 until the owner reviews or edits it. */
   version: number;
   origin: 'extracted' | 'manual';
+  /** How an extracted fact compares with the version built before: absent from it, as it was, or rewritten. */
+  change?: 'new' | 'same' | 'changed';
+  /** Reviewed before, and the build has changed it or found new evidence since: back to pending. */
+  outdated?: true;
+  /** An edited fact the build has rewritten: what the build says now, while the card keeps the owner's words. */
+  suggestion?: { attr: string; value: string };
   original: { value: string; attr: string; dim?: number; source_ids: string[] };
   dim: number;
   attr: string;
@@ -433,8 +442,21 @@ export function visibleNodes(model: ProfileModel, expandedIds: Set<string>): Pro
   return visible;
 }
 
+export function inView(fact: ProfileFact, view: ReviewView): boolean {
+  if (view === 'all') return true;
+  return view === 'new' ? fact.change === 'new' : fact.status === view;
+}
+
+/** Whether the facts new in this build are worth a view of their own: there are some, and not every one is new, as
+ * after a first build. */
+export function hasNewFacts(facts: ProfileFact[]): boolean {
+  const extracted = facts.filter((fact) => fact.change);
+  const added = extracted.filter((fact) => fact.change === 'new').length;
+  return added > 0 && added < extracted.length;
+}
+
 export function filterProfile(input: ProfileInput, view: ReviewView): ProfileInput {
-  const facts = input.facts.filter((fact) => view === 'all' || fact.status === view);
+  const facts = input.facts.filter((fact) => inView(fact, view));
   const indices = new Map(facts.map((fact, index) => [fact.id, index]));
   function filter(group: GroupInput): GroupInput | null {
     const items: GroupInput['items'] = [];

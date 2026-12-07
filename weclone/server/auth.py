@@ -336,8 +336,6 @@ def install_auth(app, store: AuthStore, demo_password: str | None = None):
 
     @app.put("/api/auth/session-length")
     def session_length(body: SessionLength):
-        if demo_password is not None:
-            raise ApiError(409, "demo_settings_fixed", "演示模式不能修改这项设置")
         store.set_session_seconds(body.seconds)
         return {"session_seconds": body.seconds}
 

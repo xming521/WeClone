@@ -44,7 +44,8 @@ def render_sample(item: dict[str, Any], *, sample_id: str, target_role: str) -> 
 
 
 def sample_cache_key(sample: ChatSample, *, task: str, target_role: str) -> str:
-    """The rules this sample is extracted under and its text as the model sees it, without the positional id."""
+    """The rules this sample is extracted under and its text as the model sees it, without its header, which numbers
+    it by its place in one window."""
     return cache_key(
         "distill",
         task,
@@ -81,8 +82,13 @@ def group_samples(
 
 
 def window_prompt(samples: list[ChatSample], *, task: str, target_role: str) -> str:
+    """Samples are headed #1, #2, ... by their place in the window: a session key is long for the model to copy, and
+    the answer names them back by place."""
     prompt = build_window_extract_prompt(task, include_current_state=samples[0].include_current_state)
-    body = "\n\n".join(render_sample(s.item, sample_id=s.sample_id, target_role=target_role) for s in samples)
+    body = "\n\n".join(
+        render_sample(s.item, sample_id=str(place), target_role=target_role)
+        for place, s in enumerate(samples, 1)
+    )
     return prompt.replace("{{CHAT_SAMPLES}}", body)
 
 
@@ -143,14 +149,18 @@ def split_window_response(response: LLMResponse, samples: list[ChatSample], task
     ):
         raise ValueError("Expected a results array")
     expected = {s.sample_id: s for s in samples}
-    # An answer names a sample by its ID or, as some models copy it, by its header line.
-    names = {sample_header(sid): sid for sid in expected} | {sid: sid for sid in expected}
+    # An answer names a sample by its place in the window, as written, as a number, or, as some models copy it, by
+    # its header line.
+    names = {}
+    for place, s in enumerate(samples, 1):
+        names.update({str(place): s.sample_id, sample_header(str(place)): s.sample_id, place: s.sample_id})
     parsed = {}
     field_name = f"{task}_memories"
     for item in payload["results"]:
         if not isinstance(item, dict) or set(item) != {"sample_id", field_name}:
             raise ValueError("Invalid per-sample result fields")
-        sid = names.get(item["sample_id"]) if isinstance(item["sample_id"], str) else None
+        name = item["sample_id"]
+        sid = names.get(name) if isinstance(name, str) or type(name) is int else None
         if sid is None or sid in parsed:
             raise ValueError("Unknown or duplicate sample_id")
         value = item[field_name]

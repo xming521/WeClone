@@ -8,9 +8,10 @@ import json
 import os
 import shutil
 import signal
+import sqlite3
 import subprocess
 import threading
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from importlib.util import find_spec
 from pathlib import Path
@@ -25,7 +26,7 @@ from weclone.core.inference.usage import METER, RequestsFailing
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
-RUNS_DIR = secure_storage.ROOT / "dataset/res_csv/agent/profile_runs"
+RUNS_DIR = secure_storage.HOME / "dataset/res_csv/agent/profile_runs"
 LOCK_NAME = ".build.lock"
 # Holds the result directory of the latest build, written when it starts.
 LAST_BUILD_NAME = ".last_build"
@@ -33,9 +34,6 @@ STATUS_FILE = "build_status.json"
 LOG_FILE = "build.log"
 # A server writes these into the result directory before it starts the build there.
 BUILD_FILES = {STATUS_FILE, LOG_FILE}
-TELEGRAM_DIR = secure_storage.ROOT / "dataset/telegram"
-# Chats uploaded from the web, kept apart from csv_folder and read as generic CSV.
-UPLOAD_DIR = secure_storage.ROOT / "dataset/uploaded"
 # Step, key and label of each stage, the [n/N] of the command line. Only the clone's build has the last one.
 STAGES = [
     (1, "snapshot", "准备聊天数据"),
@@ -47,6 +45,11 @@ STAGES = [
     (7, "style", "抽取语言风格"),
 ]
 PROGRESS_SECONDS = 1.0
+# The format of the profile a run holds, in its profile file and its status file. Runs of other formats are not read.
+PROFILE_FORMAT = 2
+PROFILE_FILE = Path("profile_hierarchy") / "profile_hierarchy.json"
+# The web settings, beside the conclusions, where the server keeps which run it shows.
+WEB_SETTINGS_FILE = "web.sqlite3"
 
 
 class BuildCancelled(BaseException):
@@ -122,6 +125,35 @@ def write_status(run_dir: Path, status: dict) -> None:
     os.replace(temporary, path)
 
 
+def run_complete(run: Path) -> bool:
+    """Whether the run holds a profile of the current format. Read from the plaintext status file, so listing runs
+    decrypts nothing."""
+    status = read_status(run)
+    return (
+        status is not None
+        and status.get("format") == PROFILE_FORMAT
+        and secure_storage.file_exists(run / PROFILE_FILE)
+    )
+
+
+def newest_run() -> Path | None:
+    return next((run for run in sorted(RUNS_DIR.glob("*/"), reverse=True) if run_complete(run)), None)
+
+
+def shown_run() -> Path | None:
+    """The run the web shows: the one last opened there, or else the newest. The previous version of an update."""
+    path = secure_storage.configure()["state_dir"] / WEB_SETTINGS_FILE
+    saved = None
+    if path.is_file():
+        try:
+            with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+                row = db.execute("SELECT value FROM settings WHERE key='current_run'").fetchone()
+            saved = Path(row[0]) if row else None
+        except sqlite3.Error:
+            saved = None
+    return saved if saved is not None and run_complete(saved) else newest_run()
+
+
 def stage_list(purpose: str) -> list[tuple[int, str, str]]:
     return [stage for stage in STAGES if purpose == "clone" or stage[1] != "style"]
 
@@ -131,6 +163,7 @@ def new_status(purpose: str, pid: int | None = None, pgid: int | None = None) ->
     and in each stage, with the cost in US dollars, or none when the model has no price. `estimate` is
     build_cost.describe() of the snapshot."""
     return {
+        "format": PROFILE_FORMAT,
         "purpose": purpose,
         "state": "running",
         "pid": pid,
@@ -273,72 +306,14 @@ def _problem(code: str, message: str, **params) -> dict:
     return {"code": code, "params": params, "message": message}
 
 
-def csv_folder(chat_args) -> Path:
-    folder = Path(chat_args.csv_folder)
-    return folder if folder.is_absolute() else secure_storage.ROOT / folder
+def chat_problems() -> tuple[dict, list[dict]]:
+    """How many chats the sources hold, counted from their source.json without reading them, and a problem when
+    there are none."""
+    from weclone.data import sources
 
-
-def load_chat_args(config_path: Path, chats_folder: Path | None = None):
-    """The chats a build reads: those of the config, or the generic CSV chats of `chats_folder` when given."""
-    from weclone.data.agent import chat_snapshot
-    from weclone.utils.config_models import PlatformType
-
-    chat_args = chat_snapshot.load_chat_args(config_path)
-    if chats_folder is None:
-        return chat_args
-    return chat_args.model_copy(update={"platform": PlatformType.CHAT, "csv_folder": str(chats_folder)})
-
-
-def count_csv_chats(folder: Path) -> int:
-    """Chat folders holding CSV chunks, counted by name without reading them."""
-    if not folder.is_dir():
-        return 0
-    return sum(
-        next(secure_storage.iter_files(chat, "*.csv"), None) is not None
-        for chat in folder.iterdir()
-        if chat.is_dir()
-    )
-
-
-def _count_chats(chat_args) -> int:
-    """Chat folders stage 1 would read, counted by name without reading them."""
-    if str(chat_args.platform) == "telegram":
-        if not TELEGRAM_DIR.is_dir():
-            return 0
-        return sum(
-            secure_storage.file_exists(folder / "result.json")
-            for folder in TELEGRAM_DIR.iterdir()
-            if folder.is_dir()
-        )
-    return count_csv_chats(csv_folder(chat_args))
-
-
-def chat_problems(config_path: Path, chats_folder: Path | None = None) -> tuple[dict, list[dict]]:
-    """The chats a build would read, as in `load_chat_args`, and what keeps it from reading them."""
-    try:
-        chat_args = load_chat_args(config_path, chats_folder)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        return {"platform": None, "folder": None, "count": 0}, [
-            _problem("config_invalid", f"配置文件读取失败：{exc}", detail=str(exc))
-        ]
-    platform = str(chat_args.platform)
-    problems = []
-    if platform == "telegram":
-        folder = "dataset/telegram"
-        if not chat_args.telegram_args or not chat_args.telegram_args.my_id:
-            problems.append(
-                _problem(
-                    "telegram_id_missing", "settings.jsonc 里没有填 make_dataset_args.telegram_args.my_id"
-                )
-            )
-    else:
-        folder = str(chat_args.csv_folder)
-    count = _count_chats(chat_args)
-    if not count:
-        problems.append(
-            _problem("chats_missing", f"{folder} 里没有聊天记录", platform=platform, folder=folder)
-        )
-    return {"platform": platform, "folder": folder, "count": count}, problems
+    count = sum(source["chats"] for source in sources.list_sources())
+    problems = [] if count else [_problem("chats_missing", "还没有添加聊天记录")]
+    return {"count": count}, problems
 
 
 def codex_problems(command: str) -> list[dict]:
@@ -424,12 +399,10 @@ def _style_problems(config_path: Path) -> list[dict]:
     ]
 
 
-def check(
-    config_path: Path, purpose: str, max_context_tokens: int | None = None, chats_folder: Path | None = None
-) -> dict:
+def check(config_path: Path, purpose: str, max_context_tokens: int | None = None) -> dict:
     """What would stop a build before its first model call, found without calling the model."""
     secure_storage.configure(config_path)
-    chats, problems = chat_problems(config_path, chats_folder)
+    chats, problems = chat_problems()
     backend, backend_problems = _backend_problems(config_path, max_context_tokens)
     # Marked for the web page, where unsaved changes to the model service make them out of date.
     problems += [{**problem, "backend": True} for problem in backend_problems]
@@ -451,14 +424,19 @@ def run(
     config_path: Path,
     max_context_tokens: int | None = None,
     confirmed: bool = False,
-    chats_folder: Path | None = None,
+    reorganize: bool = False,
 ) -> Path:
+    """`reorganize` divides the domains anew and organizes every memory again, instead of updating the profile shown
+    now, the previous version; without one the profile is organized from scratch anyway."""
     from weclone.data.agent import build_cost, distill_profile
     from weclone.data.agent.distill_style import run as distill_style
 
     secure_storage.configure(config_path)
+    # Taken before this build's run exists, which holds no profile yet anyway.
+    previous = shown_run()
+    from_scratch = reorganize or previous is None
     purpose = "clone" if with_style else "assistant"
-    found = check(config_path, purpose, max_context_tokens, chats_folder)
+    found = check(config_path, purpose, max_context_tokens)
     if found["problems"]:
         raise ValueError(
             "\n".join(["运行前检查没有通过："] + [f"- {item['message']}" for item in found["problems"]])
@@ -504,14 +482,16 @@ def run(
             with build.stage("snapshot"):
                 from weclone.data.agent import chat_snapshot
 
-                chat_snapshot.build_snapshot(people_dir, load_chat_args(config_path, chats_folder))
+                chat_snapshot.build_snapshot(people_dir)
 
             source_files = list(distill_profile.iter_chat_files(people_dir))
             if not source_files:
                 raise FileNotFoundError(f"没有生成聊天样本：{people_dir}")
             logger.info("聊天样本准备完成：{counts[chats]} 个聊天文件。", counts={"chats": len(source_files)})
             try:
-                plan, _ = build_cost.count(build_cost.chats_of_snapshot(people_dir), settings, purpose)
+                plan, _ = build_cost.count(
+                    build_cost.chats_of_snapshot(people_dir), settings, purpose, from_scratch
+                )
                 estimate = build_cost.describe(plan, build_cost.saved_probe(settings), settings)
             except Exception as exc:
                 # The estimate only informs, so a build goes on without it.
@@ -553,6 +533,8 @@ def run(
                         str(config_path),
                         "--max-context-tokens",
                         str(max_context_tokens),
+                        *(["--previous-run", str(previous)] if previous is not None else []),
+                        *(["--from-scratch"] if reorganize else []),
                     ]
                 )
 
@@ -567,6 +549,7 @@ def run(
                         str(config_path),
                         "--max-context-tokens",
                         str(max_context_tokens),
+                        *(["--from-scratch"] if reorganize else []),
                     ]
                 )
                 result = secure_storage.resolve_path(hierarchy_dir / "profile_hierarchy.json")
@@ -577,16 +560,13 @@ def run(
             with build.stage("summaries"):
                 from weclone.server.profile_summary import build_summaries
 
-                missing = build_summaries(hierarchy_dir)
+                missing = build_summaries(output_dir)
             if missing:
                 click.echo(f"画像总结：{missing}")
 
             if with_style:
                 with build.stage("style"):
                     distill_style.main(style_argv)
-        # Chats uploaded from the web serve one build, so the next one starts from its own upload.
-        if chats_folder is not None and chats_folder.resolve() == UPLOAD_DIR.resolve():
-            shutil.rmtree(UPLOAD_DIR, ignore_errors=True)
     finally:
         lock.release()
     return result

@@ -1,10 +1,13 @@
-"""Telegram Desktop's JSON exports (result.json) as chats: written as CSV under csv_folder for make-dataset and
-build-profile (process_telegram_dataset), or read for the web upload (read), which writes them as chat folders.
+"""Telegram Desktop's JSON exports (result.json) as chats: written as CSV under csv_folder for make-dataset
+(process_telegram_dataset), or read as a source of build-profile (read), which writes them as chat folders.
 
 An export holds one chat, exported from the chat, or every chat of the account, exported from the settings with the
 account's own id in it. Of the account's export only the one-to-one chats are kept, and of any export only the chats
 the owner wrote text in. When no account export names the owner, the owner is the one sender every exported chat
 shares, the other side of a one-to-one chat (whose id is the chat's) aside.
+
+A source names each sender by account id, which stays when they rename themselves, so the contact does too; the
+other side's name is the remark of a one-to-one chat. make-dataset keeps the names it has always used.
 """
 
 import csv
@@ -45,9 +48,11 @@ class OwnerUnknown(ValueError):
 class TelegramChatParser:
     """Telegram chat parser that converts JSON format to data conforming to ChatMessage structure"""
 
-    def __init__(self, my_user_id: str | None, include_type=()):
+    def __init__(self, my_user_id: str | None, include_type=(), *, talker_ids: bool = False):
+        """`talker_ids`: name each sender by account id rather than by name, falling back to the name."""
         self.my_user_id = my_user_id
         self.include_type = include_type
+        self.talker_ids = talker_ids
         self.message_counter = 0
 
         self.type_mapping = {
@@ -151,6 +156,7 @@ class TelegramChatParser:
         sender_name = message.get("from") or ""
         from_id = message.get("from_id", "")
         date = message.get("date", "")
+        talker = (from_id or sender_name) if self.talker_ids else sender_name
 
         type_name, msg_content, src_path, is_forward = self.get_message_type_and_content(message)
 
@@ -173,7 +179,7 @@ class TelegramChatParser:
                 MsgSvrID=msg_id,  # Telegram message ID
                 type_name=type_name,
                 is_sender=is_sender,  # 0: other party 1: myself
-                talker=sender_name,
+                talker=talker,
                 msg=msg_content.replace("\n", " ").strip() if msg_content.strip() else f"{type_name}",
                 src=src_path,
                 CreateTime=create_time,
@@ -191,7 +197,7 @@ class TelegramChatParser:
                     MsgSvrID=msg_id,
                     type_name="text",
                     is_sender=is_sender,
-                    talker=sender_name,
+                    talker=talker,
                     msg=text_content.replace("\n", " ").strip(),
                     src="",
                     CreateTime=create_time,
@@ -483,11 +489,14 @@ def read(files: list[tuple[str, Path]], *, owner: str | None = None) -> Imported
     for me, chat in found:
         key = str(chat.get("id"))
         name = chat.get("name") or f"Telegram {chat.get('id')}"
-        messages = TelegramChatParser(me).process_chat(chat)
+        messages = TelegramChatParser(me, talker_ids=True).process_chat(chat)
         for message in messages:
             message.room_name = name
         if key not in chats:
-            chats[key] = Chat(name, messages)
+            # The other side of a one-to-one chat, named as the owner's Telegram shows them.
+            partner = _partner(chat)
+            remark = (chat.get("name") or "") if partner else ""
+            chats[key] = Chat(name, messages, partner or "", remark)
             continue
         known_ids = {message.MsgSvrID for message in chats[key].messages}
         chats[key].messages += [message for message in messages if message.MsgSvrID not in known_ids]

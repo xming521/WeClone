@@ -8,6 +8,7 @@ import {
   factTags,
   filterPrivacy,
   filterProfile,
+  hasNewFacts,
   levelIsExpanded,
   reconcileNavigation,
   sectionColor,
@@ -87,6 +88,20 @@ test('export carries each fact review status and the approved view exports only 
     approved.facts.map((fact) => [fact.id, fact.status]),
     [['fact-1', 'approved']],
   );
+});
+
+test('the new view keeps the facts this build added, and is offered only beside facts it kept', () => {
+  const changes = ['new', 'same', 'changed'] as const;
+  const updated = { ...input, facts: input.facts.map((fact, i) => ({ ...fact, change: changes[i] })) };
+  assert.deepEqual(
+    filterProfile(updated, 'new').facts.map((fact) => fact.id),
+    ['fact-0'],
+  );
+  assert.equal(hasNewFacts(updated.facts), true);
+  // A first build adds every fact; a fact added by hand has no change.
+  const first = input.facts.map((fact, i) => (i ? { ...fact, change: 'new' as const } : fact));
+  assert.equal(hasNewFacts(first), false);
+  assert.equal(hasNewFacts(input.facts), false);
 });
 
 test('empty review view yields a valid root without empty dimensions or stale indices', () => {

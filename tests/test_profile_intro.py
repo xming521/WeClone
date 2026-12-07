@@ -3,6 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.profile_data import write_run
 from weclone.server.profile_intro import profile_intro, spread
 from weclone.server.profile_review import create_app
 
@@ -13,9 +14,7 @@ def client_for(tmp_path, storage):
     storage()
 
     def create(data):
-        source = tmp_path / "source.json"
-        source.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        client = TestClient(create_app(tmp_path / "review.sqlite3", source, tmp_path / "no-static"))
+        client = TestClient(create_app(write_run(tmp_path / "run", data), tmp_path / "no-static"))
         client.headers["X-WeClone-Request"] = "1"
         password = {"password": "intro-test", "confirmation": "intro-test"}
         assert client.post("/api/auth/setup", json=password).status_code == 200
