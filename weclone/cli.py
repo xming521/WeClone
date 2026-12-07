@@ -629,7 +629,9 @@ def dev(ctx: click.Context, demo: str | None):
         for command in (server, ["pnpm", "--dir", "web", "dev"]):
             if shutdown_signal is not None:
                 ctx.exit(128 + shutdown_signal)
-            processes.append(subprocess.Popen(command, start_new_session=True, env=env if command is server else None))
+            processes.append(
+                subprocess.Popen(command, start_new_session=True, env=env if command is server else None)
+            )
         click.echo(
             "前端 dev: http://127.0.0.1:5174\n后端: http://127.0.0.1:5175，改了 weclone 的 Python 代码会自动重启\n"
             "按 Ctrl+C 关闭全部服务。"

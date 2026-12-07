@@ -1,6 +1,5 @@
 """Resolve a persisted memory origin to the chat sample used for extraction."""
 
-
 from weclone.server.errors import ApiError
 from weclone.utils import secure_storage as secure
 

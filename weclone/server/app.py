@@ -62,7 +62,9 @@ def demo_home(language: str) -> Iterator[dict[str, str]]:
         copied = real if real.is_file() else secure.ROOT / "settings.template.jsonc"
         settings = pyjson5.loads(copied.read_text(encoding="utf-8"))
         settings["security_args"] = {"storage_mode": "plaintext"}
-        (home / "settings.jsonc").write_text(json.dumps(settings, ensure_ascii=False, indent=4), encoding="utf-8")
+        (home / "settings.jsonc").write_text(
+            json.dumps(settings, ensure_ascii=False, indent=4), encoding="utf-8"
+        )
         yield {
             **os.environ,
             secure.HOME_ENV: str(home),
@@ -96,7 +98,8 @@ def seed_demo(language: str):
                 shutil.rmtree(left, ignore_errors=True)
     run = pipeline.new_run_dir()
     secure.write_json(
-        run / pipeline.PROFILE_FILE, json.loads((DEMO_DATA / DEMO_PROFILES[language]).read_text(encoding="utf-8"))
+        run / pipeline.PROFILE_FILE,
+        json.loads((DEMO_DATA / DEMO_PROFILES[language]).read_text(encoding="utf-8")),
     )
     secure.write_json(run / "people" / chat_snapshot.MANIFEST_NAME, {"sources": [source["id"]]})
     status = pipeline.new_status("assistant")
@@ -110,7 +113,9 @@ def serve(*, host="127.0.0.1", port=5175, run=None, inference=False, demo=None):
     if demo:
         with demo_home(demo) as env:
             command = [sys.executable, "-m", "weclone.cli", "server", "--host", host, "--port", str(port)]
-            process = subprocess.Popen(command + (["--inference"] if inference else []), env=env, cwd=secure.ROOT)
+            process = subprocess.Popen(
+                command + (["--inference"] if inference else []), env=env, cwd=secure.ROOT
+            )
             # Ctrl+C reaches that server too, which then stops by itself; a SIGTERM is passed on.
             handler = signal.signal(signal.SIGTERM, lambda *_: process.terminate())
             try:

@@ -136,7 +136,9 @@ def parse_args(argv=None):
         "--input-dir", type=Path, required=True, help="Chat snapshot, such as the people directory of a run"
     )
     parser.add_argument("--output", "--output-dir", type=Path, default=None)
-    parser.add_argument("--cache", type=Path, default=secure_storage.HOME / "dataset/res_csv/agent/distill/style_cache")
+    parser.add_argument(
+        "--cache", type=Path, default=secure_storage.HOME / "dataset/res_csv/agent/distill/style_cache"
+    )
     parser.add_argument("--ltp-model", type=Path, default=ROOT / "models/LTPbase")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
