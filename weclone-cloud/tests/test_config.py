@@ -18,13 +18,21 @@ def test_defaults_target_minimax():
 def test_minimax_registry_contains_current_models_and_regions():
     preset = API_PROVIDER_REGISTRY["minimax"]
     assert preset["default_model"] == "MiniMax-M3.1-Flash"
-    assert set(preset["models"]) == {"MiniMax-M3.1-Flash", "MiniMax-M3"}
+    assert set(preset["models"]) == {"MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"}
     assert preset["endpoints"] == {
         "global_en": "https://api.minimax.io/v1",
         "cn_zh": "https://api.minimaxi.com/v1",
     }
     assert preset["models"]["MiniMax-M3.1-Flash"]["context_window"] == 1_000_000
     assert preset["models"]["MiniMax-M3"]["pricing_tiers"]["priority_multiplier"] == 1.5
+
+
+def test_m4_settings_use_the_selected_region_pricing_and_effort():
+    settings = ApiSettings(provider="minimax", region="cn_zh", model="MiniMax-M4")
+    assert settings.model == "MiniMax-M4"
+    assert settings.base_url == "https://api.minimaxi.com/v1"
+    assert settings.extra_body["reasoning_effort"] == "max"
+    assert (settings.price_input_per_million, settings.price_output_per_million) == (0.80, 3.10)
 
 
 def test_minimax_china_region_uses_regional_endpoint():

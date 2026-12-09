@@ -24,6 +24,21 @@ MINIMAX_MODELS: dict[str, dict[str, Any]] = {
             "cache_write": None,
         },
     },
+    "MiniMax-M4": {
+        "context_window": 1_000_000,
+        "input_modalities": ("text", "image", "video"),
+        "thinking": "adaptive",
+        "thinking_always_on": True,
+        "reasoning_effort": ("low", "medium", "high", "xhigh", "max"),
+        "reasoning_effort_default": "max",
+        "service_tier_supported": False,
+        "pricing_usd_per_million_tokens": {
+            "input": 0.80,
+            "output": 3.10,
+            "cache_read": 0.05,
+            "cache_write": None,
+        },
+    },
     "MiniMax-M3": {
         "context_window": 1_000_000,
         "input_modalities": ("text", "image", "video"),
