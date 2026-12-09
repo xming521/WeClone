@@ -8,8 +8,7 @@
     // Use cn_zh for the https://api.minimaxi.com/v1 regional endpoint.
     "provider": "minimax",
     "region": "global_en",
-    "base_url": "https://api.minimax.io/v1",
-    // MiniMax-M3 is also available in the provider model registry.
+    // MiniMax-M4 and MiniMax-M3 are also available. The region and model determine endpoint and pricing.
     "model": "MiniMax-M3.1-Flash",
     "api_key_env": "WECLONE_API_KEY",
     "temperature": 0,
@@ -22,11 +21,7 @@
     // Request JSON objects for scoring responses.
     "json_mode": "object",
     // The provider preset sends the model's default reasoning effort.
-    "thinking": "auto",
-    // Prices are in USD per million tokens and are used only for estimates.
-    "price_input_per_million": 0.15,
-    "price_output_per_million": 0.60,
-    "price_currency": "USD"
+    "thinking": "auto"
   },
 
   "scoring": {

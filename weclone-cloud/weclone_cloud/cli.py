@@ -68,14 +68,15 @@ def _config(ctx: click.Context) -> CloudConfig:
     return load_config(ctx.obj["config_path"])
 
 
-def _usage_line(config: CloudConfig, usage: dict[str, int]) -> str:
+def _usage_line(client: ChatClient) -> str:
+    usage = client.usage_total
     line = (
         f"token：入 {usage.get('prompt_tokens', 0):,} · "
         f"出 {usage.get('completion_tokens', 0):,} · 请求 {usage.get('requests', 0)}"
     )
-    cost = config.api.estimate_cost(usage)
+    cost = client.estimated_cost
     if cost is not None:
-        line += f" · 估算 {cost:.4f} {config.api.price_currency}"
+        line += f" · 估算 {cost:.4f} {client.settings.price_currency}"
     return line
 
 
@@ -305,7 +306,7 @@ def score(
             f"成功 {applied} · 失败 {failed} · 缓存命中 {report['cache_hits']}\n"
             f"平均分 {report['mean_score']} · ≥{threshold} 分保留 {report['kept']} 条\n"
             f"分布 {report['distribution']}\n"
-            f"{_usage_line(config, client.usage_total)}\n"
+            f"{_usage_line(client)}\n"
             f"报告：{report_path}",
             title="score 完成",
         )
@@ -744,7 +745,7 @@ def pipeline(
     console.print(
         Panel.fit(
             f"打分：{report['scored']} 条，平均 {report['mean_score']}，保留 {report['kept']}\n"
-            f"{_usage_line(config, client.usage_total)}\n"
+            f"{_usage_line(client)}\n"
             f"导出：train {manifest['train']} / val {manifest['val']}，"
             f"合计 {manifest['tokens']['total']:,} tokens\n"
             f"产物：{out_dir}\n\n"

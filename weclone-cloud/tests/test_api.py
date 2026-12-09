@@ -165,3 +165,13 @@ def test_cache_hit_skips_http(api_settings, tmp_path):
     assert first.cached is False
     assert second.cached is True
     assert second.data == {"score": 4}
+
+def test_m3_cost_uses_each_request_size_and_skips_local_cache():
+    from weclone_cloud.config import ApiSettings
+
+    with ChatClient(ApiSettings(model="MiniMax-M3", api_key="fixture")) as client:
+        usage = {"prompt_tokens": 300_000, "completion_tokens": 0}
+        client.record_usage(usage)
+        client.record_usage(usage)
+        client.record_usage(usage, cached=True)
+        assert client.estimated_cost == pytest.approx(0.18)

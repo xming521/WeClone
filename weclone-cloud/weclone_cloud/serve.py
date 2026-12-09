@@ -26,6 +26,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from .config import CloudConfig
 from .errors import ConfigError
 from .finetune import load_state
+from .providers import MINIMAX_MODELS, MINIMAX_PROVIDER
 
 CHAT_PAGE = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -198,8 +199,19 @@ def create_app(
         # reasoning model kept thinking and callers (LangBot) rendered the
         # chain of thought into the chat. Disable it unless the client asked
         # for something explicitly.
+        model = MINIMAX_MODELS.get(resolved_model) if config.api.provider == MINIMAX_PROVIDER else None
         thinking = config.api.resolved_thinking
-        if thinking in {"enabled", "disabled"}:
+        if model and model.get("thinking_always_on"):
+            default_effort = model["reasoning_effort_default"]
+            if resolved_model == config.api.model:
+                default_effort = config.api.extra_body.get("reasoning_effort", default_effort)
+            if payload.setdefault("reasoning_effort", default_effort) not in model["reasoning_effort"]:
+                raise HTTPException(status_code=400, detail=f"Unsupported reasoning effort for {resolved_model}")
+            override = payload.get("thinking")
+            if isinstance(override, dict) and override.get("type") == "disabled":
+                raise HTTPException(status_code=400, detail=f"{resolved_model} requires adaptive thinking")
+            thinking = "adaptive"
+        if thinking in {"enabled", "disabled", "adaptive"}:
             payload.setdefault("thinking", {"type": thinking})
 
         http: httpx.AsyncClient = request.app.state.http

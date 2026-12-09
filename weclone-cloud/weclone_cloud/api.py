@@ -179,6 +179,7 @@ class ChatClient:
         )
         # 线程安全的用量累计，供 CLI 打印成本估算
         self._usage_lock = threading.Lock()
+        self.estimated_cost: float | None = None
         self.usage_total: dict[str, int] = {
             "requests": 0,
             "cache_hits": 0,
@@ -192,6 +193,9 @@ class ChatClient:
                 self.usage_total["cache_hits"] += 1
                 return
             self.usage_total["requests"] += 1
+            cost = self.settings.estimate_cost(usage or {})
+            if cost is not None:
+                self.estimated_cost = (self.estimated_cost or 0.0) + cost
             for key in ("prompt_tokens", "completion_tokens"):
                 value = (usage or {}).get(key)
                 if isinstance(value, int):
@@ -244,7 +248,7 @@ class ChatClient:
         elif json_schema is not None and self.settings.json_mode == "object":
             payload["response_format"] = {"type": "json_object"}
         thinking = self.settings.resolved_thinking
-        if thinking in {"enabled", "disabled"}:
+        if thinking in {"enabled", "disabled", "adaptive"}:
             payload["thinking"] = {"type": thinking}
         if self.settings.extra_body:
             payload.update(self.settings.extra_body)

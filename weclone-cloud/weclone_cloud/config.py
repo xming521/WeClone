@@ -15,7 +15,7 @@ import pyjson5
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .errors import ConfigError
-from .providers import API_PROVIDER_REGISTRY, MINIMAX_PROVIDER
+from .providers import API_PROVIDER_REGISTRY, MINIMAX_ENDPOINTS, MINIMAX_MODELS, MINIMAX_PROVIDER
 
 DEFAULT_CONFIG_NAME = "cloud.jsonc"
 
@@ -57,8 +57,20 @@ class ApiSettings(_Section):
             return value
         data = dict(value)
         if "provider" not in data and ("base_url" in data or "model" in data):
-            data["provider"] = "custom"
-            return data
+            base_url = str(data.get("base_url") or "").strip().rstrip("/")
+            region = next((key for key, url in MINIMAX_ENDPOINTS.items() if url == base_url), None)
+            if base_url == "https://api.minimax.cn/v1":
+                region = "cn_zh"
+            if region or (not base_url and data.get("model") in MINIMAX_MODELS):
+                data["provider"] = MINIMAX_PROVIDER
+                if region:
+                    data.setdefault("region", region)
+            else:
+                # Older configurations used DeepSeek defaults for omitted fields.
+                data["provider"] = "custom"
+                data.setdefault("base_url", "https://api.deepseek.com")
+                data.setdefault("model", "deepseek-flash")
+                return data
         provider = str(data.get("provider") or MINIMAX_PROVIDER)
         preset = API_PROVIDER_REGISTRY.get(provider)
         if preset is None:
@@ -83,6 +95,13 @@ class ApiSettings(_Section):
             if effort:
                 extra_body = dict(data.get("extra_body") or {})
                 extra_body.setdefault("reasoning_effort", effort)
+                thinking_override = extra_body.get("thinking")
+                if data.get("thinking") == "disabled" or (
+                    isinstance(thinking_override, dict) and thinking_override.get("type") == "disabled"
+                ):
+                    raise ValueError(f"{data['model']} requires adaptive thinking")
+                if extra_body["reasoning_effort"] not in model["reasoning_effort"]:
+                    raise ValueError(f"Unsupported reasoning effort for {data['model']}")
                 data["extra_body"] = extra_body
         return data
 
@@ -113,6 +132,8 @@ class ApiSettings(_Section):
     @property
     def resolved_thinking(self) -> str:
         """``enabled`` / ``disabled`` / ``omit``（网关不认识该字段时不要发）。"""
+        if self.thinking == "enabled" and self.provider == MINIMAX_PROVIDER and self.model in MINIMAX_MODELS:
+            return "adaptive"
         if self.thinking != "auto":
             return self.thinking
         return "disabled" if "deepseek" in self.base_url.lower() else "omit"
@@ -125,12 +146,27 @@ class ApiSettings(_Section):
             return None
         if self.price_input_per_million is None and self.price_output_per_million is None:
             return None
-        cost = 0.0
-        if self.price_input_per_million is not None:
-            cost += inp * self.price_input_per_million / 1_000_000
-        if self.price_output_per_million is not None:
-            cost += out * self.price_output_per_million / 1_000_000
-        return round(cost, 6)
+        input_price = self.price_input_per_million or 0.0
+        output_price = self.price_output_per_million or 0.0
+        cached_tokens = 0
+        cache_price = 0.0
+        model = MINIMAX_MODELS.get(self.model) if self.provider == MINIMAX_PROVIDER else None
+        if model is not None:
+            base_rates = model["pricing_usd_per_million_tokens"]
+            if (input_price, output_price, self.price_currency) == (base_rates["input"], base_rates["output"], "USD"):
+                rates = base_rates
+                tiers = model.get("pricing_tiers")
+                if tiers and inp > 512_000:
+                    rates = tiers["standard"][1]["pricing_usd_per_million_tokens"]
+                multiplier = tiers["priority_multiplier"] if tiers and self.extra_body.get("service_tier") == "priority" else 1
+                input_price = rates["input"] * multiplier
+                output_price = rates["output"] * multiplier
+                cache_price = rates["cache_read"] * multiplier
+                details = usage.get("prompt_tokens_details") or {}
+                cached = details.get("cached_tokens") if isinstance(details, dict) else None
+                if isinstance(cached, int):
+                    cached_tokens = max(0, min(inp, cached))
+        return ((inp - cached_tokens) * input_price + cached_tokens * cache_price + out * output_price) / 1_000_000
 
 
 class ScoringSettings(_Section):

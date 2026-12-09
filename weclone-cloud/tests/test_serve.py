@@ -113,3 +113,20 @@ def test_index_page_renders():
         response = client.get("/")
     assert response.status_code == 200
     assert "ft:persona" in response.text
+
+def test_m4_serving_effort_honors_explicit_client_choice():
+    config = build_config()
+    config.api = ApiSettings(model="MiniMax-M4", api_key="fixture")
+    config.serve.model = "MiniMax-M4"
+    captured = []
+    with make_client(config, captured=captured) as client:
+        for extra in ({}, {"reasoning_effort": "low"}):
+            response = client.post("/v1/chat/completions", headers={"Authorization": "Bearer serve-key"},
+                                   json={"messages": [{"role": "user", "content": "hi"}], **extra})
+            assert response.status_code == 200
+        for invalid in ({"reasoning_effort": "none"}, {"thinking": {"type": "disabled"}}):
+            response = client.post("/v1/chat/completions", headers={"Authorization": "Bearer serve-key"},
+                                   json={"messages": [{"role": "user", "content": "hi"}], **invalid})
+            assert response.status_code == 400
+    assert [payload["reasoning_effort"] for payload in captured] == ["max", "low"]
+    assert all(payload["thinking"] == {"type": "adaptive"} for payload in captured)
