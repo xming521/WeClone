@@ -153,12 +153,20 @@ class ApiSettings(_Section):
         model = MINIMAX_MODELS.get(self.model) if self.provider == MINIMAX_PROVIDER else None
         if model is not None:
             base_rates = model["pricing_usd_per_million_tokens"]
-            if (input_price, output_price, self.price_currency) == (base_rates["input"], base_rates["output"], "USD"):
+            if (input_price, output_price, self.price_currency) == (
+                base_rates["input"],
+                base_rates["output"],
+                "USD",
+            ):
                 rates = base_rates
                 tiers = model.get("pricing_tiers")
                 if tiers and inp > 512_000:
                     rates = tiers["standard"][1]["pricing_usd_per_million_tokens"]
-                multiplier = tiers["priority_multiplier"] if tiers and self.extra_body.get("service_tier") == "priority" else 1
+                multiplier = (
+                    tiers["priority_multiplier"]
+                    if tiers and self.extra_body.get("service_tier") == "priority"
+                    else 1
+                )
                 input_price = rates["input"] * multiplier
                 output_price = rates["output"] * multiplier
                 cache_price = rates["cache_read"] * multiplier
@@ -166,7 +174,9 @@ class ApiSettings(_Section):
                 cached = details.get("cached_tokens") if isinstance(details, dict) else None
                 if isinstance(cached, int):
                     cached_tokens = max(0, min(inp, cached))
-        return ((inp - cached_tokens) * input_price + cached_tokens * cache_price + out * output_price) / 1_000_000
+        return (
+            (inp - cached_tokens) * input_price + cached_tokens * cache_price + out * output_price
+        ) / 1_000_000
 
 
 class ScoringSettings(_Section):

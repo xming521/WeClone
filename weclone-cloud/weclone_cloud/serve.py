@@ -206,7 +206,9 @@ def create_app(
             if resolved_model == config.api.model:
                 default_effort = config.api.extra_body.get("reasoning_effort", default_effort)
             if payload.setdefault("reasoning_effort", default_effort) not in model["reasoning_effort"]:
-                raise HTTPException(status_code=400, detail=f"Unsupported reasoning effort for {resolved_model}")
+                raise HTTPException(
+                    status_code=400, detail=f"Unsupported reasoning effort for {resolved_model}"
+                )
             override = payload.get("thinking")
             if isinstance(override, dict) and override.get("type") == "disabled":
                 raise HTTPException(status_code=400, detail=f"{resolved_model} requires adaptive thinking")
