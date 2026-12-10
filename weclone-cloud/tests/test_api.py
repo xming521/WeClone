@@ -175,3 +175,30 @@ def test_m3_cost_uses_each_request_size_and_skips_local_cache():
         client.record_usage(usage)
         client.record_usage(usage, cached=True)
         assert client.estimated_cost == pytest.approx(0.18)
+
+
+@pytest.mark.parametrize("retry_text", ['{"score": 4}', ""])
+def test_m4_empty_structured_retry_accounts_for_both_responses(retry_text):
+    from weclone_cloud.config import ApiSettings
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        first = "response_format" in json.loads(request.content)
+        data = completion("" if first else retry_text)
+        data["usage"] = {
+            "prompt_tokens": 100,
+            "completion_tokens": 16 if first else 8,
+            "prompt_tokens_details": {"cached_tokens": 40 if first else 0},
+        }
+        if first:
+            data["choices"][0]["finish_reason"] = "length"
+        return httpx.Response(200, json=data)
+
+    with ChatClient(
+        ApiSettings(model="MiniMax-M4", api_key="fixture"), transport=httpx.MockTransport(handler)
+    ) as client:
+        result = client.chat([{"role": "user", "content": "hi"}], json_schema={"type": "object"})
+        assert result.attempts == 2
+        assert client.usage_total["requests"] == 2
+        assert client.usage_total["prompt_tokens"] == 200
+        assert client.usage_total["completion_tokens"] == 24
+        assert client.estimated_cost == pytest.approx((160 * 0.80 + 40 * 0.05 + 24 * 3.10) / 1_000_000)

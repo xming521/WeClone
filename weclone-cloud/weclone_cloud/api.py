@@ -299,7 +299,6 @@ class ChatClient:
         started = time.perf_counter()
         completion = self._execute(payload)
         completion.elapsed = time.perf_counter() - started
-        self.record_usage(completion.usage)
         if cache_enabled and self._cache is not None:
             self._cache.put(key, completion.as_dict())
         return completion
@@ -314,6 +313,7 @@ class ChatClient:
             data = self._post(downgraded)
             payload = downgraded
         completion = self._parse(data)
+        self.record_usage(completion.usage)
         if completion.text.strip() or "response_format" not in payload:
             return completion
         # DeepSeek 文档明确：JSON Output 偶尔返回空 content。去掉 response_format 重试一次，
@@ -321,8 +321,10 @@ class ChatClient:
         plain = dict(payload)
         plain.pop("response_format", None)
         retry = self._parse(self._post(plain))
-        retry.attempts = completion.attempts + 1
-        return retry if retry.text.strip() else completion
+        self.record_usage(retry.usage)
+        result = retry if retry.text.strip() else completion
+        result.attempts = 2
+        return result
 
     def _downgrade(self, payload: dict[str, Any], exc: ApiError) -> dict[str, Any] | None:
         response_format = payload.get("response_format") or {}
