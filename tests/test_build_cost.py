@@ -146,6 +146,19 @@ def probe_windows(seconds=4.0, output=200, reasoning=0, metered=True):
     ]
 
 
+@pytest.mark.parametrize(
+    "start,seconds,expected",
+    [
+        (datetime(2026, 11, 9, 3, 59, 30, tzinfo=timezone.utc), 20, 0.0),
+        (datetime(2026, 11, 9, 3, 59, 30, tzinfo=timezone.utc), 40, 0.25),
+        (datetime(2026, 11, 9, 3, 55, tzinfo=timezone.utc), 360, 1 / 6),
+    ],
+)
+def test_off_peak_share_only_counts_time_during_the_build(start, seconds, expected):
+    price = build_cost.price_of(settings())
+    assert build_cost.off_peak_share(price, start, seconds) == pytest.approx(expected)
+
+
 def test_the_estimate_shows_only_what_is_known():
     args = settings()
     plan = {"distill_profile": 100, "distill_event": 2, "later": 22, "later_chars": 48000, "style": 0}
