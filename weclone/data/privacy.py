@@ -44,7 +44,6 @@ class PrivacyReport:
         self.pii_messages = 0
         self.blocked_messages = 0
         self.pii_entities: dict[str, int] = {}
-        self.blocked_words: dict[str, int] = {}
 
     def _chat(self, chat: str) -> ChatPrivacy:
         return self.chats.setdefault(chat, ChatPrivacy())
@@ -59,10 +58,9 @@ class PrivacyReport:
         for entity in entities:
             self.pii_entities[entity] = self.pii_entities.get(entity, 0) + 1
 
-    def blocked_removed(self, chat: str, word: str) -> None:
+    def blocked_removed(self, chat: str, word: str | None = None) -> None:
         self.blocked_messages += 1
         self._chat(chat).blocked_removed += 1
-        self.blocked_words[word] = self.blocked_words.get(word, 0) + 1
 
     def skipped(self, chat: str) -> None:
         if chat not in self.skipped_chats:
@@ -76,7 +74,6 @@ class PrivacyReport:
             "messages_removed_for_pii": self.pii_messages,
             "messages_removed_for_blocked_words": self.blocked_messages,
             "pii_entities": dict(sorted(self.pii_entities.items())),
-            "blocked_words": dict(sorted(self.blocked_words.items())),
             "chats": {name: counts.as_dict() for name, counts in sorted(self.chats.items())},
             "skipped_chats": sorted(self.skipped_chats),
         }

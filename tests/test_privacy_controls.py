@@ -29,6 +29,21 @@ def test_report_keeps_counts_and_entity_types_but_not_removed_text():
     assert data["chats"]["Alice"] == {"messages": 3, "pii_removed": 1, "blocked_removed": 1}
     assert data["skipped_chats"] == ["Bob"]
     assert data["training_entries"] == 1
+    # Removed text itself must never appear in the report, even as a key.
+    assert "blocked_words" not in data
+    assert "secret word" not in json.dumps(data)
+
+
+def test_blocked_removed_keeps_only_count():
+    report = PrivacyReport()
+    report.blocked_removed("Alice", "secret word")
+    report.blocked_removed("Alice", "secret word")
+    report.blocked_removed("Bob", "another word")
+    data = report.as_dict()
+    assert data["messages_removed_for_blocked_words"] == 3
+    assert data["chats"]["Alice"]["blocked_removed"] == 2
+    assert data["chats"]["Bob"]["blocked_removed"] == 1
+    assert "blocked_words" not in data
 
 
 def test_consent_manifest_accepts_a_list_or_an_object(tmp_path):
@@ -60,5 +75,5 @@ def test_chat_allowed_keeps_everything_without_a_manifest():
     assert not chat_allowed("Bob", {"Alice"})
 
 
-def test_only_the_consent_gate_asks_or_refuses():
+def test_consent_gate_raises_without_tty():
     assert issubclass(ConsentRequired, RuntimeError)

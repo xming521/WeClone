@@ -171,7 +171,7 @@ class DataProcessor:
             report = self.privacy_report.as_dict(datasets=len(qa_res))
             logger.success(f"Privacy preview: {self.privacy_report.summary()}")
             logger.success(
-                f"Would write {len(qa_res)} training entries; report: {json.dumps(report, ensure_ascii=False)}"
+                f"Would write {len(qa_res)} training entries; chats: {report.get('chats')}; pii_entities: {report.get('pii_entities')}"
             )
             return
 
@@ -680,7 +680,7 @@ class DataProcessor:
                 for blocked_word in self.blocked_words:
                     if blocked_word in msg_str:
                         indices_to_drop.append(df_index)
-                        self.privacy_report.blocked_removed(chat_name, blocked_word)
+                        self.privacy_report.blocked_removed(chat_name)
                         break
 
         df = df.drop(index=indices_to_drop)
