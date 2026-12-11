@@ -12,13 +12,6 @@ from weclone.core.PII.pii_detector import ChinesePIIDetector, PIIDetector
 from weclone.data import chat_csv
 from weclone.data.chat_parsers.telegram_parser import process_telegram_dataset
 from weclone.data.clean.strategies import LLMCleaningStrategy, OlineLLMCleaningStrategy
-from weclone.data.privacy import (
-    REPORT_NAME,
-    ConsentRequired,
-    PrivacyReport,
-    chat_allowed,
-    load_consent,
-)
 from weclone.data.models import (
     ChatMessage,
     CutMessage,
@@ -26,6 +19,13 @@ from weclone.data.models import (
     QaPair,
     cut_type_list,
     skip_type_list,
+)
+from weclone.data.privacy import (
+    REPORT_NAME,
+    ConsentRequired,
+    PrivacyReport,
+    chat_allowed,
+    load_consent,
 )
 from weclone.data.strategies import TimeWindowStrategy
 from weclone.data.utils import ImageToTextProcessor, check_image_file_exists
@@ -170,7 +170,9 @@ class DataProcessor:
             # A preview is safe to run unsupervised: no dataset is written and no model is called.
             report = self.privacy_report.as_dict(datasets=len(qa_res))
             logger.success(f"Privacy preview: {self.privacy_report.summary()}")
-            logger.success(f"Would write {len(qa_res)} training entries; report: {json.dumps(report, ensure_ascii=False)}")
+            logger.success(
+                f"Would write {len(qa_res)} training entries; report: {json.dumps(report, ensure_ascii=False)}"
+            )
             return
 
         if self.image_processor:
