@@ -3,6 +3,8 @@ import { ChevronRight, Info, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import type { RunVersion } from '../build/progress';
+import { SourceList } from '../build/SourceList';
+import { useSources } from '../build/useSources';
 import { PRIVACY_LEVELS } from '../data';
 import { confirm } from '../feedback/confirm';
 import { toast } from '../feedback/toast';
@@ -15,6 +17,7 @@ import { PageTopbar } from './PageTopbar';
 import '../summary/summary.css';
 import '../assistant/assistant.css';
 import './settings.css';
+import '../build/build.css';
 
 // Shape of GET /api/auth/status, served by weclone/server/auth.py.
 interface AuthStatus {
@@ -30,9 +33,9 @@ export interface RunInfo {
   /** Null when no run is open, as before the first build. */
   name: string | null;
   generated_at: string | null;
+  /** When a review or an edit was last saved, for any version: reviews belong to the portrait, not one build. */
   reviewed_at: string | null;
   style: boolean;
-  demo: boolean;
   version: string | null;
 }
 
@@ -70,6 +73,8 @@ export function SettingsApp() {
   const [status, setStatus] = useState<AuthStatus | null>(null);
   const [run, setRun] = useState<RunInfo | null>(null);
   const [versions, setVersions] = useState<RunVersion[]>([]);
+  // Read again when another portrait is shown, which may be built from other sources.
+  const sources = useSources(Boolean(run?.name), run?.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const theme = useTheme((state) => state.choice);
@@ -169,16 +174,14 @@ export function SettingsApp() {
         <Section
           title={t(($) => $.settings.run.title)}
           action={
-            run &&
-            !run.demo && (
+            run && (
               <a className="wc-btn wc-btn--sm" href="#/build">
                 {t(($) => $.settings.run.build)}
               </a>
             )
           }
         >
-          {run?.demo && <p className="summary-placeholder">{t(($) => $.settings.run.demo)}</p>}
-          {run && !run.demo && (
+          {run && (
             <VersionList
               versions={versions}
               busy={busy}
@@ -188,8 +191,29 @@ export function SettingsApp() {
           )}
         </Section>
 
-        {/* Second: what builds the next one. */}
-        <Section title={t(($) => $.settings.model.title)}>{run && <ModelSettings demo={run.demo} />}</Section>
+        {/* Second: what builds the next one, the data and the model reading it. */}
+        <Section title={t(($) => $.build.prepare.sources)}>
+          {sources.sources &&
+            (sources.sources.length ? (
+              <SourceList
+                sources={sources.sources}
+                profiled={Boolean(run?.name)}
+                disabled={sources.removing !== null}
+                onDelete={(source) => void sources.remove(source)}
+              />
+            ) : (
+              <p className="summary-placeholder">{t(($) => $.settings.sources.empty)}</p>
+            ))}
+          {sources.error && (
+            <div className="summary-error" role="alert">
+              <span>{sources.error}</span>
+              <button className="wc-btn wc-btn--ghost wc-btn--sm" type="button" onClick={() => sources.setError('')}>
+                {t(($) => $.common.dismiss)}
+              </button>
+            </div>
+          )}
+        </Section>
+        <Section title={t(($) => $.settings.model.title)}>{run && <ModelSettings />}</Section>
 
         <Section title={t(($) => $.settings.appearance.title)}>
           <Row label={t(($) => $.settings.appearance.theme)} hint={t(($) => $.settings.appearance.themeHint)}>
@@ -273,7 +297,6 @@ export function SettingsApp() {
                       type="button"
                       role="radio"
                       aria-checked={status.session_seconds === seconds}
-                      disabled={status.demo_password !== null}
                       onClick={() => status.session_seconds !== seconds && void setSession(seconds)}
                     >
                       {formatDuration(seconds)}
@@ -331,10 +354,6 @@ function VersionList({
             <span className="settings-row__hint">
               {[
                 version.purpose && t(($) => $.build.purposes[version.purpose!].label),
-                version.complete &&
-                  (version.reviewed_at
-                    ? t(($) => $.settings.run.reviewedAt, { time: formatTime(version.reviewed_at) ?? '' })
-                    : t(($) => $.settings.run.notReviewed)),
                 version.style && t(($) => $.settings.run.withStyle),
               ]
                 .filter(Boolean)

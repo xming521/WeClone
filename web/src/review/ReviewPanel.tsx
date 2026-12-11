@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { collectFacts, filterPrivacy, sortFacts } from '../data';
+import { collectFacts, filterPrivacy, hasNewFacts, sortFacts } from '../data';
 import type { ProfileFact, ReviewStatus } from '../data';
 import { confirm } from '../feedback/confirm';
 import { isTyping } from '../feedback/keys';
@@ -23,15 +23,19 @@ export function ReviewPanel() {
   const sort = useProfileStore((state) => state.sort);
   const setSort = useProfileStore((state) => state.setSort);
   const sources = useProfileStore((state) => state.input?.sources);
+  const showNew = useProfileStore((state) => hasNewFacts(state.input?.facts ?? []) || state.view === 'new');
   const scoped = collectFacts(viewModel, selectedId);
   const facts = sortFacts(filterPrivacy(scoped, privacy), sort, sources);
   const all = collectFacts(fullModel, selectedId);
-  const counts = { pending: 0, approved: 0, rejected: 0 };
-  all.forEach((fact) => counts[fact.status]++);
+  const counts = { pending: 0, approved: 0, rejected: 0, new: 0 };
+  all.forEach((fact) => {
+    counts[fact.status]++;
+    if (fact.change === 'new') counts.new++;
+  });
   return (
     <section className="detail-section review-list">
       <div className="review-list-toolbar">
-        <ReviewFilter value={view} counts={{ all: all.length, ...counts }} onChange={setView} />
+        <ReviewFilter value={view} counts={{ all: all.length, ...counts }} showNew={showNew} onChange={setView} />
         <SortSelect value={sort} onChange={setSort} />
         {/* The status filter shows its own count; this one tells what the privacy filter leaves of it. */}
         {facts.length < scoped.length && <span>{t(($) => $.review.list.count, { count: facts.length })}</span>}

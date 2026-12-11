@@ -2,7 +2,7 @@
 request over every fact of the review store that is not rejected.
 
 Implicit facts are conclusions of the same kind as profile facts. Insights summarise what kind of person B is, at most
-insight_limit of them for the number of facts. Each keeps the review ids of the facts it rests on and the strictest
+insight_limit of them for the number of facts. Each keeps the fact keys of the facts it rests on and the strictest
 sensitivity among them, unknown when one of them has none. The result goes next to the profile as deep_insights.json.
 """
 
@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from weclone.data.agent.organize_memories import LLMTasks, save
+from weclone.data.agent.profile_pipeline import PROFILE_FILE
 from weclone.prompts.deep_insights import INSIGHTS_SCHEMA, LISTS, insight_limit, insights_prompt
 from weclone.prompts.memory_organization import SENSITIVITY_LEVELS
 from weclone.server.profile_review import ReviewStore
@@ -90,9 +91,10 @@ def insights_runner(max_context_tokens: int | None) -> LLMTasks:
     )
 
 
-def build_insights(directory: Path, max_context_tokens: int | None = None) -> dict:
-    """Write deep_insights.json for the profile in `directory`, a run's profile_hierarchy directory, and return it."""
-    store = ReviewStore(directory / "profile_review.sqlite3", directory / "profile_hierarchy.json")
+def build_insights(run: Path, max_context_tokens: int | None = None) -> dict:
+    """Write deep_insights.json next to the run's profile, from the profile as the owner has decided it, and return
+    it."""
+    store = ReviewStore(run)
     groups, numbered = profile_input(store.profile())
     if not numbered:
         raise ValueError("画像里没有可用的事实")
@@ -116,5 +118,5 @@ def build_insights(directory: Path, max_context_tokens: int | None = None) -> di
         "generated_at": datetime.now(timezone.utc).isoformat(),
         **{name: [resolve(row) for row in answer[name]] for name in LISTS},
     }
-    save(directory / OUTPUT_NAME, result)
+    save((run / PROFILE_FILE).parent / OUTPUT_NAME, result)
     return result

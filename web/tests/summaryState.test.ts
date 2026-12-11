@@ -10,6 +10,7 @@ const summary: DomainSummary = {
   status: 'pending',
   version: 1,
   stale: false,
+  suggestion: null,
 };
 
 function domain(facts: number, row: Partial<DomainSummary> | null): SummaryDomain {

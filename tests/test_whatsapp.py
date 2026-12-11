@@ -4,11 +4,10 @@ from datetime import datetime
 import pandas as pd
 import pytest
 
-from weclone.data import chat_csv
+from weclone.data import chat_csv, sources
 from weclone.data.agent import chat_snapshot
 from weclone.data.chat_parsers import whatsapp
 from weclone.data.chat_parsers.whatsapp import backup, vcard
-from weclone.utils.config_models import MakeDatasetArgs
 
 LRM = "‎"
 
@@ -275,9 +274,9 @@ def test_contacts_named_alike_stay_apart_and_a_chat_in_two_backups_is_one(tmp_pa
 
 def test_written_chats_are_read_as_chats_in_the_generic_csv_format(tmp_path):
     imported = whatsapp.read(files(tmp_path, {"与陈默的 WhatsApp 聊天/与陈默的 WhatsApp 聊天.txt": ANDROID}))
-    [folder] = chat_csv.write_chats(imported.chats, tmp_path / "out", whatsapp.CSV_NAME)
+    [folder] = chat_csv.write_chats(imported.chats, sources.SOURCES_DIR / "1_whatsapp", whatsapp.CSV_NAME)
     assert folder.name == "陈默"
-    chats = chat_snapshot.read_chats(MakeDatasetArgs(platform="chat", csv_folder=str(tmp_path / "out")))
+    chats = chat_snapshot.read_chats([{"id": "1_whatsapp", "type": "whatsapp"}])
     [chat] = chats.values()
     assert chat["chat_with"] == "陈默"
     messages = pd.concat(chat["rows"])

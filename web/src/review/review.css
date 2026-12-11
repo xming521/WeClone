@@ -97,6 +97,12 @@
   margin-bottom: var(--space-3);
 }
 
+/* A name too long to share its line with the badges puts them on the next one, rather than breaking letter by letter. */
+.fact-card .wc-memory__head {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
 .fact-card .wc-memory__head .wc-check {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -104,6 +110,41 @@
 
 .fact-card .wc-memory__head > :not(.wc-check) {
   flex: none;
+}
+
+/* Reviewed before and changed by a build since, so back to pending. */
+.fact-outdated {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: var(--radius-badge);
+  background: var(--you-tint);
+  color: var(--you-ink);
+  font: 500 11.5px/1 var(--font-sans);
+  white-space: nowrap;
+}
+
+/* What the build says now under the owner's edit, and the button that takes it. */
+.fact-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--well);
+}
+
+.fact-suggestion p {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--text-caption);
+  overflow-wrap: anywhere;
 }
 
 .fact-meta {

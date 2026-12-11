@@ -9,6 +9,9 @@ export interface DomainSummary {
   status: SummaryStatus;
   version: number;
   stale: boolean;
+  /** A summary generated from changed facts, beside the one the owner wrote, until the owner takes it or decides on
+   * their own. */
+  suggestion: { title: string; summary: string } | null;
 }
 
 export interface SummaryDomain {

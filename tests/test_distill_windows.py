@@ -14,6 +14,7 @@ from weclone.data.agent.distill_windows import (
     render_sample,
     sample_cache_key,
     split_window_response,
+    window_prompt,
 )
 from weclone.data.agent.llm_cache import LLMCache
 from weclone.prompts.distill_memory import build_window_extract_prompt
@@ -40,11 +41,9 @@ def result(sid, task):
 
 
 def response(ids, task):
-    return LLMResponse(
-        ok=True,
-        parsed_json={"results": [result(sid, task) for sid in reversed(ids)]},
-        metadata={"usage": {"input_tokens": 100}},
-    )
+    """An answer to the window of these samples, naming each by its place in the window, as the prompt numbers it."""
+    rows = [{**result(sid, task), "sample_id": str(place)} for place, sid in enumerate(ids, 1)]
+    return LLMResponse(ok=True, parsed_json={"results": rows[::-1]}, metadata={"usage": {"input_tokens": 100}})
 
 
 def test_window_limits_recency_and_oversized_singletons():
@@ -84,9 +83,19 @@ def test_window_prompt_fills_placeholders(recent):
 
 
 @pytest.mark.parametrize("task", ["state", "event"])
-def test_sample_ids_copied_with_their_header_are_accepted(task):
-    samples = [sample(1), sample(2)]
-    assert set(split_window_response(response(["#1", "2"], task), samples, task)) == {"1", "2"}
+def test_samples_are_numbered_by_place_and_answers_name_them_back(task):
+    samples = [sample(5), sample(7)]
+    prompt = window_prompt(samples, task=task, target_role="assistant")
+    assert "#1\n" in prompt and "#2\n" in prompt and "#5" not in prompt and "#7" not in prompt
+    # Named as written, by its header line, or as a number.
+    for names in (["1", "2"], ["#1", 2]):
+        r = response(["5", "7"], task)
+        for row, name in zip(r.parsed_json["results"][::-1], names):
+            row["sample_id"] = name
+        parsed = split_window_response(r, samples, task)
+        assert set(parsed) == {"5", "7"}
+    [memory] = parsed["5"]["memories" if task == "state" else "surface_events"]
+    assert memory["content" if task == "state" else "surface_event"].endswith(" 5")
 
 
 @pytest.mark.parametrize(
@@ -202,6 +211,25 @@ def test_cache_key_leaves_out_position_and_follows_rules_and_text():
     # Neither task sees the chat time.
     assert key(item) == key({**item, "time": "2025-02-01"})
     assert key(item, task="event") == key({**item, "time": "2025-02-01"}, task="event")
+
+
+def test_a_session_keeps_its_answer_when_its_place_in_a_window_changes(tmp_path):
+    source = tmp_path / "input.json"
+    items = chats(3)
+    source.write_text(json.dumps(items))
+    client = FakeClient(lambda request: response(request.metadata["sample_ids"], "state"))
+    options = file_options(tmp_path, client, batch_size=30)
+    assert distill_profile.process_file(source, **options).pending == 3
+    output = distill_profile.output_path_for(options["output_dir"], source, "state")
+    before = json.loads(output.read_text())
+    # A new session read first moves the others to other places in their window; their answers stay cached.
+    new = {**items[0], "id": "new", "messages": [{"role": "assistant", "content": "新会话" * 5}]}
+    source.write_text(json.dumps([new, *items]))
+    client.sent.clear()
+    assert distill_profile.process_file(source, **options).pending == 1
+    [request] = client.sent
+    assert request.metadata["sample_ids"] == ["new"] and "#1\n" in request.messages[0]["content"]
+    assert json.loads(output.read_text())[1:] == before
 
 
 @pytest.mark.parametrize("task,module", [("state", distill_profile), ("event", distill_event)])
@@ -321,6 +349,6 @@ def test_dry_run_counts_pending_and_previews_a_whole_window_without_writes(tmp_p
     options = file_options(tmp_path, client, model="fixture", batch_size=30, dry_run=True)
     assert module.process_file(source, **options) == FileStats(cached=0, pending=5, windows=2)
     preview = capsys.readouterr().out
-    assert "#0\n" in preview and "#3\n" in preview and "#4\n" not in preview
+    assert "#1\n" in preview and "#4\n" in preview and "#5\n" not in preview
     assert not client.sent
     assert not options["output_dir"].exists() and not (tmp_path / "cache.sqlite").exists()

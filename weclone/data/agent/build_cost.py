@@ -36,7 +36,8 @@ PROBE_WINDOWS = 5  # per task
 PROBES_NAME = "usage_probes.json"
 # Organize, hierarchy and summaries against extraction, measured on two builds of the same chats: their requests and
 # prompt characters per extraction request and prompt character, the answer tokens of one of their requests, and its
-# time per extraction request's.
+# time per extraction request's. An update redoes about what its new extraction touches, so it scales by the
+# extraction still to send; a build from scratch, by all of it.
 LATER_REQUESTS = 0.11
 LATER_CHARS = 0.24
 LATER_ANSWER_TOKENS = 950
@@ -108,13 +109,16 @@ def save_probe(args: SimpleNamespace, probe: dict) -> None:
     temporary.replace(path)
 
 
-def chats_of_config(config_path: Path, chats_folder: Path | None) -> list[list[dict]]:
-    """Each chat's items as the build's snapshot would write them, cut in memory."""
+def chats_of_sources() -> list[list[dict]]:
+    """Each contact's items as the build's snapshot of every source would write them, cut in memory."""
+    from weclone.data import sources
     from weclone.data.agent import chat_snapshot
-    from weclone.data.agent.profile_pipeline import load_chat_args
 
-    contacts = chat_snapshot.contact_sessions(load_chat_args(config_path, chats_folder))
-    return [chat_snapshot.session_items(kept, chat_with, None) for chat_with, kept, _ in contacts.values()]
+    contacts = chat_snapshot.contact_sessions(sources.list_sources())
+    return [
+        chat_snapshot.session_items(key, kept, chat_with, None)
+        for key, (chat_with, kept, _) in contacts.items()
+    ]
 
 
 def chats_of_snapshot(people_dir: Path) -> list[list[dict]]:
@@ -141,15 +145,23 @@ def style_requests(config_path: Path, sessions: int) -> int:
     return streams * math.ceil(min(style.llm_samples, sessions) / style.llm_batch_size)
 
 
+def from_scratch(reorganize: bool) -> bool:
+    """Whether a build organizes from scratch: asked to, or with no previous version to update."""
+    from weclone.data.agent.profile_pipeline import shown_run
+
+    return reorganize or shown_run() is None
+
+
 def count(
-    chats: list[list[dict]], args: SimpleNamespace, purpose: str
+    chats: list[list[dict]], args: SimpleNamespace, purpose: str, whole: bool = False
 ) -> tuple[dict, dict[str, list[list[ChatSample]]]]:
     """The requests of each stage, and the extraction windows still to send, by task. Windows answered already are
-    not requests."""
+    not requests. The later stages scale by the windows still to send, or by all of them when `whole`, for a build
+    that organizes from scratch."""
     cache = LLMCache()
     plan: dict[str, Any] = {}
     pending: dict[str, list[list[ChatSample]]] = {}
-    all_requests = all_chars = 0
+    later_requests = later_chars = 0
     for task, stage in TASKS.items():
         pending[task] = []
         for items in chats:
@@ -164,16 +176,20 @@ def count(
                 max_content_chars=args.max_content_chars,
             )
             pending[task] += found.windows
-            every = group_samples(
-                found.samples,
-                max_samples=args.max_samples_per_window,
-                max_content_chars=args.max_content_chars,
+            scaled = (
+                group_samples(
+                    found.samples,
+                    max_samples=args.max_samples_per_window,
+                    max_content_chars=args.max_content_chars,
+                )
+                if whole
+                else found.windows
             )
-            all_requests += len(every)
-            all_chars += sum(len(window_prompt(w, task=task, target_role=args.target_role)) for w in every)
+            later_requests += len(scaled)
+            later_chars += sum(len(window_prompt(w, task=task, target_role=args.target_role)) for w in scaled)
         plan[stage] = len(pending[task])
-    plan["later"] = round(all_requests * LATER_REQUESTS)
-    plan["later_chars"] = round(all_chars * LATER_CHARS)
+    plan["later"] = round(later_requests * LATER_REQUESTS)
+    plan["later_chars"] = round(later_chars * LATER_CHARS)
     sessions = sum(len(items) for items in chats)
     plan["style"] = style_requests(args.config_path, sessions) if purpose == "clone" else 0
     return plan, pending
@@ -274,10 +290,10 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
     return result
 
 
-def estimate(config_path: Path, purpose: str, chats_folder: Path | None = None) -> dict:
-    """The estimate of a build of the configured or uploaded chats, before its snapshot exists."""
+def estimate(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
+    """The estimate of a build of every source, before its snapshot exists."""
     args = llm_settings(config_path)
-    plan, _ = count(chats_of_config(config_path, chats_folder), args, purpose)
+    plan, _ = count(chats_of_sources(), args, purpose, from_scratch(reorganize))
     return describe(plan, saved_probe(args), args)
 
 
@@ -301,13 +317,13 @@ def _window(task: str, request, outcome) -> dict:
     }
 
 
-def probe(config_path: Path, purpose: str, chats_folder: Path | None = None) -> dict:
+def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
     """Sends PROBE_WINDOWS random windows of each task that have no answer yet, as the build sends them, and returns
     the estimate with what they used. Raises RuntimeError when no window got an answer."""
     from weclone.core.inference.llm_client import RetryPolicy, build_llm_client, generate_each
 
     args = llm_settings(config_path)
-    plan, pending = count(chats_of_config(config_path, chats_folder), args, purpose)
+    plan, pending = count(chats_of_sources(), args, purpose, from_scratch(reorganize))
     chosen = {
         task: random.sample(windows, min(PROBE_WINDOWS, len(windows))) for task, windows in pending.items()
     }

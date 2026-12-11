@@ -271,7 +271,6 @@ export default interface Resources {
           "key": "API Key 无效或无权限。请检查模型服务的 Key，测试连接通过后重新构建。",
           "other": "最近几分钟发给模型服务的请求全部失败，构建已停止。请在服务恢复或检查模型服务设置后重新构建，已完成的请求不会重复计费。"
         },
-        "reviewsStay": "当前画像的审核记录保留在旧版本中。打开新画像后，可在<a>设置</a>页的「画像版本」中切回。",
         "spentCost": "已花费约 {{amount}}。",
         "spentTokens": "已用 {{tokens}}。",
         "stoppedAt": "停止于「{{stage}}」",
@@ -301,7 +300,6 @@ export default interface Resources {
         "backendChoiceHint": "保存后用于之后的所有构建。并发、超时等其他选项在<a>设置</a>页的模型服务中",
         "backendHint": "在<a>设置</a>页的模型服务中更改",
         "chatCount": "{{count}} 个聊天",
-        "chats": "聊天记录",
         "checking": "正在检查",
         "confirm": "确认并开始",
         "consent": "我有权处理这些聊天，并同意发送给上方的模型服务（服务商可能留存内容）",
@@ -317,9 +315,13 @@ export default interface Resources {
         "purpose": "选择用途",
         "purposeHint": "之后可随时构建另一种",
         "recheck": "重新检查",
+        "reorganize": "重新划分板块",
+        "reorganizeHint": "所有记忆重新整理，审核过的记忆多数要再看一遍",
+        "sources": "数据来源",
         "start": "开始构建",
         "startNeeds": "待完成：{{needs}}",
-        "tuningInvalid": "并发、超时等选项有误，请在<a>设置</a>页的模型服务中修改"
+        "tuningInvalid": "并发、超时等选项有误，请在<a>设置</a>页的模型服务中修改",
+        "update": "更新画像"
       },
       "problems": {
         "api_config_missing": "API 的接口地址、Key 或模型未填写，请在上方填写后保存",
@@ -328,8 +330,7 @@ export default interface Resources {
         "codex_logged_out": "Codex CLI 未登录，请在终端中登录后重新检查",
         "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
         "config_invalid": "设置文件有误，请按错误详情修改后重新检查",
-        "style_deps_missing": "AI 分身需要先安装语言风格组件，安装方法见<a>文档</a>",
-        "telegram_id_missing": "读取 Telegram 聊天记录需要你的 Telegram 用户 ID，填写方法见<a>文档</a>"
+        "style_deps_missing": "AI 分身需要先安装语言风格组件，安装方法见<a>文档</a>"
       },
       "purposes": {
         "assistant": {
@@ -395,6 +396,16 @@ export default interface Resources {
         "state": "构建中",
         "step": "第 {{step}} 步，共 {{steps}} 步"
       },
+      "sources": {
+        "confirmDelete": "这个来源的 {{count}} 个聊天将从本机删除，且无法恢复。",
+        "confirmDeleteTitle": "删除这个来源？",
+        "confirmDeleteUpdate": "更新画像后，只来自这些聊天的记忆也会去掉。",
+        "delete": "删除来源",
+        "demo": "演示数据",
+        "imported": "{{date}} 导入",
+        "months": "{{from}}至{{to}}",
+        "notInProfile": "未加入画像"
+      },
       "stageStates": {
         "cancelled": "已取消",
         "failed": "失败",
@@ -435,20 +446,17 @@ export default interface Resources {
           "csv": {
             "drop": "将聊天文件夹或 zip 拖到此处",
             "hint": "每个聊天一个文件夹，以聊天对象命名，里面放 CSV；其他平台的聊天可以先转换成这种格式。<a>格式说明</a>",
-            "name": "通用 CSV",
-            "replace": "拖到此处替换已上传的 CSV 聊天"
+            "name": "通用 CSV"
           },
           "telegram": {
             "drop": "将 Telegram 导出的文件夹拖到此处",
             "hint": "用 Telegram 桌面版导出，格式选 JSON，单个聊天或整个账号都可以。<a>如何导出</a>",
-            "name": "Telegram",
-            "replace": "拖到此处替换已上传的 Telegram 聊天"
+            "name": "Telegram"
           },
           "whatsapp": {
             "drop": "将 WhatsApp 聊天拖到此处",
             "hint": "单个聊天导出的 zip 或 txt，或 Android 备份 msgstore.db.crypt15，可附上通讯录 .vcf。<a>如何导出</a>",
-            "name": "WhatsApp",
-            "replace": "拖到此处替换已上传的 WhatsApp 聊天"
+            "name": "WhatsApp"
           }
         },
         "sourceLabel": "聊天来源"
@@ -488,8 +496,7 @@ export default interface Resources {
     },
     "docs": {
       "botServer": "https://docs.weclone.love/zh/docs/chatbot/bot-token#启动服务",
-      "styleDeps": "https://docs.weclone.love/zh/docs/deploy/environment#语言风格依赖",
-      "telegram": "https://docs.weclone.love/zh/docs/deploy/export-chat-history#telegram"
+      "styleDeps": "https://docs.weclone.love/zh/docs/deploy/environment#语言风格依赖"
     },
     "editor": {
       "addTitle": "新增记忆",
@@ -517,11 +524,7 @@ export default interface Resources {
       "chat_missing": "找不到这段原始聊天，聊天记录可能已被移动、删除或修改",
       "chat_unavailable": "这条来源未记录在聊天中的位置，无法查看原文",
       "consent_required": "请先勾选同意把聊天内容发送给模型服务",
-      "demo_build_disabled": "演示模式下无法构建画像",
-      "demo_data_fixed": "演示模式下无法上传聊天记录",
       "demo_password_fixed": "演示模式的密码固定，无法修改",
-      "demo_runs_fixed": "演示模式只有一份画像",
-      "demo_settings_fixed": "演示模式下无法修改此设置",
       "duplicate_domains": "批量操作不能包含重复板块",
       "duplicate_facts": "批量操作不能包含重复的记忆",
       "estimate_failed": "估算失败，请检查聊天记录和模型设置后重试",
@@ -557,7 +560,9 @@ export default interface Resources {
       "telegram_unreadable": "无法读取这些 Telegram 记录，请确认导出时格式选的是 JSON",
       "too_many_attempts": "尝试次数过多，请一分钟后再试",
       "unlock_required": "请重新输入密码解锁",
+      "upload_csv_invalid": "无法读取「{{name}}」里的 CSV，请检查列名和时间格式",
       "upload_duplicate_chat": "上传的文件中有两个同名的聊天文件夹",
+      "upload_mixed_sources": "这些文件来自不同的聊天来源，请每次只上传一种来源的文件",
       "upload_no_chats": "未找到聊天：每个聊天应为一个包含 CSV 的文件夹，以聊天对象命名",
       "upload_not_found": "本次上传已结束，请重新选择文件",
       "upload_path_invalid": "上传的文件名无效，请重新选择文件夹或 zip",
@@ -662,8 +667,12 @@ export default interface Resources {
         "manual": "手动添加",
         "noContent": "来源正文不可用",
         "noTime": "未标注时间",
+        "outdated": "有变化",
         "select": "选择 {{attr}}",
         "source": "来源 {{n}}",
+        "suggestion": "新内容：{{value}}",
+        "suggestionAttr": "新内容：{{attr}} · {{value}}",
+        "takeSuggestion": "改用新内容",
         "unreview": "移回待审核",
         "viewChat": "查看原文",
         "viewChatLabel": "查看{{label}}的原始聊天记录"
@@ -715,6 +724,7 @@ export default interface Resources {
       "status": {
         "all": "全部",
         "approved": "已采纳",
+        "new": "本次新增",
         "pending": "待审核",
         "rejected": "未采纳"
       },
@@ -760,7 +770,6 @@ export default interface Resources {
         "codexEffortHint": "强度越高，思考越久，回复越慢",
         "context": "上下文长度",
         "contextHint": "模型单次可读取的 Token 数，不填按 128000 计算。测试连接时，如接口提供此值会自动填入",
-        "demo": "演示模式不读取本机的模型服务设置。",
         "effort": "思考强度",
         "effortHint": "可选值以服务商文档为准，不填则使用服务默认值",
         "extraBody": "额外请求参数",
@@ -825,7 +834,7 @@ export default interface Resources {
       },
       "run": {
         "build": "构建新画像",
-        "confirmDelete": "{{time}} 生成的画像、审核记录和总结将从本机删除，且无法恢复。",
+        "confirmDelete": "{{time}} 生成的画像将从本机删除，且无法恢复。审核记录不受影响。",
         "confirmDeleteBuild": "{{time}} 开始的构建未生成画像，其聊天副本和未完成的结果将从本机删除，且无法恢复。",
         "confirmDeleteBuildTitle": "删除此次构建？",
         "confirmDeleteTitle": "删除此画像版本？",
@@ -834,13 +843,10 @@ export default interface Resources {
         "deleteBuild": "删除此次构建",
         "deleted": "已删除 {{time}} 生成的画像版本",
         "deletedBuild": "已删除 {{time}} 开始的构建",
-        "demo": "演示数据（合成，退出后删除）",
         "empty": "暂无画像。",
         "footnote": "生成于 {{date}}",
         "none": "未知",
-        "notReviewed": "未审核",
         "progress": "查看进度",
-        "reviewedAt": "最近审核 {{time}}",
         "separator": " · ",
         "switch": "切换",
         "switched": "已切换到 {{time}} 生成的画像",
@@ -860,6 +866,9 @@ export default interface Resources {
         "hintEncrypted": "对之后的登录生效。登录期间数据保持解锁，时间越长风险越大。",
         "saved": "登录有效期已改为 {{duration}}，下次登录生效",
         "title": "登录有效期"
+      },
+      "sources": {
+        "empty": "暂无数据来源。"
       },
       "title": "设置"
     },
@@ -1068,6 +1077,8 @@ export default interface Resources {
         "reject": "不导出",
         "restore": "恢复",
         "stale": "画像已变更，或 WeClone 更新了总结写法，此段已停止导出，请重新生成后再确认。",
+        "suggestion": "新总结：{{title}} · {{summary}}",
+        "takeSuggestion": "改用新总结",
         "unapprove": "撤回确认"
       },
       "counts": "已确认 {{approved}} · 待确认 {{pending}} · 需生成 {{due}} · 不导出 {{rejected}}",

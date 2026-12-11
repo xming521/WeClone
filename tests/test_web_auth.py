@@ -3,6 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.profile_data import write_run
 from weclone.server.profile_review import create_app
 
 HEADERS = {"X-WeClone-Request": "1"}
@@ -11,9 +12,8 @@ HEADERS = {"X-WeClone-Request": "1"}
 @pytest.fixture
 def web(tmp_path, storage):
     storage()
-    source = tmp_path / "input.json"
-    source.write_text('{"domains":[],"dimensions":[],"facts":[],"sources":{}}')
-    return TestClient(create_app(tmp_path / "profile.sqlite3", source, tmp_path / "web"))
+    run = write_run(tmp_path / "run", {"domains": [], "dimensions": [], "facts": [], "sources": {}})
+    return TestClient(create_app(run, tmp_path / "web"))
 
 
 @pytest.mark.parametrize("method,path", [("GET", "/api/profile"), ("POST", "/api/facts")])

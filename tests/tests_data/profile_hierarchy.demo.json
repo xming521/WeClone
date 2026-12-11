@@ -1,4 +1,5 @@
 {
+  "format": 2,
   "_demo": {
     "synthetic": true,
     "purpose": "前端开发与对外演示数据，人物、公司、事实、日期与对话均为虚构；书影音、工具、城市与公共地点是真实的。",
@@ -5802,7 +5803,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "57d31bd8-fc96-572a-8324-7af2f752a62a",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5817,7 +5820,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "85410c27-7a0b-517a-adb6-023363c8ca3f",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5833,7 +5838,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "616aeeb4-442d-5076-9967-4dc92e5a26a7",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5849,7 +5856,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "2221ab8e-2511-512b-835f-d0b94330c089",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5866,7 +5875,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "672c50d0-f84f-58d9-a696-3b8e12a0c149",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5888,7 +5899,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "c772807c-5979-5669-8bbd-c5287e7ea089",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5904,7 +5917,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "05d36d68-86ac-5c13-a154-27d259f562cc",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5921,7 +5936,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.6667,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "494e7d08-eb67-52f5-a7a3-46b85edf897e",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5942,7 +5959,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2857,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "42b8b0c2-3be5-5c15-8764-65c439ff00c3",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5962,7 +5981,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "7bed7b91-d94d-5cea-9274-df66969074cd",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -5985,7 +6006,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "28843355-0ac5-56ae-957c-321b34680bb8",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6034,7 +6057,9 @@
       "support_count": 35,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.7714,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "975740d8-0219-5f20-863d-8fd4379817ce",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6060,7 +6085,9 @@
       "support_count": 12,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "efaefa1f-fb66-55ea-947b-a48ffb15f7ef",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6079,7 +6106,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "17141508-4aaa-5f96-853a-e918ddab0838",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6097,7 +6126,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "bd852cef-bc55-5db6-a3f1-18cc4574f83a",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6118,7 +6149,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2857,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "692dc590-49b0-5226-9803-11c93afcb2cb",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6134,7 +6167,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "cb54b435-35f2-5388-a7e1-4af484af4e0e",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6149,7 +6184,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "19f41093-e7cd-5cbb-972f-f2d8ad0faaae",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6164,7 +6201,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "f74b8561-9096-5139-8fda-84fb2fb74439",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6181,7 +6220,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "563e459e-a3d1-5bc2-a4f4-33f2cea5d9b7",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6198,7 +6239,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "e0603a7c-f209-5622-946e-57177f7d0a39",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -6216,7 +6259,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "66a60e8b-332c-50a2-a894-5b63b61979b2",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6235,7 +6280,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.2,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "d766a050-ffba-5247-9cb9-c9558e742730",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6254,7 +6301,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.2,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "a4160af6-8db9-5755-964a-9cd7c990e048",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6273,7 +6322,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.2,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "076e27fa-dab4-5e9a-b6d2-bc389c89154c",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6292,7 +6343,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "2ff7a768-e554-500c-98bb-5a9b3e6f499e",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6308,7 +6361,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "cd24555a-4f0b-5c10-ae60-941d1ed40e98",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6338,7 +6393,9 @@
       "support_count": 16,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.625,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "d170ddcd-7a1e-5908-9d24-fee98ed0731b",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6354,7 +6411,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "7b70dfd9-6276-5988-b87a-af0bca82ac71",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6369,7 +6428,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "be879012-4b51-5c41-a250-9e455cd8ec4d",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6398,7 +6459,9 @@
       "support_count": 15,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.9333,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "4ffdaff2-45b5-5f28-ab23-a5d4e83669ae",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6414,7 +6477,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "21a9bf91-c350-5449-a55f-8c9e5e1290c3",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6429,7 +6494,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "290eeaba-26c3-530a-9838-5961504d95d0",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6464,7 +6531,9 @@
       "support_count": 21,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0952,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "a4fdb977-8b08-541e-ba5f-34f50f53ed94",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6480,7 +6549,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "61dcbe02-0814-5416-9cfe-aebf9f46ede8",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6510,7 +6581,9 @@
       "support_count": 16,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "77d0481f-5a5a-5391-88f9-2bcdb065b0e0",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6530,7 +6603,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "a004c7a6-97e9-5d6c-a46f-2cacc347d851",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6546,7 +6621,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "8257314e-2a51-54c2-9edf-a85a991db6aa",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6563,7 +6640,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6667,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "b7526813-4c20-5d8c-b1ce-bf9f5a86da99",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6580,7 +6659,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "d52ec588-0905-539a-97c6-2d9f10b024fc",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6607,7 +6688,9 @@
       "support_count": 13,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.1538,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "e42a34ed-2c2f-5d07-a48b-307687fe8144",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6629,7 +6712,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.625,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "f0faf61f-9265-5381-b089-a1173bf0d8bb",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6650,7 +6735,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.1429,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "e52aa0ee-d3ff-5391-a5ef-9fdcd8813cdc",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6679,7 +6766,9 @@
       "support_count": 15,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "2195a416-ef5f-52a9-9b7c-4e27d59e174b",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6709,7 +6798,9 @@
       "support_count": 16,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0625,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "98da9c39-fd57-597a-8449-548d8b7bbf45",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6735,7 +6826,9 @@
       "support_count": 12,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.8333,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "87192081-fd13-5658-8646-3e08cd2326c4",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6751,7 +6844,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "66cda9d8-42cf-5b8a-8bcd-fb3c00db60e2",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6780,7 +6875,9 @@
       "support_count": 15,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.8,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "915006bf-fa96-5d28-b2c5-240a9ab69703",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6795,7 +6892,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "d3b9d70a-2a63-5b38-a515-f92710175d67",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6811,7 +6910,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "0cf6dff8-21a9-5e34-9c3f-c11c6f54b0d3",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6826,7 +6927,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "8a003089-a095-5f7e-a918-002a11cdc6c4",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6844,7 +6947,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "8ad25e52-4f84-5cfb-ac14-84e6d6d0ecb1",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6860,7 +6965,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "41ac6c5f-cfb0-592b-ad50-dfdaba1cf46d",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6876,7 +6983,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "ebda6a69-6d4b-59f2-a0ba-ac26a5e8925b",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6892,7 +7001,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "8cdd78dd-6de5-5334-838f-5c119eb76009",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6911,7 +7022,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "76b91f7f-2aed-50a4-9814-8d0e90c4448b",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6928,7 +7041,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "51f5159f-7ee5-5c0f-917d-5d348889c41f",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6943,7 +7058,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "b94578c0-7cbc-5bf7-a92f-2d7c188af9e5",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6959,7 +7076,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "08d16b5c-d5d5-5b9e-a757-0172551b6d5c",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6975,7 +7094,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "92da2b93-e9b9-5226-8d97-fc83778dc478",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -6991,7 +7112,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "83c30803-2016-5e4e-ada4-83fcbb02e132",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7007,7 +7130,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "83e5f2da-4918-509d-99e4-74c7415c6a10",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7022,7 +7147,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "f6abc914-0e27-5842-9e4e-92f4db85581a",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7038,7 +7165,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "b89b4c77-27ae-5038-8e21-92becd601142",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7053,7 +7182,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "a151f1e9-4789-5886-a544-20954726fae7",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7071,7 +7202,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "c70a2fdd-3627-5040-b8d0-2f04cea6d657",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7088,7 +7221,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "18c886a7-64c5-526c-8d18-e91313b8605c",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7104,7 +7239,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "d4cc614e-8b40-555a-92c4-1fae58efb95e",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7119,7 +7256,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "08442b09-14bb-57e9-9c10-be86f4d7caaf",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7134,7 +7273,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "01d91526-3d76-5371-be93-5119f09b17dd",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -7150,7 +7291,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "6be5e867-2430-5b2d-a795-47ed52042218",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7182,7 +7325,9 @@
       "support_count": 18,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.7222,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "ba669ce4-1ec3-5d5e-a613-ec4a35dcbddb",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7197,7 +7342,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "acc3cb53-504b-5e82-873f-004c6426bb44",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7215,7 +7362,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "d4eb689b-1a72-5309-ad70-bf8888ee71b0",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7235,7 +7384,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "abd82e47-9b76-5ceb-82d4-b7fd004ef16b",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7253,7 +7404,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "7083a66e-baca-5a7a-9669-08c0764b232f",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7284,7 +7437,9 @@
       "support_count": 17,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "cbb680e1-2a94-537a-8266-0df6941d5180",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7310,7 +7465,9 @@
       "support_count": 12,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "0a89def4-468e-51eb-aad4-dd531e3a9053",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7327,7 +7484,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "4996ce16-f812-54d0-ae64-ebbb34c53c1f",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7342,7 +7501,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "a3e935f6-a6f9-52b1-b619-e86c4e1950ce",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7374,7 +7535,9 @@
       "support_count": 18,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "82f67cc3-c2ac-5989-b174-790ee0dd244c",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7392,7 +7555,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "4ca38db7-b3f8-5108-9b08-c585b3627a49",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7418,7 +7583,9 @@
       "support_count": 12,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "4ccf0825-ce82-5ed9-9f59-ce909a8ed746",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7438,7 +7605,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.3333,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "7961ba07-1e07-59ca-acfc-7fed42804790",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7453,7 +7622,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "66e6307d-65c6-574f-95e2-d3d89618ccbf",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7472,7 +7643,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.8,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "c7c52fb1-2d8a-562a-8d1b-5efce95dfc28",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7487,7 +7660,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "ca365b6c-0cff-5a2d-99c5-a65cb7cdc3a3",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7503,7 +7678,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "9a7c97fa-81f8-5175-a397-8d87255999de",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7518,7 +7695,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "fb46239c-8e71-5955-b9bd-f88e0724f6fd",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7536,7 +7715,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "72feeae3-1d20-5692-9f6f-b86bd7bb09e9",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7557,7 +7738,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.7143,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "981d00d4-6cde-51a0-b36d-fd8ed035dce4",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7580,7 +7763,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2222,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "c95e79eb-64af-511f-827b-1ed2a5d26ca9",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7615,7 +7800,9 @@
       "support_count": 21,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "e1ddbb50-58a7-520c-8e43-6b7ec7abf1eb",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7651,7 +7838,9 @@
       "support_count": 22,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.9545,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "a0331e67-9021-598c-98ee-a6ed20175453",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7669,7 +7858,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "f607ecd4-827d-5254-aaa8-55103fe03168",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7686,7 +7877,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "4b0e1745-bd43-557d-84bb-735acd0bc0e1",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7701,7 +7894,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "e37634ee-3880-581d-b3c3-9704602b1506",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7719,7 +7914,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.75,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "a56acd36-a72c-5d68-9154-fd77108c6d4e",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7737,7 +7934,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "7ea60d8a-c094-5662-a353-d7ddb3e2a61f",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7757,7 +7956,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.8333,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "2ad0f779-cef1-55af-80a0-759de9a985e5",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7775,7 +7976,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "631a5070-c72a-54e0-80e8-4ba3ae802204",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7791,7 +7994,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "497c728e-6908-5940-90dc-6c6fe144dc8e",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7807,7 +8012,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "9707be62-85e6-5095-8bb5-47d04c50ad82",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7825,7 +8032,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "24485df3-ed32-5dbb-b3d0-2425fdd0909e",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7854,7 +8063,9 @@
       "support_count": 15,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.8667,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "352c94e4-a36f-5d84-8d76-a1700296701f",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7870,7 +8081,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "01287977-c5be-53bb-bd84-8ff260db24fa",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7886,7 +8099,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "019b1878-cd35-560c-ac6a-95638214e4ad",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7902,7 +8117,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "df99acb7-5cdf-5ed6-8be0-c3537df9da88",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7918,7 +8135,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "2306e28a-8905-5f3c-bd47-4ce9fde1e1e2",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7934,7 +8153,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "e1cadf0d-b1b4-5d29-aa88-d1ff56925311",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7951,7 +8172,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "f2eab6ee-593a-51a3-acc8-248082b982e0",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7970,7 +8193,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "cef69772-bd54-57a9-b0a8-1db845722d1c",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -7988,7 +8213,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "8b2c91c3-9a03-5d19-a315-4cd9b5d9974e",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8005,7 +8232,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "6ca941f3-cf93-5552-82b4-4d7a29b514a0",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8023,7 +8252,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "05bb8834-3c29-53e6-a140-6a9b4a563aa1",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8041,7 +8272,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "761dc23c-43ef-5457-93f2-6d65ba265620",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8059,7 +8292,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "b582708a-21c6-598d-b2b9-610dc97f0437",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8079,7 +8314,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.3333,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "9bd38d8a-c25f-5b05-bd75-9962bf335b72",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8101,7 +8338,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "0096f449-9ec0-56ae-b346-459e41b4aeaf",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8117,7 +8356,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "1a8ddcf7-9b27-5254-bcc1-29e6f263548c",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -8132,7 +8373,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "593ea1d9-1210-547a-b078-8fbd2608cdfb",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8147,7 +8390,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "851098fc-b91d-591e-a469-75c31ddd6184",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8164,7 +8409,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "bfbf5122-99b2-578a-af6f-a0c5e977ad08",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8191,7 +8438,9 @@
       "support_count": 13,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.1538,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "aaea7eb6-1b42-5b77-beab-2b1f9f58a1d0",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8213,7 +8462,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "22e127b7-4105-5445-9c5b-984f650e9ec6",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8232,7 +8483,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.8,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "b573c698-b200-57b1-be02-f7a65694d11b",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8252,7 +8505,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "dc1ba375-ae7e-57a6-bf28-465de95cc76d",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8274,7 +8529,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "9bd8e5b9-05cc-5794-a13d-ac243bd692b0",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8290,7 +8547,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "7c12c847-3313-5ede-9188-af55853b0614",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8321,7 +8580,9 @@
       "support_count": 17,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2353,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "0d652ae0-6fb9-5edf-b506-dbb0cd6cb4e2",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8341,7 +8602,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "30a835dd-2374-5f36-b390-6a643bf33069",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8366,7 +8629,9 @@
       "support_count": 11,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.9091,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "6fe08d26-76ba-5e40-bbda-2565103491a4",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8390,7 +8655,9 @@
       "support_count": 10,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "cb9e5b9a-f0db-5c11-acb5-cf6b18cdafc6",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8405,7 +8672,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "cc4d6a09-097c-5fdb-9424-1a1e04aa56fa",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8420,7 +8689,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "81e47ae9-9693-59d3-8a56-ca8b14465d40",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8472,7 +8743,9 @@
       "support_count": 38,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.9474,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "3c322ab5-b636-511e-8fe6-6955d76c6063",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8494,7 +8767,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.875,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "ac6e6bdb-f6ac-5865-8cdd-7e3fa360e22b",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8531,7 +8806,9 @@
       "support_count": 23,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.913,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "4701f2b3-28df-5747-81cc-c87fbfc99602",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8581,7 +8858,9 @@
       "support_count": 36,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.9722,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "4f13e0fa-eff8-5cec-892e-739eb4959cbd",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8615,7 +8894,9 @@
       "support_count": 20,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.95,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "d56bdafa-3ce9-59b8-a573-6b66fcb353e0",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8632,7 +8913,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6667,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "0d6816fd-706e-5da2-8c9a-04812ff677c3",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8660,7 +8943,9 @@
       "support_count": 14,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "0920f63d-6500-5762-a050-2498ce452541",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8676,7 +8961,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "1e72d911-03c5-5907-9ed5-344bf6d78b04",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8695,7 +8982,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "fc6e2360-8eab-5e09-a4a6-d5aeb83af59a",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8710,7 +8999,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "72ce5b38-ed2d-57d7-a886-0785b2f47304",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8725,7 +9016,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "b0b66116-cab5-5029-a138-fabf606c0888",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8741,7 +9034,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "5176ab4b-3593-5b5b-a6eb-c3c501192507",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8757,7 +9052,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "71a5c2de-58a7-5b15-bca0-f503ae779f0a",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8772,7 +9069,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "f5c67fd4-6b64-5abd-94bf-799ba4cc1919",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8789,7 +9088,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "853a6a44-8aee-520c-b0ec-984b127708b7",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8804,7 +9105,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "efc00772-d349-5e69-b705-8db54e1c52c9",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8819,7 +9122,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "7a71fe7b-f309-5682-bcea-f1b51f0f79cf",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8834,7 +9139,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "4892a08a-3934-5ccb-8071-309da0643ae0",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8849,7 +9156,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "bf3033ac-142a-5c59-a72e-ac33ff47d1d4",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8865,7 +9174,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "1c5d4f87-1217-5b3f-b914-9cf38c5b0a6e",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8881,7 +9192,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "5af3dd56-fed3-55d9-8089-946731e82235",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8897,7 +9210,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "2c6f948d-960c-55cc-9f78-b6b2125cf3c3",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8920,7 +9235,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3333,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "d952f832-8cc7-57df-8897-6011221eb8c1",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8935,7 +9252,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "21510db3-471a-55dd-a8c2-63f55dfc2a4e",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8953,7 +9272,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "de441919-a5f3-5751-a7b5-25464ae4b8a3",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8968,7 +9289,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "fb785fcb-8602-5d81-b5f3-02dc505e6fb3",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8983,7 +9306,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "c188d180-bad5-597d-9292-da20286a7ef6",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -8998,7 +9323,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "c2caf084-d76e-5c14-81d6-e030bfd95927",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9016,7 +9343,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "ed5b6657-b516-57fc-ad32-7667186f7a8c",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9040,7 +9369,9 @@
       "support_count": 10,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.9,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "41973c4c-5348-5af5-82dc-7de88d641fc5",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9056,7 +9387,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "685102f8-0b07-5ca7-99b8-62baf5825334",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9079,7 +9412,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "c8cc20c2-df58-51fd-8fa2-e6ff70da812b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9094,7 +9429,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "dc27a4be-8dc8-5b78-a9c0-49a70af6ea21",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9110,7 +9447,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "46a108f4-5a5a-54e3-aec5-da7b3e14c577",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9127,7 +9466,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "d5d496fc-158b-561b-b7d7-3a45a8317b35",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9144,7 +9485,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "9ab9a5ab-362f-59c8-a5c6-2a645b156a9f",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9162,7 +9505,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "97af66df-20aa-5053-93a2-980665eef04c",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9177,7 +9522,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "d4ccdfca-cffe-59b7-8383-16ea9c6837cb",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9194,7 +9541,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "5bd4bc82-0bd7-554f-a980-0a4a72b6b432",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9209,7 +9558,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "a0770575-07b1-561c-9860-51c21619b0f0",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9227,7 +9578,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "4e1c4f89-0e34-566f-b408-a3a347f1adae",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9242,7 +9595,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "456a3b0e-955d-5224-b709-3b4ff20d6061",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9257,7 +9612,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "b2266d91-0d53-58bc-86ef-2545e86abd97",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9274,7 +9631,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.3333,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "70da50b9-1bbd-5919-9829-e861a9d15884",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9290,7 +9649,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "a353b5d4-0e4a-51d8-8f29-57ebd4709300",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9306,7 +9667,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "4135b0ca-0b3e-5d3b-b725-8c3df61e80c0",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9321,7 +9684,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "54728ba2-cd14-5348-a275-5487f04bc850",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9336,7 +9701,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "12b057bc-4dc8-5e27-9bf7-8e640736303b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9360,7 +9727,9 @@
       "support_count": 10,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.4,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "7132c310-18dc-50cf-8032-daf23313ef0c",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9382,7 +9751,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "26deba19-b60f-569d-b28f-15c64e81a87d",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9410,7 +9781,9 @@
       "support_count": 14,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5714,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "3a40bcd1-dcaa-5f76-8e15-5c7a65955597",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9425,7 +9798,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "0489d992-8004-58cd-bca2-22926c661123",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9445,7 +9820,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.3333,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "45fdb37e-e4ea-534b-8597-432f4a68f615",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9465,7 +9842,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "203aa70b-e6e4-56f0-a75c-3fba592fd019",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9483,7 +9862,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "43ba850a-dcab-5e04-b252-347d76ed966a",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9502,7 +9883,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "846e9110-4aad-59ab-ab16-e5affc198677",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9522,7 +9905,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "db4cae2b-c27d-5fb3-8724-22796c687926",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9539,7 +9924,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "ade147d7-5063-51a6-a093-d602117115ee",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9557,7 +9944,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "88144de7-4386-5d0d-a7e5-1a9c32b8db4a",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9572,7 +9961,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "83e51776-9088-59fd-bd29-769f80f70ab5",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9587,7 +9978,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "3224b956-c5c1-5f68-bc2b-0c5dc9b356c8",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9608,7 +10001,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "b859c66c-c0c3-50ee-a7d4-915433eeb365",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9623,7 +10018,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "0ce14a62-df8f-5a26-b70e-628a2064aa73",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9641,7 +10038,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "53f84dad-f9b5-51ad-a894-0a580abe8854",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9658,7 +10057,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "e9a0e5b5-4c58-5873-bfbf-500c994e46be",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9673,7 +10074,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "cee5b976-1340-52d7-82eb-81ad2517c62b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9688,7 +10091,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "2f21cfe5-a642-5400-83a7-369d66fdb399",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9703,7 +10108,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "74904333-2fac-5a0b-b905-e904f7fa9f84",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9720,7 +10127,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "6f4aa9f8-eb1d-50b8-a854-8927da05e4b2",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9736,7 +10145,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "e9f592e9-83b0-5730-b903-f816582526f5",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9751,7 +10162,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "c7fff8ec-b8e1-55ae-aaa9-d77c70f241ad",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9767,7 +10180,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "d5681cf4-43cc-5a51-a777-34166cebb311",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9782,7 +10197,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "3b74498f-6301-5761-9120-b2209609b360",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9797,7 +10214,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "f90b89c8-8ec7-50b0-bd6b-d10bdc4f1ea1",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9814,7 +10233,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "ddd39f44-f885-5766-9a25-a61106e18cd2",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9833,7 +10254,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.8,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "df5e6a29-2d81-5f1f-a02c-e7607a7f9e0e",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9849,7 +10272,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "db99b343-1345-57cf-970e-8e1e63948cd7",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9865,7 +10290,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "696c1f5b-1839-5e77-af92-4c83daef2bef",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9881,7 +10308,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "69508baf-1d95-5251-adfc-3514a3019c31",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9897,7 +10326,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "b047652e-de22-5774-a6ed-a9a59ae86b4b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9913,7 +10344,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "aacfc341-6c27-58ef-b8aa-a021f6de24ba",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9929,7 +10362,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "6bd7a0db-25d0-5e50-a17e-2b4de9db2842",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9949,7 +10384,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "e6286f30-ef8f-5a9e-9e72-75c53fcf8ee9",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9964,7 +10401,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "be57c7e7-9ff0-5d62-bd27-52db76acddf5",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9979,7 +10418,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "346e36dc-d7e9-5513-8a9f-78b86485bd48",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -9995,7 +10436,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "b2d01017-1f5e-5ed7-9c47-c52b9e300bba",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10012,7 +10455,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "6732a428-2a4e-5681-a9b9-f237e90d4a5c",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10027,7 +10472,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "48e73c53-c36d-59e4-a644-80725947ea3a",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10042,7 +10489,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "1cea383a-2c20-55bd-9517-cc1dec2ffad3",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10070,7 +10519,9 @@
       "support_count": 14,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.2143,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "bccc637f-7e04-5d32-9d7c-0191209ca7a7",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10088,7 +10539,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "0cbaccb5-1db5-5cf5-a78c-7f252af8b3ba",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10111,7 +10564,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "7c828996-954a-5cda-a6e8-aa1baba7c56f",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10134,7 +10589,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.1111,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "84673293-d850-5661-89e4-bedfcdc20fdc",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10149,7 +10606,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "41c74c16-2998-5c73-948b-3a610c908335",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10164,7 +10623,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "cb434515-e861-595b-aa84-f9ecc3168952",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10180,7 +10641,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "2208997e-8159-5a33-9995-a942f66f16fa",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10196,7 +10659,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "e8f738e4-2460-508f-af2b-35be8a9cc8e5",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10212,7 +10677,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "胃部诊疗与身体状况"
+      "topic": "胃部诊疗与身体状况",
+      "key": "23290e72-ebf8-5254-b4ca-3dafefa6642d",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10230,7 +10697,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "7bc73acc-9ea3-5948-812b-72829c577057",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10246,7 +10715,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "b0398ce6-e00d-538b-8e10-9f523ff4f9cb",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10263,7 +10734,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "0988268a-2a56-51e2-9131-3b35efe554cd",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10279,7 +10752,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "af81227f-6760-5aec-808f-5b1b08942100",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10297,7 +10772,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "ab92dcaa-cc27-5929-9c82-ed5cba80250d",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10317,7 +10794,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "6a3b5fd6-90a2-5ee6-8bfd-7d44648be171",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10332,7 +10811,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "ce882f86-5f40-5483-97b4-d445d5144f64",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10349,7 +10830,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "a27fb81c-ef07-589a-851e-fd8e3f15e27c",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10364,7 +10847,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "b7d56890-09b1-5f18-b870-8f6e83c78d96",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10379,7 +10864,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "842549e1-3121-5bc0-9a1e-5857c68acca9",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10395,7 +10882,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "18ab1d74-231d-552c-9519-d95f7449b3cf",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10410,7 +10899,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "88a1d617-1715-55c0-8bb2-a21e4e43ce57",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -10426,7 +10917,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "c5fddee0-3e81-548d-9b80-08c6fea65097",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10442,7 +10935,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "0cf47b9e-ed67-51ed-99c9-c8271f9b41e1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10459,7 +10954,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "29288edc-5c0d-5798-99a0-dd46dcf221eb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10497,7 +10994,9 @@
       "support_count": 24,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5417,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "9f9858c8-4da3-511b-a442-e4256ca5036b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10549,7 +11048,9 @@
       "support_count": 38,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6053,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "48a4963e-acd3-564a-894e-06f23871cefb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10565,7 +11066,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "321edbaa-7522-5653-b7b6-e5ac118c4146",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10582,7 +11085,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6667,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "937b4a51-c3fd-55ec-b0ef-518af30615e4",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10601,7 +11106,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "f9483a01-33f8-5a66-b7cc-94d160288283",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10628,7 +11135,9 @@
       "support_count": 13,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3846,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "6fa22360-897d-5e79-94e9-a72f94cc0130",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10644,7 +11153,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "5f90c92d-9591-5c27-8b19-0478a8d86d13",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10659,7 +11170,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "51c0cd37-1ad9-5f40-be91-e3983bebc361",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10675,7 +11188,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "49bd2e58-101e-5685-b31b-11a5b2695232",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10691,7 +11206,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "42497ffe-8913-5235-8f4c-f92c8b9f9764",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10707,7 +11224,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "673c2b1d-46be-5765-8235-6b8e9b524252",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10723,7 +11242,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "46c876ab-6371-568d-9300-9dbf310c3ed9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10740,7 +11261,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "6f214361-20b2-5c3c-b1a0-560ca277fa1c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10755,7 +11278,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "6a66bba9-dfbb-55b5-b770-271df8dfb319",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10770,7 +11295,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "b0af09ff-a470-506c-b18f-9b12efc0eb9b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10786,7 +11313,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "6f126337-d2c7-5d4b-aa59-c56d2ff377f9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10802,7 +11331,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "0a14af31-be02-574d-9b47-a4ce29810eb3",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10824,7 +11355,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "1a2586ac-c0b5-5116-8c46-c740f31f79f4",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10847,7 +11380,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6667,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "f2bb5c92-4951-5cb9-8bec-6562a5ad43fa",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10864,7 +11399,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "049f2150-67a1-51c7-beb9-d071f2461ba6",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10880,7 +11417,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "91b2ea34-d5c9-57d7-a137-0a0807c0c86b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10896,7 +11435,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "e79408bf-49a6-51c1-b6de-eac6e705327a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10912,7 +11453,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "3cc5c067-a997-5ed8-adca-0562c0ecc87d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10941,7 +11484,9 @@
       "support_count": 15,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.7333,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "e34be2c4-a319-5aed-8f57-f8f71119d7ae",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10957,7 +11502,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "c7650de0-9e29-55b3-a87e-6fbf5574f6a0",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10973,7 +11520,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "5e7b98c7-6e17-50ed-8006-18774a4e3691",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -10990,7 +11539,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "687ce434-db0d-5016-ab1c-ee8a50096e3f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11006,7 +11557,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "6251e608-0dbf-545f-89ca-8ae8bb2cb10d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11038,7 +11591,9 @@
       "support_count": 18,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "612cd93c-ebc5-59af-938a-6d5210f9ac51",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11055,7 +11610,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "84003fdc-01c0-57cc-8af1-b29f36168855",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11071,7 +11628,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "92c2de18-3c8c-52a8-9aa6-5584622dd56c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11087,7 +11646,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "abda661e-ee4c-526d-b545-2255a70555fd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11103,7 +11664,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "界面视觉与排版"
+      "topic": "界面视觉与排版",
+      "key": "a57fef43-dfb1-521d-b8d7-b9d427fc4dfa",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11121,7 +11684,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "989cda53-ad4f-5bef-912c-72459734f883",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11137,7 +11702,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "f5a06928-52d2-5757-9c97-4e010c3665e7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11153,7 +11720,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "94a9aa84-040e-54cd-b09f-b06c16f84938",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11171,7 +11740,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "18d1037a-348e-57ad-933d-7ca01aee7d3b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11187,7 +11758,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "3d943a16-bb93-54d2-8b3c-644b1a015d83",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11222,7 +11795,9 @@
       "support_count": 21,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.2381,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "5bd7c05e-1934-5aa5-a29a-da590b240686",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11244,7 +11819,9 @@
       "support_count": 8,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.125,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "a51098a0-6615-53ce-975e-c31b93355b4a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11260,7 +11837,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "b1a59e39-a72e-55e0-bdf7-7aff742abd66",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11278,7 +11857,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "cca2264c-e2c5-5ac4-8356-30a88620103f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11295,7 +11876,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3333,
-      "topic": "随记回顾与同步"
+      "topic": "随记回顾与同步",
+      "key": "f3278040-dc06-5389-b6d5-aa3ea504ae9f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11321,7 +11904,9 @@
       "support_count": 12,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.75,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "7fb1b3bc-127a-5e86-b343-da73914b6ea6",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11337,7 +11922,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "Figma与设计系统"
+      "topic": "Figma与设计系统",
+      "key": "bc89b73c-831b-5795-a43e-03846e93b4cf",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11353,7 +11940,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "AI与任务操作交互"
+      "topic": "AI与任务操作交互",
+      "key": "9ad4ecff-d028-5427-8b43-2bc867793baf",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11368,7 +11957,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "512ecdf2-1763-56f5-b632-34dd6593e9ff",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11385,7 +11976,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "1c4f750e-08f2-5ca2-bc37-61ed2ec1dd67",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11402,7 +11995,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "8e2ee88d-731a-5e71-a095-7df3fb47165a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11418,7 +12013,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "179cbe02-c809-581a-b5d2-914301001940",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11433,7 +12030,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "a156fd6a-a788-521b-a05d-93a2b3318e70",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11451,7 +12050,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "0c962cda-43f5-5941-954f-37cae4eb020f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11468,7 +12069,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "4f4827f6-359c-5c7f-9990-4d1ea367289c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11485,7 +12088,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3333,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "c6386924-9041-5475-ad5e-b965c6084440",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11500,7 +12105,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "5894fe03-aa8c-5591-9705-f6f03ab4ac0a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11518,7 +12125,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "b1428c3c-13c9-5697-907c-7cea19a2acd3",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11534,7 +12143,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "企业智能体任务与验收"
+      "topic": "企业智能体任务与验收",
+      "key": "96f126fd-ad06-5080-9ccf-91efc70b1333",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11552,7 +12163,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "32e0c9a9-ccdf-5778-b241-48b497c06cee",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11575,7 +12188,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.8889,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "2aa5f300-34ec-5a2f-8bbc-b7f040505587",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11593,7 +12208,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "随记提示词与模型接入"
+      "topic": "随记提示词与模型接入",
+      "key": "d76a77ac-0989-5cce-b9f1-79d2c49f36ee",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11611,7 +12228,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "AI工具使用与核查"
+      "topic": "AI工具使用与核查",
+      "key": "f3708e5a-3c57-544b-b09a-6a3be7d767b4",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11634,7 +12253,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.7778,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "6caf4df9-33ee-54cc-9be2-ff4f21b4ae29",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11649,7 +12270,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "fbe4befe-f1fd-5e22-b2a5-56b578e9fcaf",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11665,7 +12288,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "113b80c4-1898-5a1e-936b-3673d9d981db",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11681,7 +12306,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "7248a2da-af17-52e0-8195-11ef89c6ba84",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11697,7 +12324,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "7ee26d46-1034-5231-9a0c-481463e39ebe",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11713,7 +12342,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "ad1587b7-f19b-5456-a57b-a28c553058d0",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11729,7 +12360,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "随记同步与开发协作"
+      "topic": "随记同步与开发协作",
+      "key": "65b38315-bb4c-528f-8c15-43db87ef758a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11745,7 +12378,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "9c86ee30-4384-5026-80bf-89eff654c16b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11763,7 +12398,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "87d5e71a-9607-5ec3-896d-9006f76df3b8",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11787,7 +12424,9 @@
       "support_count": 10,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "0b38bc46-6015-58a4-8c31-a1752cdff30c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11802,7 +12441,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "c4210cd3-4be9-5f48-9b87-5ee2ae01f9b1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11818,7 +12459,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "d8e44867-b635-59db-ae6a-7084f4cdd865",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11834,7 +12477,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "9dd6bdc2-c78b-536b-abfb-502384d68b17",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11850,7 +12495,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "f35447d9-cc2e-5df5-a128-dad9f0a387f8",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11866,7 +12513,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "7dc1ef3e-5101-5f84-bdda-b099bf029f2a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11881,7 +12530,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "公司事务与天使融资"
+      "topic": "公司事务与天使融资",
+      "key": "288d215c-5db3-5302-bd44-0982a1dc3107",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11896,7 +12547,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "65d8d05b-e486-5f13-bd75-ff80ea50bd6f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11912,7 +12565,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "77a751ae-80fb-5b71-a4d3-77705f5b36f7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11927,7 +12582,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "收费方案与价格展示"
+      "topic": "收费方案与价格展示",
+      "key": "1bd03bf1-0548-57b1-bf67-1576987208f1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11942,7 +12599,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "产品发布与推广"
+      "topic": "产品发布与推广",
+      "key": "09951ce3-4e6a-5c10-9726-501d9ef1d92c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11958,7 +12617,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "32eee859-d632-594a-832a-8dd40e725a4f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11975,7 +12636,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "b6e178ec-32d3-5eef-8dd5-929ba6b66eee",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -11992,7 +12655,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.3333,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "8dbd91f2-bbbb-5d2b-89cc-4a08ad3e263d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12008,7 +12673,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "25435e28-f18e-5d0d-b40e-e73fcfb9c3a9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12024,7 +12691,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "8012086a-80ad-571c-aacc-4de004bfcf6c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12040,7 +12709,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "905c5c89-5b94-5921-a514-ab8aba0107ec",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12060,7 +12731,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "ba3a4bf8-7bda-5bf1-9c79-5d0ae5142e50",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12076,7 +12749,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "c003bc4c-0ece-5adc-9f10-83678875c7c6",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12091,7 +12766,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "66f230be-fbcd-537e-a757-d544f3b37bea",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12107,7 +12784,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户运营与效果复盘"
+      "topic": "用户运营与效果复盘",
+      "key": "3f9fc298-7e01-5870-b807-149474517407",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12123,7 +12802,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "061a6d61-d2f4-52b7-a9e0-be8db9decf7a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12143,7 +12824,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "a8ca8cad-07aa-5120-95d0-65b125e49706",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12162,7 +12845,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "598bcfdc-2f54-5d54-8af3-b3c6a71a2a35",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12178,7 +12863,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "5eca6b64-859f-5fc3-b1b6-f8ca8d17b7bd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12199,7 +12886,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.7143,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "3da4bea6-b0c8-578b-928a-12c4aabb255a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12214,7 +12903,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "0ac60424-1c7a-5776-b3b6-c31f6ad17ae0",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12232,7 +12923,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "896d5fab-956c-5746-840e-491040b95e4d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12248,7 +12941,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "cfd3ab75-8823-50f8-9d4a-3a505f8d8613",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12264,7 +12959,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "项目交付与评审协作"
+      "topic": "项目交付与评审协作",
+      "key": "651d2c24-128c-5f22-bc76-c774b3da6ff2",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12280,7 +12977,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "f3eecb9c-abd8-5556-aae2-511c8a2de6a7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12303,7 +13002,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.4444,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "2f566cbb-c65a-5666-9d74-0ad70722c716",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12321,7 +13022,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "83fe7b46-d7a7-506f-b49d-13569c3f6850",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12336,7 +13039,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "3c959c6b-47f1-5436-8331-bc36a8f50d97",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12352,7 +13057,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "11361eca-813c-5c57-ab87-84519a373dec",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12368,7 +13075,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "5133d623-1d04-5acd-97a2-272b8ddbb0b7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12386,7 +13095,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "fe9ba1cb-e799-5fc6-9d02-f193a5084b84",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12406,7 +13117,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.6667,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "a6b77521-8767-5f56-9b7c-4e70cf034442",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12429,7 +13142,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.8889,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "e75b2af9-fe2b-5c5f-aa50-5a77d09d2cd1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12446,7 +13161,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "笔记收藏与灵感记录"
+      "topic": "笔记收藏与灵感记录",
+      "key": "40c6bc6f-ae2d-5276-b465-48d174b2eb26",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12462,7 +13179,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "e462711c-64fb-5240-9547-b6ce18b08810",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12479,7 +13198,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "f6b9e332-2b23-5b70-ba03-7855881d859b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12495,7 +13216,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "9f38c2f4-8cac-5771-b98f-d25942dc0804",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12511,7 +13234,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "66b6e1cd-61ae-5a25-8526-9de9d075f306",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12527,7 +13252,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "d6f72313-c6cb-5d67-afd5-611547c48c3d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12543,7 +13270,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "f9ada0c5-0ae5-5e63-b3fc-4a41e4d71336",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12559,7 +13288,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "2a4e036d-bbc7-57f0-a250-a5f2aad72161",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12574,7 +13305,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "6bf382bc-e65f-5c95-bcee-f1396e69e3b9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12592,7 +13325,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "220fbaff-4806-5d35-9d5f-175a531d8480",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12608,7 +13343,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "独立开发资金安排"
+      "topic": "独立开发资金安排",
+      "key": "ee344dba-7e02-520c-b55f-6362d22d510b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12624,7 +13361,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "b7dead9e-20c0-5b5a-8fc9-fbbe71e5f0d5",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12641,7 +13380,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.6667,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "09d5aa17-0fe8-5499-ae82-3196b0a638fe",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12657,7 +13398,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "93c8e091-51c3-5bf3-95b0-e68f84d2d6f3",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12675,7 +13418,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "85ffd180-c990-517e-98ec-cb557eb9d797",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12693,7 +13438,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "1757f5bf-622c-57f3-87b5-1b6d6a0b010d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12711,7 +13458,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "78b1bad2-788a-5e86-bf30-e5b80b58ebb4",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12726,7 +13475,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "ca1ee91d-008e-51a6-b101-c0be6237b733",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12742,7 +13493,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "dcf306cf-8d7f-5d4c-b76c-0b10b1703d50",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12760,7 +13513,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "e4efa8ce-23c1-5a9f-a93b-a7611c11be88",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12776,7 +13531,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "杭州独居与续租"
+      "topic": "杭州独居与续租",
+      "key": "1cbe7b46-9bbf-5b3f-a23c-bc517fac7b81",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12793,7 +13550,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "89f73d9b-6f64-555f-a93d-8f428bcb6e1a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12809,7 +13568,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "7c9bbfa0-bde6-582e-bcae-5701dcb85940",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12827,7 +13588,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "08fea6d6-935c-5a6a-ab85-726d2b179b71",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12842,7 +13605,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "db4c5607-6a6a-5748-9318-c8329f36019a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12858,7 +13623,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "c5f9a3ab-cbd3-5cbd-95c3-7437d232f094",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12874,7 +13641,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "3225ba7d-c82f-568c-a153-fb9ba795e6dd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12890,7 +13659,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "da747b7e-2b32-5148-8752-0babcb61e1b0",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12906,7 +13677,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "c52f9bdd-2da2-5348-894a-d233f98aa8db",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12922,7 +13695,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "41104469-8b27-58ff-ac0d-75fe3f65bec4",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12938,7 +13713,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "2591878c-46a2-5e11-a84d-aefb07c95c53",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12961,7 +13738,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5556,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "8cfe8e01-d747-58b8-8463-629c71d16e51",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12977,7 +13756,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "亲子沟通与离职告知"
+      "topic": "亲子沟通与离职告知",
+      "key": "7f8dcdf2-b5e7-587f-a8a7-c12a6087773a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -12994,7 +13775,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "191ef402-a886-572f-8a0e-808b253b30f7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13010,7 +13793,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "6bd77473-093a-5c95-bd52-b4790e257a15",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13028,7 +13813,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "d22114f8-8852-5536-bfb1-0b398b617002",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13044,7 +13831,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "家庭情况与返乡陪伴"
+      "topic": "家庭情况与返乡陪伴",
+      "key": "c706224e-703b-5107-9186-44c18b353bf2",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13060,7 +13849,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "966347ec-a11d-5528-916f-6f4da40a150c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13075,7 +13866,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "7e410c6c-05aa-51fc-81b6-3804d1bc7a04",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13091,7 +13884,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "0505dda3-6ac9-593c-beb3-d073b5e14757",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13107,7 +13902,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "f7c7d368-e0aa-5809-9067-5f98c96a5288",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13123,7 +13920,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "9889b776-8934-53f8-a45f-00ea83da42dd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13138,7 +13937,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "4e55789d-55c3-51eb-91e5-ee6e88ad0749",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13154,7 +13955,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "fe93715a-cbed-5808-a94a-50936032d745",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13170,7 +13973,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "ef516d04-1eb7-5243-9412-2945db841286",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13185,7 +13990,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "db9b8b74-8c52-59d1-a35b-08b4f016715c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13201,7 +14008,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "519211ca-2305-5ce3-b167-1710d4927447",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13219,7 +14028,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "c9d7533a-a516-527f-ac24-27ea5d752135",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13235,7 +14046,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "f63ed6fe-2d73-5f61-8ae8-94834349112e",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13251,7 +14064,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "79f96155-a060-5905-b308-438197df8770",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13266,7 +14081,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "新关系相处与未来协商"
+      "topic": "新关系相处与未来协商",
+      "key": "747c221e-583d-5d76-a856-80b8855aa074",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13281,7 +14098,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "异地恋与分手后重建"
+      "topic": "异地恋与分手后重建",
+      "key": "be0f4609-87e9-525b-acbe-2a9fb4b2a89c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13297,7 +14116,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "8d79ecd4-4317-501a-9e03-a6990c8142de",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13313,7 +14134,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "d7ab96e4-2a5f-5cae-bbc3-7282033e5f6d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13334,7 +14157,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "080ec438-2110-5e0c-be27-5b118ef84957",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13350,7 +14175,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "babd6132-d386-597a-833d-f803cfe8174f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13371,7 +14198,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.7143,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "71bd7695-b0c6-5de9-a84d-351038d66ca7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13387,7 +14216,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "b985314e-47f7-5ca5-9783-98768ca4c8ce",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13405,7 +14236,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.75,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "2951e1e9-82ec-5fb2-a80d-e0f14d4ecdd8",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13429,7 +14262,9 @@
       "support_count": 10,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "2f7dda60-1d23-557d-ae9c-f236ebe0c17e",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13444,7 +14279,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阳朔户外攀岩"
+      "topic": "阳朔户外攀岩",
+      "key": "fd61b611-4807-5241-990f-9dfd9e65283f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13461,7 +14298,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.6667,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "ffa86224-87e4-5cc9-97f8-5e21b480da5b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13479,7 +14318,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "213d3795-e989-575c-8f7b-251ee9d4f639",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13495,7 +14336,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "283ac9ac-303d-50f2-ba2f-ef7e7f9b2dbd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13513,7 +14356,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "7363f221-0280-57dc-a7f1-f806b414998e",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13538,7 +14383,9 @@
       "support_count": 11,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3636,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "97a3c3b5-5292-5008-ab10-42bec827e044",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13554,7 +14401,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "43b2ef8d-f770-56fa-818a-3322f40e62b1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13570,7 +14419,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "a74e1a2b-ffdb-590c-b1b0-1b6626b2a352",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13593,7 +14444,9 @@
       "support_count": 9,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5556,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "9490f26c-00a1-5f10-bf87-4cacf02b03f1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13609,7 +14462,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "9103d7ee-c1e1-53b3-8bb9-4eabe018f966",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13629,7 +14484,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.6667,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "bd8be476-09d8-51ac-be96-f0e8a59cf325",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13656,7 +14513,9 @@
       "support_count": 13,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.8462,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "f43e625b-66fb-5ded-958c-e4e5f0a37a7b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13688,7 +14547,9 @@
       "support_count": 18,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.8889,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "ef9dbc12-87b6-5bf1-9143-c32bc967d418",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13713,7 +14574,9 @@
       "support_count": 11,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.1818,
-      "topic": "羽毛球与日常运动"
+      "topic": "羽毛球与日常运动",
+      "key": "83bd3921-f459-5f41-818c-1f69cfe07462",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13730,7 +14593,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.6667,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "961f9256-8941-52b3-b900-f375770e3346",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13746,7 +14611,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "1668dd50-53cc-5bec-b6e3-dc0b0f80f867",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13763,7 +14630,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "c5312478-0736-5cef-94df-a2310ed08b4b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13779,7 +14648,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "02f118d5-db8b-5572-bc9d-0393ea84b90d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13798,7 +14669,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.4,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "1b90b293-9e53-5b8c-a1f6-14ae87d51d08",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13814,7 +14687,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "69a51709-d9ea-5a6e-a342-851503d330c7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13830,7 +14705,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "b1cab210-7456-5eb2-8f3b-1948fd221a03",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13846,7 +14723,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "055fc742-95a0-55d5-9b20-b4be5ee63803",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13862,7 +14741,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "f5161de6-d75d-506d-8503-778229daa828",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13896,7 +14777,9 @@
       "support_count": 20,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "861a04c2-5cc6-5e8d-9184-f961acf77003",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13915,7 +14798,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "8f01e19e-efe6-5a54-8ced-03d7ba74e742",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13931,7 +14816,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "080a1e6e-2c13-5271-ac96-55c359a6b0f8",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13946,7 +14833,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "b8d96f2b-f022-599a-a538-1b769fd5fc2d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13966,7 +14855,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.1667,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "9de8b211-b48c-531e-9f58-eb2fff477e3d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13983,7 +14874,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "12a3c580-246a-549f-a2a8-3528ca941e5a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -13999,7 +14892,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "91998858-29af-53d7-b1bf-b86399095432",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14014,7 +14909,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "da4c6b6a-e56f-5cf1-bd25-96ef88f0c239",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14030,7 +14927,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "咖啡与睡眠作息"
+      "topic": "咖啡与睡眠作息",
+      "key": "c22d4b02-a724-5d35-ac82-886026c281a7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14055,7 +14954,9 @@
       "support_count": 11,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.9091,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "0acd9f90-daef-5b4b-996a-a1defed1e952",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14075,7 +14976,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.8333,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "4368a747-1cd6-5872-a593-e2623c3888b5",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14093,7 +14996,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.75,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "8176ff3a-13bd-5f83-b70c-3a0349f444bb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14108,7 +15013,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "饮食口味与日常用餐"
+      "topic": "饮食口味与日常用餐",
+      "key": "d5565dd6-124e-5b4f-896a-42e8c025e3a1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14128,7 +15035,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "c77c00ae-0769-5485-8290-6d8768891e59",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14148,7 +15057,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "6214ebc1-a217-55d0-8efe-eada81d4f4ac",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14165,7 +15076,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "07b37184-07d8-5c56-b1b8-b1e8817f6564",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14181,7 +15094,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "17ad27cc-cd4b-5a03-a9a4-24435ef4f9a9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14202,7 +15117,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.2857,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "be11d449-8e1e-5c92-9c96-9e3cad4cb7ca",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14221,7 +15138,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "ff9d775b-e1ab-536a-ae62-441ea584f200",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14237,7 +15156,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "939f2f52-41ac-539b-a24a-2119540eafef",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14252,7 +15173,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "18798af6-1fc1-56cf-a764-00f2991fc5ac",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14272,7 +15195,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常漫游与影像记录"
+      "topic": "日常漫游与影像记录",
+      "key": "e462eeb8-4413-538b-a4e2-f190aae90988",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14287,7 +15212,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "c4c97abe-33a8-5841-b36f-769543e6f3ef",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14307,7 +15234,9 @@
       "support_count": 6,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.1667,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "4c7a379c-743e-5893-a373-d6c3646eab5c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14322,7 +15251,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "329dc294-9210-588e-bc21-f51ab2033c2b",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14337,7 +15268,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "ce589a02-35df-52b4-af9b-cd6311bb0015",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14358,7 +15291,9 @@
       "support_count": 7,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.7143,
-      "topic": "胶片拍摄与冲扫"
+      "topic": "胶片拍摄与冲扫",
+      "key": "cfb0da94-00e2-5697-9b2b-83102aaefa1a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14374,7 +15309,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阳朔旅行与行程节奏"
+      "topic": "阳朔旅行与行程节奏",
+      "key": "925ac626-72fb-5964-ae83-dca9ecd0e72c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14389,7 +15326,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "cdfebcf1-4f49-5f98-b065-47985adbca90",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14406,7 +15345,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3333,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "6e3baf22-90a8-5835-adf3-672e4d21338c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14424,7 +15365,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.75,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "bc3f6db2-24dd-5f3a-927a-877fab6b25ba",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14440,7 +15383,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "83076e64-913f-542e-8416-98aad2392e6a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14457,7 +15402,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "2b05d95b-44ef-5378-88a7-deed16212a24",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14474,7 +15421,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "f02caa42-9286-58e1-b836-cee7efa5ede2",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14489,7 +15438,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "1c350b08-c8ff-5d31-926d-72466758f2d1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14507,7 +15458,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "1e7fa007-62f7-59a5-9a22-279d1547afa5",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14525,7 +15478,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.25,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "7f87f329-26fa-558c-a78f-f251ef2fe5c9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14541,7 +15496,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "f5d316ba-51e7-5b33-b557-646fada85a72",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14557,7 +15514,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "78dc7a27-d6eb-5068-9987-a7c0d67dccc1",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14572,7 +15531,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "ab0be32e-6c8d-55dd-9267-bcf11fceef9f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14587,7 +15548,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "播客收听与嘉宾录制"
+      "topic": "播客收听与嘉宾录制",
+      "key": "1eb643fc-7db2-5f57-b6e6-43badc4fda51",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14605,7 +15568,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.75,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "2d3f4bc9-2537-5847-9c99-7d1f20f9569d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14623,7 +15588,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.75,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "c4860777-eb0b-53c4-b9b0-dee9273d15cb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14639,7 +15606,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "ad63d4a6-ad25-5e78-83c8-f4f67737cfa0",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14655,7 +15624,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "3d515ae7-836b-5c77-98ca-42943ff5fcec",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14671,7 +15642,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "a4ee54eb-8b95-5426-80d4-5b0ef9068164",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14687,7 +15660,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "d9a69984-fd65-5468-90d2-c1bbcb3e270c",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14705,7 +15680,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "b637aa32-e490-5ad8-85d8-a5f93b97adc3",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14721,7 +15698,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "9f6aea0b-eadb-5157-925e-bdacc18ced98",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14737,7 +15716,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "2153f8a4-c7af-5751-8de4-c8674a63649a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14752,7 +15733,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "14f20432-cdae-5b3a-ac25-b7006206ccdb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14769,7 +15752,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "4c5dd4d8-1506-56b5-b22c-297f18532bbd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14785,7 +15770,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "dea65a4e-22ad-5730-b343-dbf7cb3a3707",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -14802,7 +15789,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "阅读与音乐"
+      "topic": "阅读与音乐",
+      "key": "618aa1bc-7e51-5cb2-ba6c-ef0fb5814bef",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14818,7 +15807,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "88c16a6f-bda0-5f14-b150-f7d1ce51e137",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14834,7 +15825,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "7bf073d4-94a2-5f5d-b838-3ec6e0691d40",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14849,7 +15842,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "身份外貌与求学经历"
+      "topic": "身份外貌与求学经历",
+      "key": "0e04855b-ebd0-5438-a407-6e2cad684157",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14864,7 +15859,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "e471b426-386c-5301-9765-b579e5f7eb13",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14879,7 +15876,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "377ebbd5-2780-5797-abe9-1b3821963ab7",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14895,7 +15894,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "bde54642-fb30-5b14-aebf-d87e41e044eb",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14910,7 +15911,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "收支管理与持续经营"
+      "topic": "收支管理与持续经营",
+      "key": "db59906e-1298-5e90-9db2-5bbc75d221ea",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14926,7 +15929,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "702738bf-31cd-501e-aac9-1e1edfad163f",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14941,7 +15946,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "产品内容创作与分享"
+      "topic": "产品内容创作与分享",
+      "key": "32ea18cc-146a-5cf2-ba3b-210bdd3f62d8",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14956,7 +15963,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "沪杭迁居与合住变迁"
+      "topic": "沪杭迁居与合住变迁",
+      "key": "c24f66ed-4a11-5784-90dc-a2cce5e9eadd",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14971,7 +15980,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常消费与保障"
+      "topic": "日常消费与保障",
+      "key": "62f5002f-1801-5356-aa14-48653b26a662",
+      "change": "same"
     },
     {
       "dim": 1,
@@ -14986,7 +15997,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "养猫生活与医疗照护"
+      "topic": "养猫生活与医疗照护",
+      "key": "b527e943-7a23-5d52-8368-590b4ce532ba",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15002,7 +16015,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "方言与英语能力"
+      "topic": "方言与英语能力",
+      "key": "c881c35a-3daa-5ce4-92f8-7a38ace03fe2",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15018,7 +16033,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "b96d7c66-7d12-5120-9c39-d77bd2c8eee5",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15034,7 +16051,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "cec0e24c-f3b9-5d69-8ea1-0d8f57fe57c8",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15050,7 +16069,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "编程与模型基础学习"
+      "topic": "编程与模型基础学习",
+      "key": "eba0d634-1ca6-5412-92f8-16a1e49790f9",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15065,7 +16086,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "84c484ae-74db-5dce-9963-befb128b7988",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15081,7 +16104,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "a412dd83-052e-5d32-8972-27fdf0a180e9",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15096,7 +16121,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "71b735c0-d6b2-58b6-bd78-5310bcdc312d",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15111,7 +16138,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "b4d84fae-075d-5bd0-acdc-b4859b178326",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15127,7 +16156,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "1119851f-aec2-53b2-80de-5fe6e2a9dcec",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15143,7 +16174,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "e978c796-b3fb-5d0f-b51b-e8b34762373c",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15159,7 +16192,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "a5a34392-fd7f-5095-b956-cc1e799ed9ad",
+      "change": "same"
     },
     {
       "dim": 2,
@@ -15175,7 +16210,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "3dbd889c-c9ed-580b-abd0-fd3dfb69dfb2",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15191,7 +16228,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "3cb70b5b-2936-5198-b3bd-e58c0539ebcf",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15206,7 +16245,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "dcbcc4b3-9a85-5eaa-8bb8-3714ffba878b",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15222,7 +16263,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "4621726c-c64a-5e64-a16a-2a194aeed072",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15238,7 +16281,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "69814325-97e6-5f4f-b714-fa264a0a82e5",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15253,7 +16298,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "cfa136f1-9fae-5518-899e-b9b9f4b2ed51",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15272,7 +16319,9 @@
       "support_count": 5,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "a810e3a4-cda5-5384-826d-16600dab0ad0",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15288,7 +16337,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "e7244a6d-8085-54da-b317-1df24e63cab2",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15306,7 +16357,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "65a21246-d269-50ef-bc5f-b05d01b8ec1a",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15322,7 +16375,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "7ff95973-a7cf-568d-8b62-be54f1d61114",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15340,7 +16395,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "410905f5-0a40-5279-9261-1d516801c31a",
+      "change": "same"
     },
     {
       "dim": 3,
@@ -15358,7 +16415,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "e50cad51-7b04-5cb8-89d1-a12bc25fe673",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15373,7 +16432,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "独立开发与工作节奏"
+      "topic": "独立开发与工作节奏",
+      "key": "73f6009f-207a-5af0-8b5b-895fc76f5072",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15390,7 +16451,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "HCI留学与雅思"
+      "topic": "HCI留学与雅思",
+      "key": "65c7ffb1-c6bd-5447-af0c-f3806e0069f4",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15407,7 +16470,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.3333,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "05ae9cea-7731-5499-b7ba-5130baae0d8c",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15425,7 +16490,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "e264afa2-fc2c-5787-906e-ee4bd18b95e5",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15443,7 +16510,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.25,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "9805108a-b119-5088-813f-ae7be8d34962",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15459,7 +16528,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "5c66dd7b-7443-5650-96d3-8775a5d3e1a8",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15475,7 +16546,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "0321c1ce-903c-5854-94a7-6aa18f7a6ccb",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15491,7 +16564,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "66a525c1-757b-59ca-ac12-b0d5033b0274",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15506,7 +16581,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "e43f515c-e15c-52b4-a859-97520fd58399",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15522,7 +16599,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "117459d6-088d-5fb8-8282-c7d1de3f354a",
+      "change": "same"
     },
     {
       "dim": 4,
@@ -15537,7 +16616,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "01d1ef9c-4d9c-56b2-8363-fc4c2948ed61",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15552,7 +16633,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "4914a8e6-136b-57b4-b533-68abc0b28ac3",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15568,7 +16651,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "afcf6784-d911-51ae-b444-9dbf70d00c3a",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15584,7 +16669,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "efd7db03-dab8-5c22-95df-12c52807e010",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15599,7 +16686,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "f5a7016c-f1dc-543b-b63c-9fe0372c4db2",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15615,7 +16704,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "658d733a-526c-53c8-b9c5-b85bc73b77d1",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15633,7 +16724,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.5,
-      "topic": "HCI留学与雅思"
+      "topic": "HCI留学与雅思",
+      "key": "c6703282-9a88-5a71-914b-24a9675c8814",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15651,7 +16744,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "HCI留学与雅思"
+      "topic": "HCI留学与雅思",
+      "key": "627b5afc-e367-5f99-b4d6-b2877d7ed916",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15669,7 +16764,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.25,
-      "topic": "HCI留学与雅思"
+      "topic": "HCI留学与雅思",
+      "key": "748a8e47-8d9e-577b-bcc9-bcb64c1a9f81",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15686,7 +16783,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.6667,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "62efa37e-962b-5773-b78a-ea98ffe6f02b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15701,7 +16800,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "f5125e22-6594-5fa5-a480-1496ad000af7",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15717,7 +16818,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "6f4e15d1-73e4-509a-bf3e-bfe43978f377",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15734,7 +16837,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "42f9c5c4-7ac8-5ca8-8abd-de84e9ffb4e7",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15749,7 +16854,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "229cd836-5ddf-524a-bb55-60537fbefb03",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15765,7 +16872,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "3bd0fd9e-c67b-5db4-8c52-87b135b317c2",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15781,7 +16890,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 5.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "5ad21f41-8df2-59ad-90b4-959043ffce20",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15798,7 +16909,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.6667,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "e970e26f-2712-5167-9725-3c6599266eab",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15814,7 +16927,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "f80ee220-7746-5cff-ab6b-3213a544fd23",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15829,7 +16944,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "c3a06fe5-a7c4-5cb0-bd3e-d57fba86be9b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15845,7 +16962,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "278b4d7f-0b3f-5100-b3f4-fc0fc1fdfd4b",
+      "change": "same"
     },
     {
       "dim": 5,
@@ -15860,7 +16979,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "fe62069e-fa2a-5010-877c-68c66805cf79",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15876,7 +16997,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.5,
-      "topic": "随记记录与日记"
+      "topic": "随记记录与日记",
+      "key": "c0909a3f-5bd2-5b79-96f9-2489eb751987",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15891,7 +17014,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "c792210c-ab83-5b9a-adb5-ea628f70d052",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15907,7 +17032,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "用户研究与流程验证"
+      "topic": "用户研究与流程验证",
+      "key": "b39fb2a7-190e-56af-a6b2-b44c688924b7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15923,7 +17050,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "任职变动与离职交接"
+      "topic": "任职变动与离职交接",
+      "key": "7d05bc45-60f0-5ee8-a42d-2ad2d1a8bd9d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15940,7 +17069,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "225833c6-4561-5b09-8091-ebc6e43e0aaa",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15956,7 +17087,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "8db051a3-73a8-577c-a7d9-8361dd3f2a0e",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15973,7 +17106,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "2001b84e-59ea-5a68-8aa5-c069baa43379",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -15988,7 +17123,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "求职准备与择业规划"
+      "topic": "求职准备与择业规划",
+      "key": "a514dc96-2908-5031-8471-075bfa2a480a",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16006,7 +17143,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "e11de7b2-8644-5a36-894c-9fa99e34067f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16022,7 +17161,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "4067785b-4bde-523f-bfe3-badfd142040d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16038,7 +17179,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "在职自学与项目实践"
+      "topic": "在职自学与项目实践",
+      "key": "0edf8b8e-6c6b-5e9b-878c-16f0991994df",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16056,7 +17199,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "f8fd3029-8d79-5cff-b3af-f65f077cc817",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16074,7 +17219,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "e93fbcd2-5217-5edd-b3e7-90120e96ffbc",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16090,7 +17237,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "7eb1ecd7-6c30-5bba-b454-2f0a7129c6eb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16106,7 +17255,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "67af8904-5caa-5f5e-80e3-e6c19b4a64c3",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16122,7 +17273,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "基金投资与定投"
+      "topic": "基金投资与定投",
+      "key": "e231f28d-cad9-589c-9782-b296d728bb72",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16139,7 +17292,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "ecdf2ed0-f0d6-51dc-8777-c51800604a0e",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16156,7 +17311,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "064f94ee-195d-5645-95d1-6d0c043a4fdb",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16172,7 +17329,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "71f9504b-2309-5663-97e3-48c4d65e21da",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16188,7 +17347,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "ea9791aa-c315-5f19-9de4-cd14abbde8c2",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16205,7 +17366,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "e8bb356b-7c6c-5710-b2a7-91e81d771d39",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16221,7 +17384,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "577c6186-b786-5be3-a31a-e73ca92737fe",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16237,7 +17402,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "朋友交往聚会与送礼"
+      "topic": "朋友交往聚会与送礼",
+      "key": "9b4fdd83-461e-5275-9b4b-c5486dab130d",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16253,7 +17420,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "室内抱石训练与结伴"
+      "topic": "室内抱石训练与结伴",
+      "key": "566df53a-60af-5113-a709-ff025a919abe",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16269,7 +17438,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "65d5be02-bd1b-5838-a541-bbe5641c8878",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16285,7 +17456,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "e44d669f-5152-5c59-b371-c999896a68c3",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16303,7 +17476,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "660fbff8-5a80-52e5-af7d-60d64075c09f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16321,7 +17496,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "81797a91-7163-59ec-a2e6-5f2ae5a5ead6",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16337,7 +17514,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "b4b82806-f548-52a7-a36d-dc2692e2c103",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16354,7 +17533,9 @@
       "support_count": 3,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.3333,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "78a0f507-ecda-578b-beb1-159940b12422",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16370,7 +17551,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "4f20ffba-e76d-596b-b9e0-eb9d8c6c41d5",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16386,7 +17569,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "89b11673-0c49-557e-94a6-f3fbe5af16b7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16402,7 +17587,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "设备使用与工作站升级"
+      "topic": "设备使用与工作站升级",
+      "key": "8be6b873-42e6-5cd4-930d-3e7caca6b1ae",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16420,7 +17607,9 @@
       "support_count": 4,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 4.0,
-      "topic": "日常软件与隐私备份"
+      "topic": "日常软件与隐私备份",
+      "key": "aa4706ea-0acb-5dd5-817e-37e83383db79",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16436,7 +17625,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "b5895966-d909-52c6-a3a3-c772ad454ac7",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16452,7 +17643,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "c8d9706a-b549-5e87-95e9-2dbfd77d2ec9",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16468,7 +17661,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "ebcffc5c-5d26-5f40-856f-66b7236f069e",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16484,7 +17679,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "49e0c1ca-2824-560a-990e-95a4f04e909f",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16499,7 +17696,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "f317727f-bf7f-53e7-a397-65ad23798c12",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16515,7 +17714,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 2.5,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "059778e9-c394-5cca-ab04-8ac6f0b2fa43",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16531,7 +17732,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "86105958-95fc-5a1b-b822-3c2255039caa",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16547,7 +17750,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "a1496636-f05d-551a-8c73-74d334c480dd",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16563,7 +17768,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "43c8f4ef-4b7d-55e2-b02f-572a812c9505",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16579,7 +17786,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "2ccfb8f9-07f5-5c40-87e8-237e345dade6",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16594,7 +17803,9 @@
       "support_count": 1,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "游戏体验与玩法偏好"
+      "topic": "游戏体验与玩法偏好",
+      "key": "7c3fd5ee-c844-53ff-b0ba-e565d8f221ae",
+      "change": "same"
     },
     {
       "dim": 8,
@@ -16610,7 +17821,9 @@
       "support_count": 2,
       "source_confidence_mean": 5.0,
       "source_importance_mean": 3.0,
-      "topic": "影视偏好与观影习惯"
+      "topic": "影视偏好与观影习惯",
+      "key": "3e3b686f-e7c0-5e58-bdcf-aeb72e99ab40",
+      "change": "same"
     }
   ],
   "sources": {

@@ -1,12 +1,13 @@
 import json
 import time
-from functools import partial
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.profile_data import write_run
 from weclone.core.inference.usage import UsageLimitReached
+from weclone.data import sources
 from weclone.data.agent import build_cost
 from weclone.data.agent import profile_pipeline as pipeline
 from weclone.server import profile_review, profile_summary
@@ -17,8 +18,9 @@ FAKE = Path(__file__).with_name("fake_build.py")
 
 
 def write_profile(run, value):
-    secure_storage.write_json(
-        run / "profile_hierarchy" / "profile_hierarchy.json",
+    """A finished run whose one fact has the key fake_build.py gives its fact."""
+    write_run(
+        run,
         {
             "domains": [],
             "dimensions": [
@@ -57,8 +59,8 @@ def web(tmp_path, monkeypatch, storage, owner_password):
     return start
 
 
-def build(client, purpose="assistant"):
-    response = client.post("/api/build", json={"purpose": purpose, "consent": True})
+def build(client, purpose="assistant", reorganize=False):
+    response = client.post("/api/build", json={"purpose": purpose, "consent": True, "reorganize": reorganize})
     assert response.status_code == 202, response.text
     return response.json()
 
@@ -96,24 +98,24 @@ def test_a_web_build_opens_its_profile_when_nothing_was_shown(web):
     assert (pipeline.RUNS_DIR / done["run"] / pipeline.LOG_FILE).is_file()
 
 
-def test_reviews_keep_the_shown_run_until_the_owner_switches(web, tmp_path, monkeypatch):
+def test_a_build_opens_its_profile_and_the_reviews_go_with_it(web, tmp_path, monkeypatch):
     old = pipeline.RUNS_DIR / "20260101_000000_000000"
     write_profile(old, "旧画像")
     client = web()
     fact = client.get("/api/profile").json()["facts"][0]
     review = {"items": [{"id": fact["id"], "version": fact["version"]}], "status": "approved"}
     assert client.post("/api/reviews/batch", json=review).status_code == 200
-    build(client)
+    build(client, reorganize=True)
     new = wait(client, "succeeded")
-    assert new["current"] is False and values(client) == ["旧画像"]
-    listed = {item["name"]: item for item in client.get("/api/runs").json()}
-    assert listed[old.name]["reviewed_at"] and listed[new["run"]]["reviewed_at"] is None
-    assert client.put("/api/run", json={"name": new["run"]}).json() == {"name": new["run"]}
-    assert values(client) == ["新画像"]
-    # The choice outlives a restart, and a run reviewed before stays as it was.
-    assert values(web()) == ["新画像"]
+    assert "--reorganize" in (pipeline.RUNS_DIR / new["run"] / pipeline.LOG_FILE).read_text(encoding="utf-8")
+    assert client.get("/api/build").json()["current"] is True
+    # The same fact, written differently: approved before, to check again now.
+    [shown] = client.get("/api/profile").json()["facts"]
+    assert (shown["value"], shown["status"], shown["outdated"]) == ("新画像", "pending", True)
+    assert all("reviewed_at" not in item for item in client.get("/api/runs").json())
+    # The choice outlives a restart.
+    assert client.put("/api/run", json={"name": old.name}).json() == {"name": old.name}
     restarted = web()
-    assert restarted.put("/api/run", json={"name": old.name}).status_code == 200
     assert restarted.get("/api/profile").json()["facts"][0]["status"] == "approved"
     assert restarted.put("/api/run", json={"name": "../x"}).json()["code"] == "run_not_found"
 
@@ -151,7 +153,7 @@ def test_a_running_request_finishes_on_the_run_it_started_with(tmp_path, storage
 
     runs = profile_review.Runs(AuthStore(tmp_path / "state" / "web.sqlite3"))
     store, _ = runs.current()
-    assert store.source.parent.parent == second
+    assert store.run == second
     runs.switch(first)
     assert store.profile()["facts"][0]["value"] == "二"
     assert runs.store().profile()["facts"][0]["value"] == "一"
@@ -220,7 +222,7 @@ def test_a_server_started_on_a_run_keeps_it_over_a_build_that_ended_before(web):
     write_profile(newer, "新画像")
     pipeline.write_status(newer, {**pipeline.new_status("assistant"), "state": "succeeded"})
     pipeline.record_build(newer)
-    client = web(source=older / "profile_hierarchy" / "profile_hierarchy.json")
+    client = web(run=older)
     assert values(client) == ["旧画像"]
 
 
@@ -260,19 +262,21 @@ def test_an_encrypted_build_writes_with_the_session_key(web, monkeypatch, storag
 
 def test_the_web_estimates_and_probes(web, monkeypatch):
     client = web()
-    monkeypatch.setattr(build_cost, "estimate", lambda *args: {"requests": 3})
-    assert client.get("/api/build/estimate?purpose=clone").json() == {"requests": 3}
-    monkeypatch.setattr(build_cost, "probe", lambda *args: {"requests": 1})
-    assert client.post("/api/build/probe", json={"purpose": "assistant"}).json() == {"requests": 1}
+    monkeypatch.setattr(build_cost, "estimate", lambda *args, reorganize: {"reorganize": reorganize})
+    assert client.get("/api/build/estimate?purpose=clone").json() == {"reorganize": False}
+    assert client.get("/api/build/estimate?purpose=clone&reorganize=true").json() == {"reorganize": True}
+    monkeypatch.setattr(build_cost, "probe", lambda *args, reorganize: {"reorganize": reorganize})
+    probe = client.post("/api/build/probe", json={"purpose": "assistant", "reorganize": True})
+    assert probe.json() == {"reorganize": True}
 
-    def failing(*args):
+    def failing(*args, **kwargs):
         raise RuntimeError("Unauthorized: bad key")
 
     monkeypatch.setattr(build_cost, "probe", failing)
     response = client.post("/api/build/probe", json={"purpose": "assistant"})
     assert response.status_code == 502 and response.json()["reason"] == "Unauthorized: bad key"
 
-    def limited(*args):
+    def limited(*args, **kwargs):
         raise UsageLimitReached("You've hit your usage limit.")
 
     monkeypatch.setattr(build_cost, "probe", limited)
@@ -281,28 +285,6 @@ def test_the_web_estimates_and_probes(web, monkeypatch):
         response.json()["code"] == "usage_limit"
         and response.json()["reason"] == "You've hit your usage limit."
     )
-
-
-def test_the_demo_cannot_build_or_switch(tmp_path, storage):
-    from weclone.server import app
-
-    storage()
-    write_profile(pipeline.RUNS_DIR / "20260101_000000_000000", "真实画像")
-    with app.demo_run("zh") as run:
-        client = TestClient(
-            app.create_app(run=run, static_dir=tmp_path / "no-static", demo_password=app.DEMO_PASSWORD)
-        )
-        client.headers["X-WeClone-Request"] = "1"
-        assert client.post("/api/auth/login", json={"password": app.DEMO_PASSWORD}).status_code == 200
-        assert client.get("/api/build/check").json()["code"] == "demo_build_disabled"
-        response = client.post("/api/build", json={"purpose": "assistant", "consent": True})
-        assert response.json()["code"] == "demo_build_disabled"
-        assert [item["name"] for item in client.get("/api/runs").json()] == ["run"]
-        assert (
-            client.put("/api/run", json={"name": "20260101_000000_000000"}).json()["code"]
-            == "demo_runs_fixed"
-        )
-        assert client.delete("/api/runs/20260101_000000_000000").json()["code"] == "demo_runs_fixed"
 
 
 def fake_codex(tmp_path, login_code, models):
@@ -323,31 +305,35 @@ def codes(found):
 
 
 @pytest.fixture
-def chats(tmp_path):
-    folder = tmp_path / "csv"
+def chats():
+    """A source of one chat, counted from its source.json."""
+    folder = sources.SOURCES_DIR / "20260101_000000_000000_csv"
     (folder / "friend").mkdir(parents=True)
     (folder / "friend" / "chat_0.csv").write_text("x")
+    info = {"type": "csv", "imported_at": "", "chats": 1, "first_at": None, "last_at": None, "skipped": 0}
+    (folder / sources.SOURCE_FILE).write_text(json.dumps(info))
     return folder
 
 
-def test_check_finds_missing_chats_and_api_settings(tmp_path, storage):
+def test_check_finds_missing_chats_and_api_settings(storage):
     settings = storage(
         extra={
             "agent_distill_args": {"llm_provider": "api"},
-            "make_dataset_args": {"platform": "chat", "csv_folder": str(tmp_path / "none"), "base_url": "u"},
+            "make_dataset_args": {"platform": "chat", "base_url": "u"},
         },
     )
     found = pipeline.check(settings, "assistant")
     assert codes(found) == ["chats_missing", "api_config_missing"]
+    assert found["problems"][0]["params"] == {}
     assert found["problems"][1]["params"] == {"keys": ["llm_api_key", "model_name"]}
     assert [problem.get("backend") for problem in found["problems"]] == [None, True]
-    assert found["chats"] == {"platform": "chat", "folder": str(tmp_path / "none"), "count": 0}
+    assert found["chats"] == {"count": 0}
 
 
-def test_check_reports_a_config_it_cannot_read(storage):
-    settings = storage(extra={"make_dataset_args": {"platform": "nope"}})
+def test_check_reports_a_config_it_cannot_read(storage, chats):
+    settings = storage(extra={"agent_distill_args": {"llm_provider": "api", "max_samples_per_window": 0}})
     found = pipeline.check(settings, "assistant")
-    assert codes(found)[0] == "config_invalid"
+    assert codes(found) == ["config_invalid"]
     assert found["problems"][0]["params"]["detail"]
 
 
@@ -356,13 +342,13 @@ def test_check_counts_chats_and_passes_a_complete_api_setup(storage, chats):
     settings = storage(
         extra={
             "agent_distill_args": {"llm_provider": "api"},
-            "make_dataset_args": {"platform": "chat", "csv_folder": str(chats), **endpoint},
+            "make_dataset_args": endpoint,
         },
     )
     found = pipeline.check(settings, "assistant", 64000)
     assert found == {
         "backend": {"provider": "api", "model": "m", "max_context_tokens": 64000},
-        "chats": {"platform": "chat", "folder": str(chats), "count": 1},
+        "chats": {"count": 1},
         "problems": [],
     }
     lock = pipeline.build_lock()
@@ -376,29 +362,6 @@ def test_check_counts_chats_and_passes_a_complete_api_setup(storage, chats):
         )
     )
     assert pipeline.check(settings, "assistant")["backend"]["max_context_tokens"] == 30400
-
-
-def test_check_finds_telegram_without_my_id(tmp_path, monkeypatch, storage, chats):
-    settings = storage(
-        extra={
-            "agent_distill_args": {"llm_provider": "api"},
-            "make_dataset_args": {
-                "platform": "telegram",
-                "base_url": "u",
-                "llm_api_key": "k",
-                "model_name": "m",
-            },
-        },
-    )
-    export = tmp_path / "telegram" / "ChatExport_1"
-    export.mkdir(parents=True)
-    (export / "result.json").write_text("{}")
-    monkeypatch.setattr(pipeline, "TELEGRAM_DIR", tmp_path / "telegram")
-    found = pipeline.check(settings, "assistant", 64000)
-    assert codes(found) == ["telegram_id_missing"] and found["chats"]["count"] == 1
-    # A folder of generic CSV chats is read without the platform's own settings.
-    found = pipeline.check(settings, "assistant", 64000, chats)
-    assert codes(found) == [] and found["chats"] == {"platform": "chat", "folder": str(chats), "count": 1}
 
 
 @pytest.mark.parametrize(
@@ -415,7 +378,6 @@ def test_check_finds_what_codex_lacks(tmp_path, monkeypatch, storage, chats, log
     settings = storage(
         extra={
             "codex_exec_args": {"model": "m", "effort": "low", "command": command, "sandbox": "read-only"},
-            "make_dataset_args": {"platform": "chat", "csv_folder": str(chats)},
         },
     )
     from weclone.data.agent import organize_memories
@@ -437,7 +399,7 @@ def test_check_wants_the_style_parser_for_a_clone(monkeypatch, storage, chats):
     settings = storage(
         extra={
             "agent_distill_args": {"llm_provider": "api"},
-            "make_dataset_args": {"platform": "chat", "csv_folder": str(chats), **endpoint},
+            "make_dataset_args": endpoint,
         },
     )
     monkeypatch.setattr(pipeline, "find_spec", lambda name: None)
@@ -448,7 +410,7 @@ def test_check_wants_the_style_parser_for_a_clone(monkeypatch, storage, chats):
 def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage):
     storage()
     problems = [
-        {"code": "chats_missing", "params": {}, "message": "dataset/csv 里没有聊天记录"},
+        {"code": "chats_missing", "params": {}, "message": "还没有添加聊天记录"},
         {"code": "codex_logged_out", "params": {}, "message": "Codex CLI 没有登录"},
     ]
     monkeypatch.setattr(
@@ -456,12 +418,14 @@ def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage
     )
     with pytest.raises(ValueError) as error:
         pipeline.run(with_style=False, output_dir=None, config_path=Path("settings.jsonc"))
-    assert str(error.value) == "运行前检查没有通过：\n- dataset/csv 里没有聊天记录\n- Codex CLI 没有登录"
+    assert str(error.value) == "运行前检查没有通过：\n- 还没有添加聊天记录\n- Codex CLI 没有登录"
     assert not pipeline.RUNS_DIR.exists() or not any(pipeline.RUNS_DIR.iterdir())
 
 
-@pytest.mark.parametrize("fails", [False, True])
-def test_a_build_from_the_upload_clears_it_once_it_succeeds(monkeypatch, storage, tmp_path, fails):
+@pytest.fixture
+def stages(monkeypatch, storage):
+    """build-profile with its stages left out. Returns its settings, the snapshots it takes and the runs whose
+    summaries it stores."""
     from weclone.data.agent import (
         chat_snapshot,
         distill_event,
@@ -480,12 +444,10 @@ def test_a_build_from_the_upload_clears_it_once_it_succeeds(monkeypatch, storage
         "sandbox": "read-only",
     }
     settings = storage(extra={"codex_exec_args": codex})
-    (pipeline.UPLOAD_DIR / "chat").mkdir(parents=True)
-    (pipeline.UPLOAD_DIR / "chat" / "chat_1_1.csv").write_text("x")
     found = {"backend": {"max_context_tokens": 64000}, "chats": {}, "problems": []}
     monkeypatch.setattr(pipeline, "check", lambda *args, **kwargs: found)
-    monkeypatch.setattr(pipeline, "load_chat_args", lambda *args: None)
-    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people, chats: None)
+    snapshots = []
+    monkeypatch.setattr(chat_snapshot, "build_snapshot", snapshots.append)
     monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
     monkeypatch.setattr(build_cost, "count", lambda *args: ({}, {}))
     monkeypatch.setattr(build_cost, "chats_of_snapshot", lambda people: [])
@@ -493,31 +455,35 @@ def test_a_build_from_the_upload_clears_it_once_it_succeeds(monkeypatch, storage
     for module in (distill_profile, distill_event):
         monkeypatch.setattr(module, "main", lambda **kwargs: None)
 
-    def organize(argv):
-        if fails:
-            raise RuntimeError("3 LLM tasks failed")
-
     def hierarchy(argv):
         output = Path(argv[argv.index("--output-dir") + 1])
         output.mkdir(parents=True)
         (output / "profile_hierarchy.json").write_text("{}")
 
-    monkeypatch.setattr(organize_memories, "main", organize)
+    monkeypatch.setattr(organize_memories, "main", lambda argv: None)
     monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
-    monkeypatch.setattr(profile_summary, "build_summaries", lambda directory: "")
-    build = partial(
-        pipeline.run,
-        with_style=False,
-        output_dir=tmp_path / "run",
-        config_path=settings,
-        confirmed=True,
-        chats_folder=pipeline.UPLOAD_DIR,
-    )
-    if fails:
-        # A failed build is built again from the same upload.
-        with pytest.raises(RuntimeError):
-            build()
-        assert pipeline.count_csv_chats(pipeline.UPLOAD_DIR) == 1
-    else:
-        build()
-        assert not pipeline.UPLOAD_DIR.exists()
+    saved = []
+    monkeypatch.setattr(profile_summary, "build_summaries", lambda run: (lambda: saved.append(run) or "", ""))
+    return settings, snapshots, saved
+
+
+def test_a_build_snapshots_every_source_and_leaves_them(stages, tmp_path, chats):
+    settings, snapshots, saved = stages
+    pipeline.run(with_style=False, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
+    assert snapshots == [tmp_path / "run" / "people"]
+    assert [source["id"] for source in sources.list_sources()] == [chats.name]
+    assert saved == [tmp_path / "run"]
+
+
+def test_a_build_that_fails_after_its_summaries_leaves_the_shown_ones(stages, tmp_path, chats, monkeypatch):
+    from weclone.data.agent.distill_style import run as distill_style
+
+    settings, _, saved = stages
+
+    def style(argv):
+        raise RuntimeError("style failed")
+
+    monkeypatch.setattr(distill_style, "main", style)
+    with pytest.raises(RuntimeError, match="style failed"):
+        pipeline.run(with_style=True, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
+    assert saved == []

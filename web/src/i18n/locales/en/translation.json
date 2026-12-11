@@ -53,14 +53,11 @@
     "assistant_plaintext": "Your data is stored unencrypted, so assistants can read it whenever the token is valid. There is nothing to open",
     "api_not_found": "This isn't available right now. WeClone may have been updated without a restart. Restart it, then reload the page",
     "demo_password_fixed": "The demo password is fixed and can't be changed",
-    "demo_settings_fixed": "This setting can't be changed in the demo",
     "consent_required": "Agree to send your chats to the model service first",
     "build_check_failed": "The checks before the build failed. Fix what they list and try again",
     "build_running": "A build is already running",
     "build_not_running": "No build is running",
     "build_cancel_unsupported": "Builds can't be cancelled from the web on Windows yet",
-    "demo_build_disabled": "The demo can't build portraits",
-    "demo_runs_fixed": "The demo has only one portrait",
     "run_not_found": "No such portrait version",
     "run_incomplete": "This version didn't finish building and can't be opened",
     "run_current": "The version shown can't be deleted. Switch to another one first",
@@ -70,13 +67,14 @@
     "upload_too_large": "The unpacked files would not fit in the free disk space",
     "upload_no_chats": "No chats found. Each chat is a folder of CSV files, named after the person you chatted with",
     "upload_duplicate_chat": "Two of the uploaded chat folders have the same name",
+    "upload_csv_invalid": "Can't read the CSV in {{name}}. Check its column names and time format",
     "upload_not_found": "This upload has ended. Choose the files again",
+    "upload_mixed_sources": "These files come from different chat sources. Upload one source at a time",
     "whatsapp_key_wrong": "This key doesn't open the backup. If the backup is protected with a password, switch to a 64-digit key in WhatsApp and back up again",
     "whatsapp_unreadable": "These WhatsApp files can't be read. They may be incomplete",
     "whatsapp_no_chats": "Nothing to import from these WhatsApp files: group chats and chats you never wrote in are left out",
     "telegram_unreadable": "These Telegram files can't be read. Make sure the export format is JSON",
     "telegram_no_chats": "Nothing to import from these Telegram files: an account export brings only one-to-one chats, and chats you never wrote in are left out",
-    "demo_data_fixed": "The demo can't take uploaded chats",
     "settings_missing": "The settings file wasn't found. Set it up again as the installation docs describe",
     "settings_unreadable": "The settings file isn't formatted correctly. Check it and try again",
     "settings_changed": "The settings were changed elsewhere and have been read again. Make your change once more",
@@ -227,7 +225,8 @@
       "all": "All",
       "pending": "Pending review",
       "approved": "Adopted",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "new": "New in this build"
     },
     "approve": "Adopt",
     "reject": "Reject",
@@ -252,6 +251,10 @@
     },
     "fact": {
       "manual": "Added by hand",
+      "outdated": "Changed",
+      "suggestion": "New version: {{value}}",
+      "suggestionAttr": "New version: {{attr}} · {{value}}",
+      "takeSuggestion": "Use new version",
       "select": "Select {{attr}}",
       "unreview": "Move back to pending",
       "edit": "Edit",
@@ -638,6 +641,8 @@
       "facts_other": "{{count}} usable entries",
       "asOf": "As of {{date}}",
       "stale": "The portrait changed, or WeClone changed how summaries are written, so this is no longer exported. Regenerate it, then approve.",
+      "suggestion": "New summary: {{title}} · {{summary}}",
+      "takeSuggestion": "Use new summary",
       "empty": "Nothing in this domain can go into a summary: its entries are above the chosen privacy level, or they are plans, commitments or outdated information.",
       "emptyFull": "No entry in this domain still holds.",
       "approve": "Approve",
@@ -780,7 +785,6 @@
     "model": {
       "title": "Model service",
       "hint": "Building a portrait hands your chats to the model set here.",
-      "demo": "The demo doesn't read this computer's model service settings.",
       "backend": "Connection",
       "backends": {
         "codex_exec": "Codex CLI",
@@ -886,8 +890,6 @@
     },
     "run": {
       "title": "Portrait versions",
-      "notReviewed": "Not reviewed yet",
-      "demo": "Demo data (synthetic, deleted on exit)",
       "none": "Unknown",
       "footnote": "Built {{date}}",
       "empty": "No portrait yet.",
@@ -895,18 +897,20 @@
       "current": "Shown",
       "switch": "Switch",
       "switched": "Switched to the portrait built {{time}}",
-      "reviewedAt": "Last reviewed {{time}}",
       "withStyle": "With speaking style",
       "separator": " · ",
       "progress": "See progress",
       "delete": "Delete this version",
       "confirmDeleteTitle": "Delete this portrait version?",
-      "confirmDelete": "The portrait built {{time}}, with its reviews and summaries, will be removed from this computer. This can't be undone.",
+      "confirmDelete": "The portrait built {{time}} will be removed from this computer. This can't be undone. Your reviews stay.",
       "deleted": "Deleted the portrait built {{time}}",
       "deleteBuild": "Delete this build",
       "confirmDeleteBuildTitle": "Delete this build?",
       "confirmDeleteBuild": "The build started {{time}} made no portrait. The copy of your chats and the half-done results it left will be removed from this computer. This can't be undone.",
       "deletedBuild": "Deleted the build started {{time}}"
+    },
+    "sources": {
+      "empty": "No data sources yet."
     }
   },
   "about": {
@@ -929,7 +933,7 @@
   },
   "build": {
     "title": "Build portrait",
-    "intro": "Turn your chats into a portrait of you. The build runs in the background, and you open it when it's done.",
+    "intro": "Turn your chats into a portrait of you. The build runs in the background and opens when it's done.",
     "loading": "Reading the build status",
     "indicator": {
       "running": "Building {{step}}/{{steps}}",
@@ -1021,14 +1025,17 @@
       "backendChoiceHint": "Saved choices apply to later builds too. Concurrency, timeouts and the rest are under Model service in <a>Settings</a>",
       "tuningInvalid": "Some options under Model service in <a>Settings</a>, such as concurrency or timeouts, aren't valid. Fix them there",
       "checking": "Checking",
-      "chats": "Chats",
+      "sources": "Data sources",
       "chatCount_one": "{{count}} chat",
       "chatCount_other": "{{count}} chats",
       "problems": "Fix these first",
       "recheck": "Check again",
       "confirm": "Confirm and start",
       "consent": "I may process these chats and agree to send them to the model service above (the provider may keep them)",
+      "reorganize": "Regroup domains from scratch",
+      "reorganizeHint": "Every entry is sorted again, so most entries you reviewed will need another look",
       "start": "Start building",
+      "update": "Update portrait",
       "startNeeds": "Still to do: {{needs}}",
       "needs": {
         "chats": "upload your chats",
@@ -1044,19 +1051,16 @@
         "whatsapp": {
           "name": "WhatsApp",
           "drop": "Drop WhatsApp chats here",
-          "replace": "Drop here to replace the uploaded WhatsApp chats",
           "hint": "Chats exported as zip or txt, or an Android backup (msgstore.db.crypt15), with your contacts as a .vcf if you like. <a>How to export</a>"
         },
         "telegram": {
           "name": "Telegram",
           "drop": "Drop a Telegram export folder here",
-          "replace": "Drop here to replace the uploaded Telegram chats",
           "hint": "Export from Telegram Desktop in JSON format, one chat or your whole account. <a>How to export</a>"
         },
         "csv": {
           "name": "Generic CSV",
           "drop": "Drop chat folders or zips here",
-          "replace": "Drop here to replace the uploaded CSV chats",
           "hint": "One folder per chat, named after the person you chatted with, holding CSV files. Convert chats from other apps to this format first. <a>Format</a>"
         }
       },
@@ -1073,6 +1077,18 @@
       "keyHint": "The 64-digit key WhatsApp gave you when you turned on end-to-end encrypted backup",
       "continue": "Continue",
       "ownerQuestion": "Which name is yours?"
+    },
+    "sources": {
+      "demo": "Demo data",
+      "imported": "Imported {{date}}",
+      "months": "{{from}} – {{to}}",
+      "notInProfile": "Not in portrait",
+      "delete": "Delete source",
+      "confirmDeleteTitle": "Delete this source?",
+      "confirmDelete_one": "The chat from this source will be removed from this computer. This can't be undone.",
+      "confirmDelete_other": "The {{count}} chats from this source will be removed from this computer. This can't be undone.",
+      "confirmDeleteUpdate_one": "When you update the portrait, entries that came only from this chat will go too.",
+      "confirmDeleteUpdate_other": "When you update the portrait, entries that came only from these chats will go too."
     },
     "running": {
       "state": "Building",
@@ -1174,7 +1190,6 @@
       },
       "spentCost": "Spent about {{amount}}.",
       "spentTokens": "Used {{tokens}}.",
-      "reviewsStay": "Your reviews stay with the portrait shown now. After opening the new one, you can switch back under Portrait versions in <a>Settings</a>.",
       "log": "Log file:\n{{log}}",
       "another": "Build another",
       "open": "Open the new portrait",
@@ -1182,7 +1197,6 @@
     },
     "problems": {
       "config_invalid": "The settings file has a problem. Fix it as the error details say, then check again",
-      "telegram_id_missing": "Reading Telegram chats also needs your own Telegram user ID. See the <a>docs</a> for how to set it",
       "chats_missing": "No chats yet. Upload them above first",
       "api_config_missing": "The API's base URL, key or model is missing. Fill them in above and save",
       "codex_missing": "Codex CLI isn't on this computer. Install it first, or use the API",
@@ -1192,7 +1206,6 @@
     }
   },
   "docs": {
-    "telegram": "https://docs.weclone.love/en/docs/deploy/export-chat-history#telegram",
     "styleDeps": "https://docs.weclone.love/en/docs/deploy/environment#speaking-style-dependencies",
     "botServer": "https://docs.weclone.love/en/docs/chatbot/bot-token#start-the-server"
   }

@@ -132,7 +132,7 @@ def test_the_windows_of_all_chat_files_share_the_workers(tmp_path, monkeypatch):
 
     def answer(request):
         barrier.wait()
-        results = [{"sample_id": "0", "state_memories": []}]
+        results = [{"sample_id": "1", "state_memories": []}]
         return LLMResponse(ok=True, parsed_json={"results": results})
 
     monkeypatch.setattr(llm_client, "build_llm_client", Mock(return_value=FakeClient(answer, max_workers=2)))
@@ -144,7 +144,7 @@ def test_the_windows_of_all_chat_files_share_the_workers(tmp_path, monkeypatch):
 
 def test_a_failed_write_closes_the_client(tmp_path, monkeypatch):
     client = FakeClient(
-        lambda request: LLMResponse(ok=True, parsed_json={"results": [{"sample_id": "0", "state_memories": []}]})
+        lambda request: LLMResponse(ok=True, parsed_json={"results": [{"sample_id": "1", "state_memories": []}]})
     )
     client.close = Mock()
     monkeypatch.setattr(llm_client, "build_llm_client", Mock(return_value=client))

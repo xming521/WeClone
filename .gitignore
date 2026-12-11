@@ -175,6 +175,7 @@ settings.json
 dataset/blocked_words.json
 dataset/wechat/*
 dataset/uploaded/
+dataset/sources/
 dataset/.uploads/
 models/*
 .secrets*
@@ -209,7 +210,7 @@ eval_Result/*
 dataset/res_csv/agent/*
 AGENTS.md
 logs/*
-web/node_modules/*
+web/node_modules
 .weclone/
 .weclone-security/
 CLAUDE.md

@@ -24,6 +24,7 @@ export function FactCard({
   const sources = useProfileStore((state) => state.input?.sources);
   const review = useProfileStore((state) => state.review);
   const edit = useProfileStore((state) => state.edit);
+  const takeSuggestion = useProfileStore((state) => state.takeSuggestion);
   const openChat = useProfileStore((state) => state.openChat);
   const chatId = useProfileStore((state) => state.chat?.id);
   // The domain view mixes dimensions under one topic, so each card names its own.
@@ -55,12 +56,28 @@ export function FactCard({
           <span className="wc-check__box" aria-hidden="true" />
           {fact.attr}
         </label>
+        {fact.outdated && <span className="fact-outdated">{t(($) => $.review.fact.outdated)}</span>}
         <PrivacyBadge level={fact.sensitivity} />
         <span className="wc-status" data-status={status}>
           {t(($) => $.review.status[fact.status])}
         </span>
       </div>
       <p className="wc-memory__value">{displayProfileText(fact.value)}</p>
+      {fact.suggestion && (
+        <div className="fact-suggestion">
+          <p>
+            {fact.suggestion.attr === fact.attr
+              ? t(($) => $.review.fact.suggestion, { value: displayProfileText(fact.suggestion.value) })
+              : t(($) => $.review.fact.suggestionAttr, {
+                  attr: fact.suggestion.attr,
+                  value: displayProfileText(fact.suggestion.value),
+                })}
+          </p>
+          <button type="button" className="wc-btn wc-btn--sm" onClick={() => void takeSuggestion(fact)}>
+            {t(($) => $.review.fact.takeSuggestion)}
+          </button>
+        </div>
+      )}
       {meta && <small className="fact-meta">{meta}</small>}
       <TagList tags={factTags(fact, sources)} limit={5} />
       <FactScores fact={fact} />

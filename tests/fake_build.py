@@ -11,6 +11,7 @@ from weclone.data.agent import profile_pipeline as pipeline
 from weclone.utils import log, secure_storage  # noqa: F401  # log sets up the terminal, as for weclone/cli.py
 
 args = sys.argv[1:]
+print("build-profile", *args[1:], flush=True)
 output = Path(args[args.index("--output-dir") + 1])
 purpose = args[args.index("--purpose") + 1]
 pipeline.RUNS_DIR = output.parent
@@ -41,6 +42,7 @@ try:
             secure_storage.write_json(
                 output / "profile_hierarchy" / "profile_hierarchy.json",
                 {
+                    "format": pipeline.PROFILE_FORMAT,
                     "domains": [],
                     "dimensions": [
                         {
@@ -49,7 +51,16 @@ try:
                             "groups": [{"name": "阅读", "items": [{"attr": "偏好", "fact_indices": [0]}]}],
                         }
                     ],
-                    "facts": [{"dim": 8, "attr": "偏好", "value": value, "source_ids": []}],
+                    "facts": [
+                        {
+                            "key": "fact-0",
+                            "change": "same",
+                            "dim": 8,
+                            "attr": "偏好",
+                            "value": value,
+                            "source_ids": [],
+                        }
+                    ],
                     "sources": {},
                 },
             )

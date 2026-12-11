@@ -1,7 +1,8 @@
-"""Chat exports under csv_folder: one folder per chat, holding CSV chunks and an optional users.json.
+"""Chats in the generic CSV format: one folder per chat, holding CSV chunks and an optional users.json.
 
-make-dataset and build-profile's chat snapshot both read chats through here, so they see the same files and the same
-chat partner. Chats read from another app's files (chat_parsers) are written here as such folders.
+make-dataset reads them under csv_folder and build-profile's chat snapshot under each source (weclone/data/sources.py),
+both through here, so they see the same files and the same chat partner. Chats read from another app's files
+(chat_parsers) are written here as such folders.
 """
 
 import csv
@@ -9,6 +10,8 @@ import io
 import json
 import os
 import re
+from collections import Counter, defaultdict
+from collections.abc import Hashable, Iterable
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -21,6 +24,13 @@ from weclone.utils.log import logger
 
 CHUNK_START = re.compile(r"_(\d+)_\d+\.csv$")
 USERS_FILE = "users.json"
+TEXT_TYPES = frozenset({"文本", "text"})
+# The fewest text messages a chat must share with another, sent at the same times, to be taken for it. One proves
+# nothing: a "hi" is in many chats, and any one message has some time offset to another. Two whose offsets agree are
+# rarely a coincidence.
+SAME_CHAT_MIN = 2
+# A text message as chats are compared by it: whether the owner sent it, its text and its time.
+Text = tuple[int, str, pd.Timestamp]
 FIELDS = [
     "id",
     "MsgSvrID",
@@ -93,6 +103,11 @@ def is_chat_file(name: str) -> bool:
     return name == USERS_FILE or name.endswith(".csv")
 
 
+def _chunk_start(path: str | Path) -> int:
+    match = CHUNK_START.search(secure_storage.logical_path(path).name)
+    return int(match.group(1)) if match else 0
+
+
 def list_csv_files(csv_folder: str | Path, parsed_files: list[str] | None = None) -> list[str]:
     """CSV chunks of every chat folder (or the given parsed files), sorted by the starting sequence number in the name."""
     csv_files = list(parsed_files) if parsed_files is not None else []
@@ -102,12 +117,7 @@ def list_csv_files(csv_folder: str | Path, parsed_files: list[str] | None = None
             if not os.path.isdir(chat_folder_path):
                 continue
             csv_files.extend(str(path) for path in secure_storage.iter_files(chat_folder_path, "*.csv"))
-
-    def start(path: str) -> int:
-        match = CHUNK_START.search(secure_storage.logical_path(path).name)
-        return int(match.group(1)) if match else 0
-
-    return sorted(csv_files, key=start)
+    return sorted(csv_files, key=_chunk_start)
 
 
 def read_csv(file_path: str | Path) -> pd.DataFrame:
@@ -119,6 +129,12 @@ def read_csv(file_path: str | Path) -> pd.DataFrame:
         escapechar=None,
         keep_default_na=False,
     )
+
+
+def read_chat(folder: str | Path) -> pd.DataFrame:
+    """Every CSV chunk of a chat folder as one table, in the order of their starting sequence numbers."""
+    files = sorted(secure_storage.iter_files(folder, "*.csv"), key=_chunk_start)
+    return pd.concat([read_csv(path) for path in files], ignore_index=True)
 
 
 def load_users_data(folder_path: str | Path) -> dict:
@@ -148,3 +164,49 @@ def find_partner_talker(folder_name: str, df: pd.DataFrame) -> str:
     if folder_name not in received_talkers and len(received_talkers) == 1:
         return received_talkers[0]
     return folder_name
+
+
+def message_texts(messages: Iterable[ChatMessage]) -> list[Text]:
+    return [
+        (int(message.is_sender), message.msg, pd.Timestamp(message.CreateTime))
+        for message in messages
+        if message.type_name.lower() in TEXT_TYPES
+    ]
+
+
+def frame_texts(rows: pd.DataFrame) -> list[Text]:
+    """The text messages of a chat's CSV rows."""
+    texts = rows[rows["type_name"].astype(str).str.lower().isin(TEXT_TYPES)]
+    return list(
+        zip(texts["is_sender"].astype(int), texts["msg"].astype(str), pd.to_datetime(texts["CreateTime"]))
+    )
+
+
+def shared(texts: list[Text], other: list[Text]) -> tuple[int, pd.Timedelta]:
+    """How many of these text messages the other chat has at the same times, give or take one offset in whole
+    minutes, and that offset, which added to their times gives the other chat's. Two copies of a chat can be off by
+    whole hours: a WhatsApp backup's times are in the computer's time zone, an export's in the phone's."""
+    times = defaultdict(set)
+    for sender, text, time in other:
+        times[(sender, text)].add(time.floor("min"))
+    offsets: Counter = Counter()
+    for sender, text, time in texts:
+        minute = time.floor("min")
+        offsets.update({other_time - minute for other_time in times[(sender, text)]})
+    if not offsets:
+        return 0, pd.Timedelta(0)
+    offset, count = offsets.most_common(1)[0]
+    return count, offset
+
+
+def same_chat(texts: list[Text], chats: dict[Hashable, list[Text]]) -> tuple[Hashable, pd.Timedelta] | None:
+    """Of these chats, the one holding at least half of these text messages at the same times, and at least
+    SAME_CHAT_MIN of them, with the offset of its times to theirs. The first one wins a tie."""
+    best, found = None, (0, pd.Timedelta(0))
+    for key, other in chats.items():
+        counted = shared(texts, other)
+        if best is None or counted[0] > found[0]:
+            best, found = key, counted
+    if best is None or found[0] < SAME_CHAT_MIN or found[0] * 2 < len(texts):
+        return None
+    return best, found[1]

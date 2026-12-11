@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-from weclone.server.source_chat import ROOT, sample_id
+from weclone.server.source_chat import sample_id
 from weclone.utils import secure_storage as secure
 
 # Lines about these topics never appear in the intro, nor do chats behind facts filed under them.
@@ -62,7 +62,7 @@ def chat_lines(data, facts_of, paths):
             path = secure.logical_path(origin["file"])
             if path.suffix != ".json" or "archive" in path.parts:
                 continue
-            path = path if path.is_absolute() else ROOT / path
+            path = path if path.is_absolute() else secure.HOME / path
             files[path] = None
             # State and event extraction read the same chats from files of the same name.
             key = (path.name, str(origin.get("sample_id")))

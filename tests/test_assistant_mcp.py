@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.profile_data import fact
+from tests.profile_data import fact, write_run
 from weclone.data.agent.llm_profile_hierarchy import dimension_view
 from weclone.server import assistant, auth, profile_summary
 from weclone.server.profile_review import create_app
@@ -70,9 +70,7 @@ def summary_model(monkeypatch):
 def owner(tmp_path, storage):
     """The owner's logged-in browser, on plaintext storage."""
     storage()
-    source = tmp_path / "profile_hierarchy.json"
-    source.write_text(json.dumps(hierarchy(), ensure_ascii=False), encoding="utf-8")
-    client = TestClient(create_app(tmp_path / "profile_review.sqlite3", source, tmp_path / "static"))
+    client = TestClient(create_app(write_run(tmp_path / "run", hierarchy()), tmp_path / "static"))
     client.headers["X-WeClone-Request"] = "1"
     password = {"password": "assistant-test", "confirmation": "assistant-test"}
     assert client.post("/api/auth/setup", json=password).status_code == 200
@@ -137,9 +135,7 @@ def test_the_token_is_shown_once_kept_as_a_hash_and_outlives_rebuilds(owner, tmp
     assert owner.post("/api/assistant/access", json={"hours": 1}).status_code == 409
 
     choose(owner, "normal")
-    rebuilt = create_app(
-        tmp_path / "rebuilt.sqlite3", tmp_path / "profile_hierarchy.json", tmp_path / "static"
-    )
+    rebuilt = create_app(write_run(tmp_path / "rebuilt", hierarchy()), tmp_path / "static")
     agent = Assistant(rebuilt, token)
     assert agent.call("weclone_search", keywords=["补助"]) == (assistant.NOT_FOUND, False)
     # A new token stops the old one.
@@ -333,7 +329,7 @@ def test_each_call_is_logged_with_the_client_and_what_it_returned(owner, tmp_pat
     agent = Assistant(owner.app, new_token(owner), user_agent="codex_cli_rs/0.163.0")
     agent.call("weclone_search", keywords=["辣"])
     agent.call("weclone_search", keywords=[])
-    db = sqlite3.connect(tmp_path / "profile_review.sqlite3")
+    db = sqlite3.connect(tmp_path / "state" / assistant.CALLS_FILE)
     try:
         rows = db.execute("SELECT client, tool, arguments, returned FROM assistant_calls").fetchall()
     finally:
@@ -363,11 +359,10 @@ def test_a_failing_audit_write_is_a_tool_error_not_a_server_error(owner, monkeyp
 def test_encrypted_data_is_read_only_while_the_owner_allows_it(tmp_path, monkeypatch, storage):
     storage("encrypted")
     secure_storage.ensure_initialized("assistant-test")
-    source = tmp_path / "profile_hierarchy.json"
-    secure_storage.write_json(source, hierarchy())
+    run = write_run(tmp_path / "run", hierarchy())
     # From here on only the server holds the key.
     secure_storage.lock()
-    app = create_app(tmp_path / "profile_review.sqlite3", source, tmp_path / "static")
+    app = create_app(run, tmp_path / "static")
     owner = TestClient(app, headers={"X-WeClone-Request": "1"})
 
     def login():
@@ -392,7 +387,11 @@ def test_encrypted_data_is_read_only_while_the_owner_allows_it(tmp_path, monkeyp
         "找到 1 条：\n- [d2] 口味偏好：爱吃辣（兴趣与偏好，当前，2 次，2024-07）",
         False,
     )
-    assert not (tmp_path / "profile_review.sqlite3").exists()
+    # The call log is stored encrypted, and reading makes no conclusions database.
+    assert secure_storage.is_encrypted_file(
+        secure_storage.encrypted_path(tmp_path / "state" / assistant.CALLS_FILE)
+    )
+    assert not secure_storage.file_exists(tmp_path / "state" / "conclusions.sqlite3")
     with monkeypatch.context() as later:
         later.setattr(auth, "time", SimpleNamespace(time=lambda: until + 1))
         assert agent.call("weclone_search", keywords=["辣"])[1]

@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -206,7 +207,9 @@ class FakeClient:
             return LLMResponse(ok=False, error="AuthenticationError: bad key")
         task = request.metadata["task"].removesuffix("_distill")
         empty = [] if task == "state" else {"surface_events": []}
-        results = [{"sample_id": sid, f"{task}_memories": empty} for sid in request.metadata["sample_ids"]]
+        # The prompt numbers the samples by their place in the window.
+        places = range(1, len(request.metadata["sample_ids"]) + 1)
+        results = [{"sample_id": str(place), f"{task}_memories": empty} for place in places]
         usage = {"prompt_tokens": 1200, "completion_tokens": 300, "prompt_cache_hit_tokens": 800}
         return LLMResponse(
             ok=True,
@@ -234,7 +237,7 @@ def configured(storage, tmp_path, monkeypatch):
             },
         }
     )
-    monkeypatch.setattr(build_cost, "chats_of_config", lambda config_path, folder: [chat(30), chat(12, "b")])
+    monkeypatch.setattr(build_cost, "chats_of_sources", lambda: [chat(30), chat(12, "b")])
     return config
 
 
@@ -261,6 +264,28 @@ def test_a_probe_measures_real_windows_and_caches_their_answers(configured, monk
     config["make_dataset_args"]["model_name"] = "deepseek-v4-pro"
     configured.write_text(json.dumps(config))
     assert build_cost.estimate(configured, "assistant")["probe"] is None
+
+
+def test_the_later_stages_scale_by_what_an_update_sends_or_else_by_everything(configured, monkeypatch):
+    monkeypatch.setattr(build_cost, "LATER_REQUESTS", 1.0)
+
+    def later(**kwargs):
+        return build_cost.estimate(configured, "assistant", **kwargs)["plan"]["later"]
+
+    args = build_cost.llm_settings(configured)
+    _, pending = build_cost.count(build_cost.chats_of_sources(), args, "assistant")
+    everything = sum(len(windows) for windows in pending.values())
+    LLMCache().put_many(
+        (distill_profile.sample_cache_key(sample, task="state", target_role="assistant"), "t", [], "m")
+        for sample in pending["state"][0]
+    )
+    _, pending = build_cost.count(build_cost.chats_of_sources(), args, "assistant")
+    left = sum(len(windows) for windows in pending.values())
+    assert left < everything
+    # With no profile shown, the build organizes everything from scratch.
+    assert later() == everything
+    monkeypatch.setattr(pipeline, "shown_run", lambda: Path("shown"))
+    assert later() == left and later(reorganize=True) == everything
 
 
 def test_a_probe_that_gets_no_answer_says_why(configured, monkeypatch):

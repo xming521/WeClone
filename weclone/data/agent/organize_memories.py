@@ -1,17 +1,21 @@
 """Organize extracted profile/event memories by life domain and dimension without reading chat messages.
 
-Stages: prepare reads the extracted memories and notes which chat each peer id stands for (the stable contact id,
-P1, P2, ..., from the people files). domains induces the person's life domains from extraction tags
-and maps the tags to them. peers writes one line per chat peer on how they relate to B, from the memories that
-mention them. classify assigns each memory dimensions and, per dimension, the domains it belongs to, in
+Stages: prepare reads the extracted memories, each named by its memory key, and notes which chat each peer id stands
+for (the stable contact id, P1, P2, ..., from the people files). domains induces the person's life domains from
+extraction tags and maps the tags to them. peers writes one line per chat peer on how they relate to B, from the
+memories that mention them. classify assigns each memory dimensions and, per dimension, the domains it belongs to, in
 batches grouped by the tags' domains, places what passes between B and a peer by that relation, and gives
 every memory a privacy level.
 summarize writes facts per (domain, dimension), each with its own privacy level and time scope (stable,
-current, superseded or dated); dimension 6 is summarized per chat peer. A large group is summarized in
+current, superseded or dated); dimensions 6 and 7 are summarized per chat peer too. A large group is summarized in
 time-ordered parts whose facts are then merged. Identity facts of every domain share one request, so the model
 can tell which candidate a later one replaced, and profile groups of different domains that share a memory
-share one request, so its fact is written once. llm_profile_hierarchy later groups the profile facts into
-topics.
+share one request, so its fact is written once. Last, each fact gets the fact key of the fact it continues
+(fact_keys). llm_profile_hierarchy later groups the profile facts into topics.
+
+An update of a previous version (--previous-run) keeps its domains, maps only the tags new to it, and reuses the
+classification of each memory and the facts of each summary group whose input is unchanged, so only what new data
+touches is asked. --from-scratch induces the domains anew and asks every stage but the peer relations again.
 """
 
 from __future__ import annotations
@@ -30,13 +34,15 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any
 
-from weclone.data.agent import distill_profile
+from weclone.data.agent import conclusions, distill_profile, fact_keys
 from weclone.data.agent.contacts import CONTACT_ID
 from weclone.data.agent.llm_cache import LLMCache, cache_key
+from weclone.data.agent.profile_pipeline import PROFILE_FORMAT
 from weclone.prompts.memory_organization import (
     BATCH_SUMMARY_SCHEMA,
     CLASSIFY_SCHEMA,
     DOMAIN_SCHEMA,
+    NEW_DOMAIN_SCHEMA,
     PEER_SCHEMA,
     PROFILE_DIMS,
     SENSITIVITY_LEVELS,
@@ -45,9 +51,13 @@ from weclone.prompts.memory_organization import (
     TIME_SCOPES,
     batch_summary_prompt,
     classify_prompt,
+    classify_rules,
+    domain_block,
     domain_prompt,
+    new_domain_prompt,
     peer_prompt,
     summarize_prompt,
+    summary_rules,
     tag_domain_prompt,
 )
 from weclone.utils import secure_storage
@@ -55,6 +65,11 @@ from weclone.utils.log import logger
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 STAGES = ("prepare", "domains", "peers", "classify", "summarize")
+# Stages a from-scratch organization still reads from the cache: a peer's relation follows from the peer's memories
+# alone, whatever the domains.
+CACHED_FROM_SCRATCH = {"peers"}
+# The hex digits a memory key keeps, as a contact key and a session key do.
+KEY_CHARS = 16
 # The context window assumed when neither the settings nor the model catalog give one: what mainstream API models took
 # at least as of 2026-11. Prompts rarely come near it (other caps bound each batch), so it is a safety margin.
 DEFAULT_CONTEXT_WINDOW = 128_000
@@ -74,8 +89,21 @@ PEER_RELATION_CHARS = 100
 PEER_PLACEHOLDER = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９_])[AＡ](?![A-Za-zＡ-Ｚａ-ｚ0-9０-９_]|股)")
 
 
-def digest(value: Any) -> str:
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+def memory_key(session: str, kind: str, content: str) -> str:
+    """A memory's name across builds: its session's key, its kind (S or ES) and its text, however the chats are
+    read."""
+    text = json.dumps([session, kind, content], ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:KEY_CHARS]
+
+
+def local_ids(count: int) -> list[str]:
+    """The numbers a prompt names its memories by, S1, S2, ..., short for the model to copy. The answer is mapped
+    back to memory keys by place."""
+    return [f"S{i}" for i in range(1, count + 1)]
+
+
+def numbered(rows: list[dict]) -> list[dict]:
+    return [{**row, "id": local} for row, local in zip(rows, local_ids(len(rows)), strict=True)]
 
 
 def save(path: Path, value: Any) -> None:
@@ -115,10 +143,10 @@ def allowed_dimensions(record: dict) -> tuple[int, ...]:
 
 
 def read_memories(input_dir: Path) -> tuple[list[dict], dict[str, dict]]:
-    """Memories passing the score filters, and the chat_with name behind each peer id."""
+    """Memories passing the score filters, named by their memory keys, and the chat_with name behind each peer id.
+    A sample's id is its session key."""
     records: dict[str, dict] = {}
     peers: dict[str, dict] = {}
-    sample_ids: dict[str, str] = {}
     for directory, field in (("state_people", "state_memories"), ("event_people", "event_memories")):
         for path in secure_storage.iter_files(input_dir / directory):
             if "manifest" in path.name:
@@ -132,10 +160,6 @@ def read_memories(input_dir: Path) -> tuple[list[dict], dict[str, dict]]:
                 if not isinstance(peer, str) or not CONTACT_ID.fullmatch(peer):
                     raise ValueError(f"chat_with_id must be a contact id such as P3: {path}, sample {sid}")
                 peers.setdefault(peer, {"chat_with": sample.get("chat_with")})
-                sample_key = sample_ids.setdefault(
-                    digest([peer, sid, sample.get("time", "")]),
-                    f"C{len(sample_ids) + 1}",
-                )
                 payload = sample.get(field)
                 # A sample whose extraction failed has no answer, and the next build asks it again.
                 if payload is None:
@@ -150,7 +174,7 @@ def read_memories(input_dir: Path) -> tuple[list[dict], dict[str, dict]]:
                         content = memory.get(content_field)
                         if not isinstance(content, str) or not content.strip():
                             raise ValueError(f"Empty memory: {path}, sample {sid}, index {memory_index}")
-                        memory_key = digest([kind, sample_key, memory])
+                        key = memory_key(sid, kind, content)
                         origin = {
                             "file": str(secure_storage.logical_path(path)),
                             "sample_id": sid,
@@ -158,12 +182,12 @@ def read_memories(input_dir: Path) -> tuple[list[dict], dict[str, dict]]:
                             "kind": kind,
                             "memory_index": memory_index,
                         }
-                        if memory_key in records:
-                            records[memory_key]["origins"].append(origin)
+                        if key in records:
+                            records[key]["origins"].append(origin)
                             continue
                         record = {
-                            "id": f"{kind}:{len(records) + 1}",
-                            "sample": sample_key,
+                            "id": key,
+                            "sample": sid,
                             "peer": peer,
                             "kind": kind,
                             "sample_time": sample.get("time", ""),
@@ -174,20 +198,25 @@ def read_memories(input_dir: Path) -> tuple[list[dict], dict[str, dict]]:
                             "confidence": memory["confidence"],
                             "origins": [origin],
                         }
-                        for key in (
+                        for name in (
                             "preference_type",
                             "status",
                             "event_types",
                             "people",
                             "locations",
                         ):
-                            if key in memory:
-                                record[key] = memory[key]
-                        records[memory_key] = record
+                            if name in memory:
+                                record[name] = memory[name]
+                        records[key] = record
     selected = [row for row in records.values() if row["importance"] >= 2 and row["confidence"] >= 3]
     if not selected:
         raise ValueError(f"No extracted memories match the input and score filters in {input_dir}")
-    return sorted(selected, key=lambda row: (row["sample_time"], row["sample"], row["id"])), peers
+    # Ordered by what the memories are, not by the order the files were read in, so prompts follow suit.
+    ordered = sorted(
+        selected,
+        key=lambda row: (row["sample_time"], row["sample"], row["kind"], row["origins"][0]["memory_index"]),
+    )
+    return ordered, {peer: peers[peer] for peer in sorted(peers, key=lambda peer: (len(peer), peer))}
 
 
 def prompt_record(record: dict, *, include_sample_time: bool = False) -> dict:
@@ -340,17 +369,12 @@ def domain_tags(counts: Counter) -> list[str]:
     return ranked[: min(DOMAIN_TAG_LIMIT, max(frequent, DOMAIN_TAG_FLOOR))]
 
 
-def validate_domains(payload: Any) -> list[dict]:
-    if (
-        not isinstance(payload, dict)
-        or set(payload) != {"domains"}
-        or not isinstance(payload["domains"], list)
-    ):
-        raise ValueError("Domain induction requires domains array")
-    if not 1 <= len(payload["domains"]) <= MAX_DOMAINS:
-        raise ValueError(f"Domain induction must return 1 to {MAX_DOMAINS} domains")
-    domains, names = [], set()
-    for domain in payload["domains"]:
+def domain_entries(entries: Any, taken: set[str]) -> list[dict]:
+    """Domains with names and descriptions stripped, their names Chinese and unlike each other and the taken ones."""
+    if not isinstance(entries, list):
+        raise ValueError("Domains must be an array")
+    domains, names = [], set(taken)
+    for domain in entries:
         if not isinstance(domain, dict) or set(domain) != {"name", "description"}:
             raise ValueError("Domain requires name and description")
         name = domain["name"].strip() if isinstance(domain["name"], str) else ""
@@ -363,7 +387,19 @@ def validate_domains(payload: Any) -> list[dict]:
     return domains
 
 
-def validate_tag_domains(payload: Any, ids: set[int], domain_count: int) -> dict[int, int]:
+def validate_domains(payload: Any) -> list[dict]:
+    if not isinstance(payload, dict) or set(payload) != {"domains"}:
+        raise ValueError("Domain induction requires domains array")
+    domains = domain_entries(payload["domains"], set())
+    if not 1 <= len(domains) <= MAX_DOMAINS:
+        raise ValueError(f"Domain induction must return 1 to {MAX_DOMAINS} domains")
+    return domains
+
+
+def validate_tag_domains(
+    payload: Any, ids: set[int], domain_count: int, *, unplaced: bool = False
+) -> dict[int, int]:
+    """Each tag's domain number; 0 for a tag that fits none, when `unplaced` allows it."""
     if not isinstance(payload, dict) or set(payload) != {"items"} or not isinstance(payload["items"], list):
         raise ValueError("Tag mapping requires items array")
     mapping = {}
@@ -372,12 +408,87 @@ def validate_tag_domains(payload: Any, ids: set[int], domain_count: int) -> dict
             raise ValueError("Tag mapping item requires id and domain")
         if type(item["id"]) is not int or item["id"] not in ids or item["id"] in mapping:
             raise ValueError("Unknown or duplicate tag id")
-        if type(item["domain"]) is not int or not 1 <= item["domain"] <= domain_count:
+        if type(item["domain"]) is not int or not (0 if unplaced else 1) <= item["domain"] <= domain_count:
             raise ValueError("Unknown domain id")
         mapping[item["id"]] = item["domain"]
     if len(mapping) != len(ids):
         raise ValueError("Missing tag ids")
     return mapping
+
+
+def validate_new_domains(
+    payload: Any, ids: set[int], domains: list[dict], limit: int
+) -> tuple[list[dict], dict[int, int]]:
+    """The domains added after the given ones, at most `limit` and each holding a tag, and each tag's domain."""
+    if not isinstance(payload, dict) or set(payload) != {"domains", "items"}:
+        raise ValueError("New domains require domains and items")
+    added = domain_entries(payload["domains"], {domain["name"] for domain in domains})
+    if len(added) > limit:
+        raise ValueError(f"At most {limit} domains may be added")
+    mapping = validate_tag_domains({"items": payload["items"]}, ids, len(domains) + len(added))
+    if set(range(len(domains) + 1, len(domains) + len(added) + 1)) - set(mapping.values()):
+        raise ValueError("A new domain holds no tag")
+    return added, mapping
+
+
+def induce_domains(tags: list[str], counts: Counter, runner: LLMTasks) -> tuple[list[dict], dict[str, int]]:
+    """Domains induced from the tags, and the domain number of each tag."""
+    domains = runner.run(
+        [{"stage": "domains", "prompt": domain_prompt([(tag, counts[tag]) for tag in tags])}],
+        lambda payload, _: validate_domains(payload),
+    )[0]
+    tasks = [
+        {"stage": "tag_domains", "ids": [i for i, _ in batch], "prompt": tag_domain_prompt(domains, batch)}
+        for batch in distill_profile.batched(list(enumerate(tags, 1)), TAG_BATCH)
+    ]
+    results = runner.run(
+        tasks, lambda payload, task: validate_tag_domains(payload, set(task["ids"]), len(domains))
+    )
+    return domains, {tags[i - 1]: domain for result in results for i, domain in result.items()}
+
+
+def extend_domains(
+    previous: dict, tags: list[str], counts: Counter, runner: LLMTasks
+) -> tuple[list[dict], dict[str, int]]:
+    """The previous version's domains and tag mapping, with the tags new to it mapped, onto domains added for them
+    when none fits. Domains keep their numbers, also those without memories this time, so the domain list each
+    classification unit holds stays the same."""
+    domains, mapping = list(previous["domains"]), dict(previous["tags"])
+    new = [tag for tag in tags if tag not in mapping]
+    if not new:
+        return domains, mapping
+    tasks = [
+        {
+            "stage": "tag_domains",
+            "ids": [i for i, _ in batch],
+            "prompt": tag_domain_prompt(domains, batch, new=True),
+        }
+        for batch in distill_profile.batched(list(enumerate(new, 1)), TAG_BATCH)
+    ]
+    results = runner.run(
+        tasks,
+        lambda payload, task: validate_tag_domains(payload, set(task["ids"]), len(domains), unplaced=True),
+    )
+    placed = {new[i - 1]: domain for result in results for i, domain in result.items()}
+    mapping.update((tag, domain) for tag, domain in placed.items() if domain)
+    homeless = [tag for tag in new if not placed[tag]]
+    room = MAX_DOMAINS - len(domains)
+    # With no room for a domain the tags stay unmapped, which only leaves their memories out of the batching by domain.
+    if homeless and room > 0:
+        numbered_tags = [(i, tag, counts[tag]) for i, tag in enumerate(homeless, 1)]
+        [(added, placed)] = runner.run(
+            [
+                {
+                    "stage": "new_domains",
+                    "ids": [i for i, _, _ in numbered_tags],
+                    "prompt": new_domain_prompt(domains, numbered_tags, room),
+                }
+            ],
+            lambda payload, task: validate_new_domains(payload, set(task["ids"]), domains, room),
+        )
+        domains += added
+        mapping.update((homeless[i - 1], domain) for i, domain in placed.items())
+    return domains, mapping
 
 
 def peer_memories(records: list[dict], limit: int = PEER_MEMORY_LIMIT) -> dict[str, list[dict]]:
@@ -506,6 +617,13 @@ def validate_classification(payload: Any, records: list[dict], domain_count: int
     return payload["items"]
 
 
+def classification_answer(payload: Any, task: dict, by_id: dict[str, dict], domain_count: int) -> list[dict]:
+    """A classify request's items, checked against the numbers its prompt gave the memories, with memory keys."""
+    keys = dict(zip(task["ids"], task["keys"], strict=True))
+    items = validate_classification(payload, [{**by_id[keys[i]], "id": i} for i in task["ids"]], domain_count)
+    return [{**item, "id": keys[item["id"]]} for item in items]
+
+
 def validate_summary(payload: Any, source_ids: set[str]) -> dict:
     if not isinstance(payload, dict) or set(payload) != {"facts"}:
         raise ValueError("Summary requires facts")
@@ -539,19 +657,56 @@ def validate_summary(payload: Any, source_ids: set[str]) -> dict:
 
 
 def summary_groups(classifications: list[dict], by_id: dict[str, dict], domains: list[dict]) -> list[dict]:
-    """Summary units: chat peer for dimension 6, (domain, dimension) for the others, named by the domain."""
+    """Summary units: chat peer for dimension 6, (domain, dimension) for the others, named by the domain, and split by
+    chat peer for dimension 7 too, so a new chat leaves the groups of the others as they were."""
     members: dict[tuple[int, int, str], set[str]] = defaultdict(set)
     for item in classifications:
+        peer = by_id[item["id"]]["peer"]
         for field in item["fields"]:
             if field["dim"] == 6:
-                members[(6, 0, by_id[item["id"]]["peer"])].add(item["id"])
+                members[(6, 0, peer)].add(item["id"])
             else:
-                members[(field["dim"], field["domain"], "")].add(item["id"])
+                members[(field["dim"], field["domain"], peer if field["dim"] == 7 else "")].add(item["id"])
     groups = []
-    for (dim, domain, peer), ids in sorted(members.items()):
-        label = {"peer": peer} if dim == 6 else {"domain": domains[domain - 1]["name"]}
+    for (dim, domain, peer), ids in sorted(
+        members.items(), key=lambda pair: (*pair[0][:2], len(pair[0][2]), pair[0][2])
+    ):
+        label = {} if dim == 6 else {"domain": domains[domain - 1]["name"]}
+        if peer:
+            label["peer"] = peer
         groups.append({"dim": dim, **label, "source_ids": sorted(ids)})
     return groups
+
+
+def summary_unit(group: dict, by_id: dict[str, dict]) -> str:
+    """What a group's facts follow from: the rules of its dimension, its domain and peer, and its memories with their
+    privacy levels."""
+    records = sorted(
+        (by_id[rid] for rid in group["source_ids"]), key=lambda row: (row["sample_time"], row["id"])
+    )
+    return cache_key(
+        "summary_unit",
+        *summary_rules(group["dim"]),
+        group["dim"],
+        group.get("domain"),
+        group.get("peer"),
+        [prompt_record(row, include_sample_time=True) for row in records],
+    )
+
+
+def classify_unit(row: dict, domains: list[dict], relations: dict[str, str]) -> str:
+    """What a memory's classification follows from: the rules for its dimensions, the domains, the relation of its
+    chat peer and the memory as a prompt shows it."""
+    shown = prompt_record(row)
+    del shown["id"]
+    return cache_key(
+        "classify_unit",
+        *classify_rules(allowed_dimensions(row)),
+        CLASSIFY_SCHEMA,
+        domain_block(domains),
+        relations.get(row["peer"], ""),
+        shown,
+    )
 
 
 def task_schema(task: dict) -> dict:
@@ -562,6 +717,7 @@ def task_schema(task: dict) -> dict:
     return {
         "domains": DOMAIN_SCHEMA,
         "tag_domains": TAG_DOMAIN_SCHEMA,
+        "new_domains": NEW_DOMAIN_SCHEMA,
         "peers": PEER_SCHEMA,
         "classify": CLASSIFY_SCHEMA,
     }.get(task["stage"], SUMMARY_SCHEMA)
@@ -569,10 +725,13 @@ def task_schema(task: dict) -> dict:
 
 class LLMTasks:
     """Runs prompt tasks on the configured model. Answers live in an LLM cache keyed by stage, prompt and schema, so
-    tasks answered by an earlier run, or before a failure, are not asked again."""
+    tasks answered by an earlier run, or before a failure, are not asked again. From scratch (args.from_scratch),
+    tasks of other stages than CACHED_FROM_SCRATCH are asked again and their answers replace the cached ones."""
 
     def __init__(self, args: argparse.Namespace, cache_path: Path | None = None):
         from weclone.core.inference.llm_client import build_llm_client
+
+        self.from_scratch = bool(getattr(args, "from_scratch", False))
 
         options = distill_profile.default_args()
         options.config_path = args.config_path
@@ -602,7 +761,12 @@ class LLMTasks:
         input_stats = [self.budget.check(task["prompt"]) for task in tasks]
         schemas = [task_schema(task) for task in tasks]
         keys = [cache_key(task["stage"], task["prompt"], schema) for task, schema in zip(tasks, schemas)]
-        answers = self.cache.get_many(keys)
+        fresh = {
+            key
+            for key, task in zip(keys, tasks)
+            if getattr(self, "from_scratch", False) and task["stage"] not in CACHED_FROM_SCRATCH
+        }
+        answers = self.cache.get_many(key for key in keys if key not in fresh)
         # One request per question, even when several tasks ask the same one.
         first: dict[str, int] = {}
         for i, key in enumerate(keys):
@@ -645,6 +809,12 @@ class LLMTasks:
         )
         errors: Counter[str] = Counter()
         answered = []
+
+        def keep():
+            self.cache.put_many((row for row in answered if row[0] not in fresh))
+            self.cache.put_many((row for row in answered if row[0] in fresh), replace=True)
+            answered.clear()
+
         try:
             for settled in generate_each(self.client, jobs, check):
                 i = settled.job
@@ -655,10 +825,9 @@ class LLMTasks:
                 answered.append((keys[i], tasks[i]["stage"], settled.result, settled.attempts[-1].model))
                 # Each write of an encrypted cache rewrites all of it, so answers are kept a few at a time.
                 if len(answered) >= self.options.batch_size:
-                    self.cache.put_many(answered)
-                    answered = []
+                    keep()
         finally:
-            self.cache.put_many(answered)
+            keep()
         failed = errors.total()
         if failed:
             logger.error(
@@ -677,6 +846,38 @@ class LLMTasks:
         self.client.close()
 
 
+def localize(tasks: list[dict]) -> tuple[list[dict], list[str]]:
+    """Copies of the summary tasks of one prompt that name memories by its numbers, S1, S2, ... in the order the
+    prompt shows them, and the memory key behind each number."""
+    numbers: dict[str, str] = {}
+
+    def number(key: str) -> str:
+        return numbers.setdefault(key, f"S{len(numbers) + 1}")
+
+    copies = []
+    for task in tasks:
+        if task["stage"] == "reduce":
+            rows = [
+                {**fact, "source_ids": [number(sid) for sid in fact["source_ids"]]} for fact in task["rows"]
+            ]
+        else:
+            rows = [{**row, "id": number(row["id"])} for row in task["rows"]]
+        local = sorted((number(sid) for sid in task["source_ids"]), key=lambda local: int(local[1:]))
+        copies.append({**task, "rows": rows, "source_ids": local})
+    return copies, list(numbers)
+
+
+def single_prompt(task: dict) -> str:
+    """The prompt of a summary task asked on its own, the task named by its prompt's numbers."""
+    return summarize_prompt(
+        task["dim"],
+        task["rows"],
+        reduced=task["stage"] == "reduce",
+        peer=task.get("peer"),
+        domain=task.get("domain"),
+    )
+
+
 def pack_summary(
     dim: int,
     rows: list[dict],
@@ -687,11 +888,27 @@ def pack_summary(
     domain: str | None = None,
     max_records: int = 300,
 ) -> list[dict]:
+    """Summary tasks of one group's rows, cut where a prompt would exceed `max_records` memories or the budget."""
+
+    def task(batch):
+        return {
+            "stage": "reduce" if reduced else "summarize",
+            "dim": dim,
+            "domain": domain,
+            "peer": peer,
+            "rows": batch,
+            "source_ids": sorted(
+                {sid for row in batch for sid in (row["source_ids"] if reduced else [row["id"]])}
+            ),
+        }
+
+    def prompt(batch):
+        return single_prompt(localize([task(batch)])[0][0])
+
     def fits(items):
         if not reduced and len(items) > max_records:
             return False
-        prompt = summarize_prompt(dim, items, reduced=reduced, peer=peer, domain=domain)
-        return budget is None or budget.fits(prompt)
+        return budget is None or budget.fits(prompt(items))
 
     batches, current = [], []
     for row in rows:
@@ -707,18 +924,38 @@ def pack_summary(
             current = proposed
     if current:
         batches.append(current)
+    return [{**task(batch), "prompt": prompt(batch)} for batch in batches]
+
+
+def summary_request(tasks: list[dict]) -> dict:
+    """The request of summary tasks asked together, named by its prompt's numbers, with the memory key of each
+    number in `keys`."""
+    members, keys = localize(tasks)
+    if len(members) == 1:
+        return {**members[0], "prompt": single_prompt(members[0]), "keys": keys}
+    return {
+        "stage": members[0]["stage"],
+        "members": members,
+        "prompt": batch_summary_prompt(members),
+        "keys": keys,
+    }
+
+
+def summary_answer(payload: Any, request: dict) -> list[dict]:
+    """Each task's facts of a summary request, checked against the prompt's numbers, citing memory keys."""
+    results = (
+        validate_summary_batch(payload, request)
+        if "members" in request
+        else [validate_summary(payload, set(request["source_ids"]))]
+    )
+    keys = dict(zip(local_ids(len(request["keys"])), request["keys"], strict=True))
     return [
         {
-            "stage": "reduce" if reduced else "summarize",
-            "dim": dim,
-            "domain": domain,
-            "rows": batch,
-            "prompt": summarize_prompt(dim, batch, reduced=reduced, peer=peer, domain=domain),
-            "source_ids": sorted(
-                {sid for row in batch for sid in (row["source_ids"] if reduced else [row["id"]])}
-            ),
+            "facts": [
+                {**fact, "source_ids": [keys[sid] for sid in fact["source_ids"]]} for fact in result["facts"]
+            ]
         }
-        for batch in batches
+        for result in results
     ]
 
 
@@ -803,21 +1040,13 @@ def run_summary_tasks(
         return (
             len(batch) <= max_groups
             and (batch[0][1]["stage"] != "summarize" or source_count <= max_records)
-            and (budget is None or budget.fits(batch_summary_prompt([task for _, task in batch])))
+            and (
+                budget is None or budget.fits(batch_summary_prompt(localize([task for _, task in batch])[0]))
+            )
         )
 
     def append(batch):
-        members = [task for _, task in batch]
-        request = (
-            members[0]
-            if len(members) == 1
-            else {
-                "stage": members[0]["stage"],
-                "members": members,
-                "prompt": batch_summary_prompt(members),
-            }
-        )
-        requests.append(request)
+        requests.append(summary_request([task for _, task in batch]))
         positions.append([i for i, _ in batch])
 
     for entries in partitions.values():
@@ -840,14 +1069,7 @@ def run_summary_tasks(
             current.append(entry)
         if current:
             append(current)
-    results = runner.run(
-        requests,
-        lambda payload, task: (
-            validate_summary_batch(payload, task)
-            if "members" in task
-            else [validate_summary(payload, set(task["source_ids"]))]
-        ),
-    )
+    results = runner.run(requests, summary_answer)
     ordered = [None] * len(tasks)
     for indices, batch in zip(positions, results):
         for i, result in zip(indices, batch):
@@ -888,7 +1110,8 @@ def summarize_groups(
                 rows,
                 reduced=state["reduced"],
                 budget=budget,
-                peer=group.get("peer"),
+                # Only relations are written about the peer; a dimension 7 group keeps its peer for reuse alone.
+                peer=group.get("peer") if group["dim"] == 6 else None,
                 domain=group.get("domain"),
                 max_records=limit,
             )
@@ -912,6 +1135,121 @@ def summarize_groups(
     return [state["result"] for state in states]
 
 
+def previous_version(run_dir: Path | None) -> dict | None:
+    """The domains and the organized memories of the previous version, or None when it has none of the current
+    format."""
+    if run_dir is None:
+        return None
+    folder = run_dir / "memory_organization"
+    paths = {"domains": folder / "domains.json", "organized": folder / "organized_memories.json"}
+    if not all(secure_storage.file_exists(path) for path in paths.values()):
+        return None
+    found = {name: load(path) for name, path in paths.items()}
+    return found if found["organized"].get("format") == PROFILE_FORMAT else None
+
+
+def classify(
+    records: list[dict],
+    by_id: dict[str, dict],
+    domains: list[dict],
+    mapping: dict[str, int],
+    relations: dict[str, str],
+    args: argparse.Namespace,
+    budget: InputBudget,
+    get_runner: Callable[[], LLMTasks],
+    cache: LLMCache,
+    fresh: bool,
+) -> tuple[list[dict], list[dict]]:
+    """Each memory's classification, and the requests sent for them. A memory whose unit has a classification already
+    reuses it, unless `fresh`; the others go out in batches, one per unit."""
+    units = {row["id"]: classify_unit(row, domains, relations) for row in records}
+    found = {} if fresh else cache.get_many(units.values())
+    pending, asked = [], set()
+    for row in records:
+        if units[row["id"]] not in found and units[row["id"]] not in asked:
+            asked.add(units[row["id"]])
+            pending.append(row)
+    counts = tag_counts(records)
+
+    def prompt(rows, dims):
+        return classify_prompt(numbered([prompt_record(row) for row in rows]), dims, domains, relations)
+
+    batches = classification_batches(
+        pending,
+        provisional_domains(pending, mapping, counts),
+        counts,
+        max_records=args.max_records,
+        prompt=prompt,
+        budget=budget,
+    )
+    tasks = [
+        {
+            "stage": "classify",
+            "ids": local_ids(len(batch)),
+            "keys": [row["id"] for row in batch],
+            "prompt": prompt(batch, allowed_dimensions(batch[0])),
+        }
+        for batch in batches
+    ]
+    logger.info(
+        "classify: memories={counts[memories]} asked={counts[asked]}",
+        counts={"memories": len(records), "asked": len(pending)},
+    )
+    if tasks:
+        results = get_runner().run(
+            tasks, lambda payload, task: classification_answer(payload, task, by_id, len(domains))
+        )
+        answered = {
+            units[item["id"]]: {"fields": item["fields"], "sensitivity": item["sensitivity"]}
+            for batch in results
+            for item in batch
+        }
+        cache.put_many(((key, "classify_unit", value, "") for key, value in answered.items()), replace=fresh)
+        found.update(answered)
+    classifications = [{"id": row["id"], **found[units[row["id"]]]} for row in records]
+    return validate_classification({"items": classifications}, records, len(domains)), tasks
+
+
+def summarize(
+    groups: list[dict],
+    by_id: dict[str, dict],
+    args: argparse.Namespace,
+    budget: InputBudget,
+    get_runner: Callable[[], LLMTasks],
+    cache: LLMCache,
+    fresh: bool,
+) -> list[dict]:
+    """Each group's facts. A group whose unit was summarized before reuses those facts, unless `fresh` or they cite
+    a memory this run does not have; the others are summarized, and kept for the next build."""
+    units = [summary_unit(group, by_id) for group in groups]
+    found = {} if fresh else cache.get_many(units)
+    results = [
+        found[unit]
+        if unit in found and all(sid in by_id for fact in found[unit]["facts"] for sid in fact["source_ids"])
+        else None
+        for unit in units
+    ]
+    missing = [i for i, result in enumerate(results) if result is None]
+    logger.info(
+        "summarize: groups={counts[groups]} reused={counts[reused]}",
+        counts={"groups": len(groups), "reused": len(groups) - len(missing)},
+    )
+    if missing:
+        answered = summarize_groups(
+            [groups[i] for i in missing],
+            by_id,
+            get_runner(),
+            budget=budget,
+            max_groups=args.max_summary_groups,
+            max_records=args.max_summary_records,
+            part_records=args.max_part_records,
+        )
+        for i, result in zip(missing, answered):
+            results[i] = result
+        cache.put_many(((units[i], "summary_unit", results[i], "") for i in missing), replace=fresh)
+    return results
+
+
 def run(args: argparse.Namespace) -> dict:
     if args.dry_run:
         records, _ = read_memories(args.input_dir)
@@ -926,7 +1264,18 @@ def run(args: argparse.Namespace) -> dict:
     task_path = args.output_dir / "classification_tasks.json"
     classification_path = args.output_dir / "classifications.json"
     stages = STAGES if args.stage == "all" else (args.stage,)
+    previous = previous_version(args.previous_run)
+    # Without a previous version there is nothing to keep, and the organization starts afresh too. It still reads the
+    # model cache, so a build that failed resumes; only --from-scratch asks again.
+    fresh = args.from_scratch or previous is None
+    cache = LLMCache()
     runner = None
+
+    def get_runner() -> LLMTasks:
+        nonlocal runner
+        runner = runner or LLMTasks(args)
+        return runner
+
     try:
         if "prepare" in stages:
             records, peers = read_memories(args.input_dir)
@@ -942,23 +1291,12 @@ def run(args: argparse.Namespace) -> dict:
             tags = domain_tags(counts)
             if not tags:
                 raise ValueError("Extracted memories carry no tags; domains cannot be induced")
-            runner = runner or LLMTasks(args)
-            domains = runner.run(
-                [{"stage": "domains", "prompt": domain_prompt([(tag, counts[tag]) for tag in tags])}],
-                lambda payload, _: validate_domains(payload),
-            )[0]
-            tasks = [
-                {
-                    "stage": "tag_domains",
-                    "ids": [i for i, _ in batch],
-                    "prompt": tag_domain_prompt(domains, batch),
-                }
-                for batch in distill_profile.batched(list(enumerate(tags, 1)), TAG_BATCH)
-            ]
-            results = runner.run(
-                tasks, lambda payload, task: validate_tag_domains(payload, set(task["ids"]), len(domains))
-            )
-            mapping = {tags[i - 1]: domain for result in results for i, domain in result.items()}
+            if fresh:
+                domains, mapping = induce_domains(tags, counts, get_runner())
+            elif any(tag not in previous["domains"]["tags"] for tag in tags):
+                domains, mapping = extend_domains(previous["domains"], tags, counts, get_runner())
+            else:
+                domains, mapping = previous["domains"]["domains"], previous["domains"]["tags"]
             save(domain_path, {"domains": domains, "tags": mapping})
         if "peers" in stages:
             tasks = [
@@ -966,15 +1304,12 @@ def run(args: argparse.Namespace) -> dict:
                     "stage": "peers",
                     "peer": peer,
                     "prompt": peer_prompt(
-                        peer, [prompt_record(row, include_sample_time=True) for row in rows]
+                        peer, numbered([prompt_record(row, include_sample_time=True) for row in rows])
                     ),
                 }
                 for peer, rows in peer_memories(records).items()
             ]
-            results = []
-            if tasks:
-                runner = runner or LLMTasks(args)
-                results = runner.run(tasks, lambda payload, _: validate_peer(payload))
+            results = get_runner().run(tasks, lambda payload, _: validate_peer(payload)) if tasks else []
             save(relation_path, {task["peer"]: relation for task, relation in zip(tasks, results)})
         if set(stages) & {"classify", "summarize"}:
             state = load(domain_path)
@@ -983,36 +1318,10 @@ def run(args: argparse.Namespace) -> dict:
             if not secure_storage.file_exists(relation_path):
                 raise ValueError("Run the peers stage before classify")
             relations = {peer: relation for peer, relation in load(relation_path).items() if relation}
-
-            def prompt(rows, dims):
-                return classify_prompt([prompt_record(row) for row in rows], dims, domains, relations)
-
-            batches = classification_batches(
-                records,
-                provisional_domains(records, mapping, counts),
-                counts,
-                max_records=args.max_records,
-                prompt=prompt,
-                budget=budget,
+            classifications, tasks = classify(
+                records, by_id, domains, mapping, relations, args, budget, get_runner, cache, fresh
             )
-            tasks = [
-                {
-                    "stage": "classify",
-                    "ids": [row["id"] for row in batch],
-                    "prompt": prompt(batch, allowed_dimensions(batch[0])),
-                }
-                for batch in batches
-            ]
             save(task_path, tasks)
-            runner = runner or LLMTasks(args)
-            results = runner.run(
-                tasks,
-                lambda payload, task: validate_classification(
-                    payload, [by_id[rid] for rid in task["ids"]], len(domains)
-                ),
-            )
-            classifications = [item for batch in results for item in batch]
-            validate_classification({"items": classifications}, records, len(domains))
             save(classification_path, classifications)
         if "summarize" in stages:
             classifications = validate_classification(
@@ -1023,16 +1332,7 @@ def run(args: argparse.Namespace) -> dict:
             levels = {item["id"]: item["sensitivity"] for item in classifications}
             by_id = {rid: {**row, "sensitivity": levels[rid]} for rid, row in by_id.items()}
             groups = summary_groups(classifications, by_id, domains)
-            runner = runner or LLMTasks(args)
-            results = summarize_groups(
-                groups,
-                by_id,
-                runner,
-                budget=budget,
-                max_groups=args.max_summary_groups,
-                max_records=args.max_summary_records,
-                part_records=args.max_part_records,
-            )
+            results = summarize(groups, by_id, args, budget, get_runner, cache, fresh)
             referenced_by_dim = defaultdict(set)
             for group, result in zip(groups, results):
                 referenced_by_dim[group["dim"]].update(
@@ -1052,9 +1352,13 @@ def run(args: argparse.Namespace) -> dict:
                     unused.append({**labels, "source_ids": unreferenced})
             order = {domain["name"]: i for i, domain in enumerate(domains, 1)}
             facts.sort(key=lambda row: (row["dim"], order.get(row["domain"], 0), row["attr"], row["value"]))
+            facts = fact_keys.assign(
+                facts, by_id, previous["organized"] if previous else None, conclusions.review_candidates()
+            )
             save(
                 args.output_dir / "organized_memories.json",
                 {
+                    "format": PROFILE_FORMAT,
                     "domains": domains,
                     "facts": facts,
                     "unused": unused,
@@ -1105,6 +1409,18 @@ def main(argv: list[str] | None = None) -> None:
         type=int,
         default=30,
         help="Maximum memories per part when a large summary group is cut into time-ordered parts",
+    )
+    parser.add_argument(
+        "--previous-run",
+        type=Path,
+        help="Run directory of the previous version, whose domains, classifications and summaries an update reuses "
+        "and whose fact keys it carries over",
+    )
+    parser.add_argument(
+        "--from-scratch",
+        action="store_true",
+        help="Induce the domains anew and ask every stage but the peer relations again; fact keys are still carried "
+        "over from --previous-run",
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="Count extracted memories without model calls or writes"

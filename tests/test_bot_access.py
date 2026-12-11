@@ -11,6 +11,8 @@ from fastapi import APIRouter, FastAPI
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
+from tests.profile_data import write_run
+from weclone.data.agent import profile_pipeline as pipeline
 from weclone.server import api_service, app, bots
 from weclone.server.profile_review import create_app
 from weclone.utils import secure_storage
@@ -48,12 +50,11 @@ def clone_model():
 
 
 def server(tmp_path, *, inference=True):
-    source = tmp_path / "profile_hierarchy.json"
-    if not secure_storage.file_exists(source):
-        source.write_text(json.dumps(PROFILE))
+    run = tmp_path / "run"
+    if not secure_storage.file_exists(run / pipeline.PROFILE_FILE):
+        write_run(run, PROFILE)
     return create_app(
-        tmp_path / "profile_review.sqlite3",
-        source,
+        run,
         tmp_path / "static",
         inference_router=clone_model() if inference else None,
     )
@@ -151,7 +152,7 @@ def sealed_key(tmp_path):
 def test_encrypted_clone_answers_with_the_token_alone_across_restarts(tmp_path, storage):
     storage("encrypted")
     secure_storage.ensure_initialized("bot-test")
-    secure_storage.write_json(tmp_path / "profile_hierarchy.json", PROFILE)
+    write_run(tmp_path / "run", PROFILE)
     data_key = bytes(secure_storage.get_unlocked_key())
     # From here on only the server holds the key.
     secure_storage.lock()
@@ -244,7 +245,7 @@ def test_a_bot_calling_after_a_restart_loads_the_model_with_the_sealed_key(tmp_p
     storage("encrypted")
     secure_storage.ensure_initialized("bot-test")
     run = tmp_path / "run"
-    secure_storage.write_json(run / "profile_hierarchy" / "profile_hierarchy.json", PROFILE)
+    write_run(run, PROFILE)
     secure_storage.lock()
 
     def start():

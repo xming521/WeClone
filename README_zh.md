@@ -2,7 +2,7 @@
   <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/banner-dark.webp">
   <img alt="WeClone" src="https://docs.weclone.love/img/banner-light.webp">
 </picture>
-<h3 align="center">绘制你的人生画像，让助手更懂你，让分身更像你</h3>
+<h3 align="center">让 AI 更有活人感，让分身更像你，让助手更懂你</h3>
 
 
 <div align="center">
@@ -38,8 +38,8 @@ WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工
 
 ## ✨ 核心功能
 
+- 🎭 **专属数字分身**：用聊天记录微调大模型，让 AI 更有活人感。通过 AstrBot、LangBot 部署至 Telegram、Discord、Slack、飞书等平台，训练数据经过隐私信息过滤。
 - 🗺️ **交互式人生画像**：画像按板块与主题逐层组织，每条事实均可追溯原文，支持逐条审核与修改。可通过 Codex 或任意 OpenAI 兼容 API 抽取画像。
-- 🎭 **专属数字分身**：基于聊天记录微调开源模型，并通过 AstrBot、LangBot 部署至 Telegram、Discord、Slack、飞书等平台。训练数据经过隐私信息过滤。
 - 🧠 **接入个人助手**：Claude Code、Codex、dots、Muse、Grok Bot 等个人助手可以通过 MCP 或记忆使用你的画像。提供哪些板块、到哪个隐私级别由你决定。
 - 🗣️ **语言风格分析**：覆盖词汇、句式、语气、情绪、修辞、互动节奏等十大类、179 项风格特征。
 - 🤖 **Agent 分身**（开发中）：无需训练，由大模型结合画像、记忆与语言风格实时驱动。
@@ -88,10 +88,9 @@ git clone https://github.com/xming521/WeClone.git && cd WeClone
 uv venv .venv --python=3.12
 source .venv/bin/activate   # Windows 下执行 .venv\Scripts\activate
 uv pip install -e .         # 国内镜像：-i https://pypi.tuna.tsinghua.edu.cn/simple/
-cp settings.template.jsonc settings.jsonc
 ```
 
-所有配置都在 `settings.jsonc` 中。基础安装即可绘制人生画像和接入个人助手。画像默认通过 [Codex CLI](https://github.com/openai/codex) 调用模型，需要先安装并登录，也可以改用任意 OpenAI 兼容 API，见[安装与配置](docs/zh/installation.md)。
+所有配置都在 `settings.jsonc` 中修改。第一次运行 `weclone-cli` 命令时，会从 `settings.template.jsonc` 复制出这个文件。基础安装即可绘制人生画像和接入个人助手。画像默认通过 [Codex CLI](https://github.com/openai/codex) 调用模型，需要先安装并登录，也可以改用任意 OpenAI 兼容 API，见[安装与配置](docs/zh/installation.md)。
 
 ### 2. 准备数据
 

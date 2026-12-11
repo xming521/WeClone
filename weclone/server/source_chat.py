@@ -1,11 +1,7 @@
 """Resolve a persisted memory origin to the chat sample used for extraction."""
 
-from pathlib import Path
-
 from weclone.server.errors import ApiError
 from weclone.utils import secure_storage as secure
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def sample_id(sample: dict, index: int) -> str:
@@ -50,7 +46,7 @@ def source_chat(source_id: str, source: dict) -> dict:
         if path.suffix != ".json" or "archive" in path.parts:
             continue
         if not path.is_absolute():
-            path = ROOT / path
+            path = secure.HOME / path
         try:
             samples = secure.read_json(path)
         except (OSError, ValueError):

@@ -111,6 +111,8 @@ interface ProfileActions {
   closeEditor: () => void;
   /** Saving a change adopts the fact: the owner wrote it. */
   save: (draft: FactDraft) => Promise<boolean> | undefined;
+  /** Saves what the build now says over an edited fact, which adopts it as the build's own. */
+  takeSuggestion: (fact: ProfileFact) => Promise<boolean>;
   openChat: (selection: ChatSelection, opener: HTMLButtonElement) => void;
   closeChat: () => void;
   // Navigation
@@ -265,6 +267,14 @@ function modelsFor(state: ProfileValues, input: ProfileInput) {
 }
 // The DOM node stays outside the reactive state: focus returns to it when the chat panel closes.
 let chatOpener: HTMLButtonElement | null = null;
+
+/** Writes a fact's content and place. The version is read when the write runs: a review clicked before may still be
+ * running. */
+function patchFact(fact: ProfileFact, body: FactDraft, closeEditor = false): Promise<boolean> {
+  const { getState } = useProfileStore;
+  const version = () => getState().input?.facts.find((item) => item.id === fact.id)?.version ?? fact.version;
+  return getState().mutate(() => api.patch(`facts/${fact.id}`, { ...body, version: version() }), closeEditor);
+}
 
 export const useProfileStore = create<ProfileState>((set, get) => ({
   ...initialValues(),
@@ -446,9 +456,15 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       return ok;
     };
     if (!fact) return mutate(() => api.post('facts', body), true).then(saved);
-    // Read the version when the write runs: a review clicked before the editor opened may still be running.
-    const version = () => get().input?.facts.find((item) => item.id === fact.id)?.version ?? fact.version;
-    return mutate(() => api.patch(`facts/${fact.id}`, { ...body, version: version() }), true).then(saved);
+    return patchFact(fact, body, true).then(saved);
+  },
+  takeSuggestion: (fact) => {
+    if (!fact.suggestion) return Promise.resolve(false);
+    const { attr, value } = fact.suggestion;
+    return patchFact(fact, { attr, value, group_id: fact.group_id }).then((ok) => {
+      if (ok) toast(i18n.t(($) => $.toast.saved));
+      return ok;
+    });
   },
   openChat: (chat, opener) => {
     chatOpener = opener;

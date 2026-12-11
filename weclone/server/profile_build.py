@@ -27,26 +27,8 @@ CLI_SCRIPT = Path(__file__).resolve().parents[1] / "cli.py"
 EXIT_SECONDS = 5.0
 
 
-def run_complete(run: Path) -> bool:
-    """Whether the run has a profile to show, including one whose source was removed but whose snapshot is kept."""
-    hierarchy = run / "profile_hierarchy"
-    return secure.file_exists(hierarchy / "profile_hierarchy.json") or secure.file_exists(
-        hierarchy / "profile_review.sqlite3"
-    )
-
-
-def reviewed_at(database: Path) -> str | None:
-    """When the owner last changed a fact, read without creating the review database."""
-    if not secure.file_exists(database):
-        return None
-    with secure.encrypted_sqlite(database) as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='history'").fetchone():
-            return None
-        return db.execute("SELECT MAX(at) FROM history").fetchone()[0]
-
-
 def generated_at(run: Path) -> str | None:
-    source = secure.resolve_path(run / "profile_hierarchy" / "profile_hierarchy.json")
+    source = secure.resolve_path(run / pipeline.PROFILE_FILE)
     if not source.is_file():
         return None
     return datetime.fromtimestamp(source.stat().st_mtime, timezone.utc).isoformat()
@@ -57,23 +39,21 @@ def same(first: Path | None, second: Path | None) -> bool:
 
 
 def config_path() -> Path:
-    return Path(os.environ.get("WECLONE_CONFIG_PATH", secure.ROOT / "settings.jsonc"))
-
-
-def chats_folder() -> Path:
-    """The folder a web build reads: only the chats uploaded for it, never the csv_folder of the config."""
-    return pipeline.UPLOAD_DIR
+    return Path(os.environ.get("WECLONE_CONFIG_PATH", secure.HOME / "settings.jsonc"))
 
 
 class BuildStart(BaseModel):
     model_config = ConfigDict(extra="forbid")
     purpose: Literal["assistant", "clone"]
     consent: bool
+    # Divide the profile into domains afresh instead of updating the one shown.
+    reorganize: bool = False
 
 
 class BuildProbe(BaseModel):
     model_config = ConfigDict(extra="forbid")
     purpose: Literal["assistant", "clone"]
+    reorganize: bool = False
 
 
 class RunChoice(BaseModel):
@@ -85,16 +65,15 @@ class Builds:
     """Builds started here run in their own process group and outlive the server. Builds started on the command
     line show up too: both write the same status file under the same lock."""
 
-    def __init__(self, runs, *, demo: bool, script: Path | None):
+    def __init__(self, runs, *, script: Path | None):
         self.runs = runs
-        self.demo = demo
         self.script = script
         self.process: subprocess.Popen | None = None
         self.cancelled: Path | None = None
         self.lock = threading.Lock()
         self.probing = threading.Lock()
         # A server started on a run keeps showing it over a build that ended before it started.
-        if runs.chosen and not demo:
+        if runs.chosen:
             run = pipeline.last_build()
             status = pipeline.read_status(run) if run is not None else None
             if status is not None and status["state"] != "running":
@@ -126,7 +105,7 @@ class Builds:
 
     def latest(self) -> dict | None:
         run = pipeline.last_build()
-        status = pipeline.read_status(run) if run is not None and not self.demo else None
+        status = pipeline.read_status(run) if run is not None else None
         if status is None:
             return None
         shown = {key: value for key, value in status.items() if key not in ("pid", "pgid")}
@@ -139,42 +118,36 @@ class Builds:
         }
 
     def settle(self):
-        """Opens the latest build once after it succeeds, unless the owner has reviewed the run shown, whose
-        reviews stay with that run."""
+        """Opens the latest build once after it succeeds. The owner's conclusions go with it, as they are kept by
+        fact rather than by run."""
         run = pipeline.last_build()
-        if self.demo or run is None or self.runs.settings.setting("settled_build") == str(run):
+        if run is None or self.runs.settings.setting("settled_build") == str(run):
             return
         status = pipeline.read_status(run)
         if status is None or status["state"] != "succeeded":
             return
         self.runs.settings.save_setting("settled_build", str(run))
-        if run_complete(run) and not self.runs.reviewed():
+        if pipeline.run_complete(run):
             self.runs.switch(run)
 
     def check(self, purpose: str) -> dict:
-        if self.demo:
-            raise ApiError(409, "demo_build_disabled", "演示模式不能构建画像")
-        return pipeline.check(config_path(), purpose, chats_folder=chats_folder())
+        return pipeline.check(config_path(), purpose)
 
-    def estimate(self, purpose: str) -> dict:
-        if self.demo:
-            raise ApiError(409, "demo_build_disabled", "演示模式不能构建画像")
+    def estimate(self, purpose: str, reorganize: bool) -> dict:
         try:
-            return build_cost.estimate(config_path(), purpose, chats_folder())
+            return build_cost.estimate(config_path(), purpose, reorganize=reorganize)
         except (OSError, ValueError, KeyError) as exc:
             raise ApiError(422, "estimate_failed", f"估算失败：{exc}") from exc
 
     def probe(self, request: BuildProbe) -> dict:
         """Sends a few of the build's requests to measure what one uses. They count toward a build started meanwhile
         only if they finish first."""
-        if self.demo:
-            raise ApiError(409, "demo_build_disabled", "演示模式不能构建画像")
         if self.busy():
             raise ApiError(409, "build_running", "已经有一次构建在运行")
         if not self.probing.acquire(blocking=False):
             raise ApiError(409, "probe_running", "正在试算")
         try:
-            return build_cost.probe(config_path(), request.purpose, chats_folder())
+            return build_cost.probe(config_path(), request.purpose, reorganize=request.reorganize)
         except RuntimeError as exc:
             # The service's own words, as the test of the connection shows them, but not in encrypted mode.
             detail = "" if secure.is_encrypted_mode() else str(exc)
@@ -189,15 +162,12 @@ class Builds:
             self.probing.release()
 
     def start(self, request: BuildStart) -> dict | None:
-        if self.demo:
-            raise ApiError(409, "demo_build_disabled", "演示模式不能构建画像")
         if not request.consent:
             raise ApiError(422, "consent_required", "请先确认把聊天内容发送给模型服务")
         with self.lock:
             if self.busy():
                 raise ApiError(409, "build_running", "已经有一次构建在运行")
-            folder = chats_folder()
-            found = pipeline.check(config_path(), request.purpose, chats_folder=folder)
+            found = pipeline.check(config_path(), request.purpose)
             if found["problems"]:
                 raise ApiError(422, "build_check_failed", "运行前检查没有通过", problems=found["problems"])
             run = pipeline.new_run_dir()
@@ -206,7 +176,7 @@ class Builds:
             pipeline.write_status(run, pipeline.new_status(request.purpose))
             pipeline.record_build(run)
             args = ["build-profile", "--purpose", request.purpose, "--output-dir", str(run), "--yes"]
-            args += ["--csv-folder", str(folder)]
+            args += ["--reorganize"] if request.reorganize else []
             self.process = self.spawn(run, args)
             self.cancelled = None
         return self.latest()
@@ -237,7 +207,7 @@ class Builds:
     def cancel(self):
         run = pipeline.last_build()
         status = pipeline.read_status(run) if run is not None else None
-        if self.demo or status is None or status["state"] != "running" or not self.running():
+        if status is None or status["state"] != "running" or not self.running():
             raise ApiError(409, "build_not_running", "没有正在运行的构建")
         if os.name == "nt":
             raise ApiError(409, "build_cancel_unsupported", "Windows 上暂时不能从网页取消构建")
@@ -260,7 +230,7 @@ class Builds:
     def versions(self) -> list[dict]:
         current = self.runs.run_dir()
         found = []
-        if not self.demo and pipeline.RUNS_DIR.is_dir():
+        if pipeline.RUNS_DIR.is_dir():
             found = sorted(
                 (
                     path
@@ -274,32 +244,26 @@ class Builds:
         listed = []
         for run in found:
             status = pipeline.read_status(run)
-            complete = run_complete(run)
-            # Directories that are neither a profile nor a build, such as ones copied by hand, are left out.
-            if status is None and not complete:
+            complete = pipeline.run_complete(run)
+            # Builds of earlier WeClone versions, and directories that are no build, such as ones copied by hand,
+            # are left out.
+            if status is None or status.get("format") != pipeline.PROFILE_FORMAT:
                 continue
             listed.append(
                 {
                     "name": run.name,
-                    "purpose": status["purpose"] if status else None,
-                    "state": self.state(run, status) if status else "succeeded",
+                    "purpose": status["purpose"],
+                    "state": self.state(run, status),
                     "complete": complete,
                     "current": same(run, current),
-                    "started_at": status["started_at"] if status else None,
+                    "started_at": status["started_at"],
                     "generated_at": generated_at(run),
-                    "reviewed_at": (
-                        reviewed_at(run / "profile_hierarchy" / "profile_review.sqlite3")
-                        if complete
-                        else None
-                    ),
                     "style": style_view.complete(run / "style"),
                 }
             )
         return listed
 
     def choose(self, name: str):
-        if self.demo:
-            raise ApiError(409, "demo_runs_fixed", "演示模式只有一份画像")
         latest = pipeline.last_build()
         run = pipeline.RUNS_DIR / name
         if Path(name).name != name or name.startswith("."):
@@ -311,8 +275,6 @@ class Builds:
         self.runs.switch(run)
 
     def delete(self, name: str):
-        if self.demo:
-            raise ApiError(409, "demo_runs_fixed", "演示模式只有一份画像")
         run = pipeline.RUNS_DIR / name
         if Path(name).name != name or name.startswith(".") or not run.is_dir():
             raise ApiError(404, "run_not_found", "没有这个版本")
@@ -322,17 +284,17 @@ class Builds:
             self.runs.remove(run)
 
 
-def install_build(app: FastAPI, runs, *, demo: bool, script: Path | None = None) -> Builds:
+def install_build(app: FastAPI, runs, *, script: Path | None = None) -> Builds:
     """`script` replaces weclone/cli.py as the program a web build runs, for tests."""
-    builds = Builds(runs, demo=demo, script=script)
+    builds = Builds(runs, script=script)
 
     @app.get("/api/build/check")
     def build_check(purpose: Literal["assistant", "clone"] = "assistant"):
         return builds.check(purpose)
 
     @app.get("/api/build/estimate")
-    def build_estimate(purpose: Literal["assistant", "clone"] = "assistant"):
-        return builds.estimate(purpose)
+    def build_estimate(purpose: Literal["assistant", "clone"] = "assistant", reorganize: bool = False):
+        return builds.estimate(purpose, reorganize)
 
     @app.post("/api/build/probe")
     def build_probe(request: BuildProbe):

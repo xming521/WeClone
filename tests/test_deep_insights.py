@@ -2,7 +2,9 @@ import json
 
 import pytest
 
+from tests.profile_data import write_run
 from weclone.data.agent.llm_profile_hierarchy import dimension_view
+from weclone.data.agent.profile_pipeline import PROFILE_FILE
 from weclone.prompts.deep_insights import INSIGHTS_SCHEMA, RULES, insight_limit
 from weclone.server import deep_insights
 from weclone.server.profile_review import ReviewBatch, ReviewItem, ReviewStore
@@ -17,9 +19,8 @@ FACTS = [
 
 
 @pytest.fixture
-def run(tmp_path, monkeypatch):
-    directory = tmp_path / "profile_hierarchy"
-    directory.mkdir()
+def run(tmp_path, monkeypatch, storage):
+    storage()
     domains = [
         {"name": "学业", "description": "读博", "topics": [{"name": "读博", "fact_indices": [0, 1, 2]}]},
         {"name": "饮食", "description": "口味", "topics": [{"name": "口味", "fact_indices": [3]}]},
@@ -31,9 +32,7 @@ def run(tmp_path, monkeypatch):
         "facts": facts,
         "sources": {},
     }
-    (directory / "profile_hierarchy.json").write_text(
-        json.dumps(profile, ensure_ascii=False), encoding="utf-8"
-    )
+    directory = write_run(tmp_path / "run", profile)
     asked, answers = [], []
 
     class Runner:
@@ -54,7 +53,7 @@ def test_insight_limit_grows_with_the_square_root_of_the_facts():
 
 def test_prompt_numbers_the_facts_left_by_domain_and_ends_with_the_cap(run):
     directory, asked, answers = run
-    store = ReviewStore(directory / "profile_review.sqlite3", directory / "profile_hierarchy.json")
+    store = ReviewStore(directory)
     rejected = next(fact for fact in store.profile()["facts"] if fact["value"] == "硕士生")
     store.review(
         ReviewBatch(items=[ReviewItem(id=rejected["id"], version=rejected["version"])], status="rejected")
@@ -73,9 +72,11 @@ def test_prompt_numbers_the_facts_left_by_domain_and_ends_with_the_cap(run):
 
 def test_facts_in_no_domain_come_last(run):
     directory, asked, answers = run
-    path = directory / "profile_hierarchy.json"
+    path = directory / PROFILE_FILE
     profile = json.loads(path.read_text(encoding="utf-8"))
-    profile["facts"].append({"dim": 8, "attr": "运动", "value": "爱打球", "sensitivity": "normal", "source_ids": []})
+    profile["facts"].append(
+        {"key": "ball", "dim": 8, "attr": "运动", "value": "爱打球", "sensitivity": "normal", "source_ids": []}
+    )
     # An attribute straight on its dimension, as one the owner adds there.
     next(item for item in profile["dimensions"] if item["dim"] == 8)["groups"].append(
         {"attr": "运动", "fact_indices": [4]}
@@ -98,8 +99,8 @@ def test_conclusions_keep_their_facts_and_the_strictest_sensitivity(run):
         }
     )
     result = deep_insights.build_insights(directory)
-    assert secure_storage.read_json(directory / deep_insights.OUTPUT_NAME) == result
-    store = ReviewStore(directory / "profile_review.sqlite3", directory / "profile_hierarchy.json")
+    assert secure_storage.read_json((directory / PROFILE_FILE).parent / deep_insights.OUTPUT_NAME) == result
+    store = ReviewStore(directory)
     ids = {fact["value"]: fact["id"] for fact in store.profile()["facts"]}
     assert result["implicit_facts"] == [
         {"text": "在读博士", "fact_ids": [ids["计算机博士生"]], "sensitivity": "public"}
@@ -143,9 +144,9 @@ def test_insights_past_the_cap_keep_those_resting_on_the_most_facts():
 
 def test_no_facts_means_no_request(run):
     directory, asked, _ = run
-    profile = json.loads((directory / "profile_hierarchy.json").read_text(encoding="utf-8"))
+    profile = json.loads((directory / PROFILE_FILE).read_text(encoding="utf-8"))
     profile.update(facts=[], dimensions=[])
-    (directory / "profile_hierarchy.json").write_text(json.dumps(profile), encoding="utf-8")
+    (directory / PROFILE_FILE).write_text(json.dumps(profile), encoding="utf-8")
     with pytest.raises(ValueError, match="没有可用的事实"):
         deep_insights.build_insights(directory)
     assert asked == []

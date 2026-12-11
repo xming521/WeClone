@@ -19,10 +19,9 @@ git clone https://github.com/xming521/WeClone.git && cd WeClone
 uv venv .venv --python=3.12
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 uv pip install -e .
-cp settings.template.jsonc settings.jsonc
 ```
 
-All settings live in `settings.jsonc`. Windows has not been tested thoroughly, so WSL2 is recommended.
+All settings live in `settings.jsonc`, which the first `weclone-cli` command copies from `settings.template.jsonc`. Windows has not been tested thoroughly, so WSL2 is recommended.
 
 ## Model backend
 

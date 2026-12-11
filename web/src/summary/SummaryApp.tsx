@@ -109,6 +109,7 @@ function SummaryCard({
   editing: boolean;
   onEdit: () => void;
   onCancel: () => void;
+  /** Also takes the new summary beside the owner's. */
   onSave: (title: string, text: string) => void;
   onStatus: (status: SummaryStatus) => void;
 }) {
@@ -137,6 +138,19 @@ function SummaryCard({
           <strong>{summary.title}</strong>
           <p>{summary.summary}</p>
           {state === 'stale' && <p className="summary-note">{t(($) => $.summary.card.stale)}</p>}
+          {summary.suggestion && state === 'pending' && (
+            <div className="summary-suggestion">
+              <p>{t(($) => $.summary.card.suggestion, summary.suggestion)}</p>
+              <button
+                className="wc-btn wc-btn--sm"
+                type="button"
+                disabled={busy}
+                onClick={() => onSave(summary.suggestion!.title, summary.suggestion!.summary)}
+              >
+                {t(($) => $.summary.card.takeSuggestion)}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         state === 'empty' && <p className="summary-placeholder">{empty}</p>

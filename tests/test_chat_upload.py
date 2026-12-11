@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -8,9 +9,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from weclone.data import chat_csv
-from weclone.data.agent import profile_pipeline as pipeline
-from weclone.server import chat_upload, profile_build
+from weclone.data import chat_csv, sources
+from weclone.server import chat_upload, profile_build, profile_review
 from weclone.server.profile_review import create_app
 from weclone.utils import secure_storage
 
@@ -64,7 +64,14 @@ def zipped(members: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-def test_an_upload_replaces_the_chats_uploaded_before_from_its_source(web, tmp_path):
+SOURCE_ID = re.compile(r"\d{8}_\d{6}_\d{6}_(csv|whatsapp|telegram)")
+
+
+def source_dir(done: dict):
+    return sources.SOURCES_DIR / done["source"]["id"]
+
+
+def test_each_upload_becomes_a_source_of_its_own(web, tmp_path):
     client = web()
     upload_id, kept = upload(
         client,
@@ -78,35 +85,51 @@ def test_an_upload_replaces_the_chats_uploaded_before_from_its_source(web, tmp_p
     )
     assert kept == [1, 1, 0, 0, 1]
     done = client.post(f"/api/data/uploads/{upload_id}/done").json()
-    assert done == {"chats": 2, "skipped": 0, "sources": {"csv": 2}}
-    uploaded = tmp_path / "uploaded"
-    assert sorted(path.name for path in (uploaded / "alice").iterdir()) == ["alice_0_1.csv", "users.json"]
+    source = done["source"]
+    assert SOURCE_ID.fullmatch(source["id"]) and source["id"].endswith("_csv")
+    assert {key: value for key, value in source.items() if key not in ("id", "imported_at")} == {
+        "type": "csv",
+        "chats": 2,
+        "first_at": "2026-01-01T10:00:00",
+        "last_at": "2026-01-01T10:00:00",
+        "demo": False,
+        "in_profile": False,
+    }
+    assert (done["chats"], done["skipped"]) == (2, 0)
+    assert sorted(path.name for path in (source_dir(done) / "alice").iterdir()) == [
+        "alice_0_1.csv",
+        "users.json",
+    ]
     assert not (tmp_path / "uploads" / upload_id).exists()
 
     upload_id, _ = upload(client, {"alice/alice_2_3.csv": CSV.encode()})
-    done = client.post(f"/api/data/uploads/{upload_id}/done").json()
-    assert done == {"chats": 1, "skipped": 0, "sources": {"csv": 1}}
-    assert [path.name for path in uploaded.iterdir() if path.is_dir()] == ["alice"]
-    assert [path.name for path in (uploaded / "alice").iterdir()] == ["alice_2_3.csv"]
+    second = client.post(f"/api/data/uploads/{upload_id}/done").json()
+    assert second["chats"] == 1 and second["source"]["id"] > source["id"]
+    assert [item["id"] for item in client.get("/api/sources").json()] == [
+        source["id"],
+        second["source"]["id"],
+    ]
+    assert client.get("/api/build/check").json()["chats"] == {"count": 3}
     assert not (tmp_path / "csv").exists()
 
 
-def test_an_upload_refused_during_a_build_finishes_after_it(web, tmp_path, monkeypatch):
+def test_an_upload_refused_during_a_build_finishes_after_it(web, monkeypatch):
     client = web()
     upload_id, _ = upload(client, {"alice/alice_0_1.csv": CSV.encode()})
     monkeypatch.setattr(profile_build.Builds, "running", lambda self: True)
     assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "build_running"
+    assert client.post("/api/data/uploads").json()["code"] == "build_running"
     monkeypatch.setattr(profile_build.Builds, "running", lambda self: False)
-    assert client.post(f"/api/data/uploads/{upload_id}/done").json()["chats"] == 1
-    assert [path.name for path in (tmp_path / "uploaded" / "alice").iterdir()] == ["alice_0_1.csv"]
+    done = client.post(f"/api/data/uploads/{upload_id}/done").json()
+    assert [path.name for path in (source_dir(done) / "alice").iterdir()] == ["alice_0_1.csv"]
 
 
 def test_a_zip_names_loose_chunks_after_itself_and_rejects_paths_out(web, tmp_path):
     client = web()
     upload_id, kept = upload(client, {"alice.zip": zipped({"alice_0_1.csv": CSV.encode(), "a.png": b""})})
     assert kept == [1]
-    assert client.post(f"/api/data/uploads/{upload_id}/done").json()["chats"] == 1
-    assert (tmp_path / "uploaded" / "alice" / "alice_0_1.csv").is_file()
+    done = client.post(f"/api/data/uploads/{upload_id}/done").json()
+    assert done["chats"] == 1 and (source_dir(done) / "alice" / "alice_0_1.csv").is_file()
 
     upload_id = client.post("/api/data/uploads").json()["id"]
     response = client.put(
@@ -131,37 +154,42 @@ def test_chunks_outside_a_chat_folder_are_not_a_chat(web):
     assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "upload_no_chats"
     upload_id, _ = upload(client, {"a/alice/x.csv": CSV.encode(), "b/alice/y.csv": CSV.encode()})
     assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "upload_duplicate_chat"
+    assert client.get("/api/sources").json() == []
 
 
 WHATSAPP = "2025/3/9 晚上7:10 - 林小雨: 周末去爬山吗\n2025/3/9 晚上7:11 - 陈默: 好啊\n"
 
 
 @pytest.mark.parametrize("mode", ["plaintext", "encrypted"])
-def test_whatsapp_exports_become_chats_once_the_owner_is_named(web, tmp_path, owner_password, mode):
+def test_whatsapp_exports_become_a_source_once_the_owner_is_named(web, owner_password, mode):
     client = web(mode)
     upload_id, kept = upload(
         client,
         {
             "export.zip": zipped({"chat.txt": WHATSAPP.encode(), "IMG-20250309-WA0001.jpg": b"jpg"}),
             "notes/readme.txt": b"not a chat",
-            "alice/alice_0_1.csv": CSV.encode(),
         },
     )
-    assert kept == [1, 1, 1]
+    assert kept == [1, 1]
     done = f"/api/data/uploads/{upload_id}/done"
     # Nothing in the file names tells whose messages are the owner's.
     refused = client.post(done).json()
     assert (refused["code"], refused["names"]) == ("whatsapp_owner_unknown", ["林小雨", "陈默"])
-    assert client.post(done, json={"whatsapp_owner": "林小雨"}).json() == {
-        "chats": 2,
-        "skipped": 0,
-        "sources": {"csv": 1, "whatsapp": 1},
-    }
-    chat = tmp_path / "uploaded" / "陈默"
+    finished = client.post(done, json={"whatsapp_owner": "林小雨"}).json()
+    assert (finished["source"]["type"], finished["chats"], finished["skipped"]) == ("whatsapp", 1, 0)
+    chat = source_dir(finished) / "陈默"
     with secure_storage.use_key(secure_storage.unlock_key(owner_password["password"])):
-        [csv_file] = [path for path in chat_csv.list_csv_files(tmp_path / "uploaded") if "陈默" in path]
-        assert chat_csv.read_csv(csv_file)["msg"].tolist() == ["周末去爬山吗", "好啊"]
+        assert chat_csv.read_chat(chat)["msg"].tolist() == ["周末去爬山吗", "好啊"]
         assert chat_csv.load_users_data(chat) == {"陈默": {"remark": "陈默"}}
+
+
+def test_an_upload_of_two_kinds_of_source_is_refused(web):
+    client = web()
+    upload_id, _ = upload(
+        client, {"export.zip": zipped({"chat.txt": WHATSAPP.encode()}), "alice/alice_0_1.csv": CSV.encode()}
+    )
+    assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "upload_mixed_sources"
+    assert client.get("/api/sources").json() == []
 
 
 def test_a_whatsapp_backup_waits_for_its_key(web, tmp_path):
@@ -193,10 +221,8 @@ def telegram_chat(chat_id: int, name: str, kind: str, *senders: tuple[int, str])
 ME, LEO, AVA = (9, "我"), (11, "Leo"), (12, "Ava")
 
 
-def test_telegram_exports_become_chats_beside_the_other_sources(web, tmp_path):
+def test_telegram_exports_name_senders_by_account(web):
     client = web()
-    upload_id, _ = upload(client, {"alice/alice_0_1.csv": CSV.encode()})
-    client.post(f"/api/data/uploads/{upload_id}/done")
     leo = telegram_chat(11, "Leo", "personal_chat", LEO, ME)
     group = telegram_chat(30, "alice", "private_group", LEO, ME, AVA)
     upload_id, kept = upload(
@@ -210,25 +236,14 @@ def test_telegram_exports_become_chats_beside_the_other_sources(web, tmp_path):
     assert kept == [1, 0, 1]
     # The owner is the one sender both chats share, Leo being the other side of his own chat.
     done = client.post(f"/api/data/uploads/{upload_id}/done").json()
-    assert done == {"chats": 2, "skipped": 0, "sources": {"csv": 1, "telegram": 2}}
-    uploaded = tmp_path / "uploaded"
-    assert sorted(path.name for path in uploaded.iterdir() if path.is_dir()) == [
-        "Leo",
-        "alice",
-        "alice (Telegram)",
-    ]
-    rows = chat_csv.read_csv(uploaded / "Leo" / "telegram.csv")
-    assert rows[["talker", "is_sender"]].values.tolist() == [["Leo", 0], ["我", 1]]
-
-    # Another CSV upload leaves the Telegram chats where they are.
-    upload_id, _ = upload(client, {"bob/bob_0_1.csv": CSV.encode()})
-    done = client.post(f"/api/data/uploads/{upload_id}/done").json()
-    assert done["sources"] == {"csv": 1, "telegram": 2}
-    assert sorted(path.name for path in uploaded.iterdir() if path.is_dir()) == [
-        "Leo",
-        "alice (Telegram)",
-        "bob",
-    ]
+    assert (done["source"]["type"], done["chats"], done["skipped"]) == ("telegram", 2, 0)
+    folder = source_dir(done)
+    assert sorted(path.name for path in folder.iterdir() if path.is_dir()) == ["Leo", "alice"]
+    rows = chat_csv.read_chat(folder / "Leo")
+    assert rows[["talker", "is_sender"]].values.tolist() == [["user11", 0], ["user9", 1]]
+    assert chat_csv.load_users_data(folder / "Leo") == {"user11": {"remark": "Leo"}}
+    # A group has no one other side to name.
+    assert chat_csv.load_users_data(folder / "alice") == {}
 
 
 def test_a_telegram_group_export_asks_whose_messages_are_yours(web):
@@ -241,7 +256,7 @@ def test_a_telegram_group_export_asks_whose_messages_are_yours(web):
     assert client.post(done, json={"telegram_owner": "我"}).json()["chats"] == 1
 
 
-def test_an_account_export_keeps_the_one_to_one_chats_you_wrote_in(web, tmp_path):
+def test_an_account_export_keeps_the_one_to_one_chats_you_wrote_in(web):
     client = web()
     account = {
         "personal_information": {"user_id": 9, "first_name": "我"},
@@ -260,33 +275,30 @@ def test_an_account_export_keeps_the_one_to_one_chats_you_wrote_in(web, tmp_path
     assert (done["chats"], done["skipped"]) == (1, 2)
     upload_id, _ = upload(client, {"DataExport/result.json": json.dumps({"chats": {"list": []}}).encode()})
     assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "upload_no_chats"
+    only_others = {**account, "chats": {"list": [telegram_chat(12, "Ava", "personal_chat", AVA)]}}
+    upload_id, _ = upload(client, {"DataExport/result.json": json.dumps(only_others).encode()})
+    assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "telegram_no_chats"
 
 
-def test_a_telegram_message_without_its_time_is_left_out_and_a_broken_export_is_reported(web, tmp_path):
+def test_a_telegram_message_without_its_time_is_left_out_and_a_broken_export_is_reported(web):
     client = web()
     leo = telegram_chat(11, "Leo", "personal_chat", LEO, ME, ME)
     del leo["messages"][1]["date"]
     upload_id, _ = upload(client, {"ChatExport/result.json": json.dumps(leo).encode()})
-    assert client.post(f"/api/data/uploads/{upload_id}/done").json()["chats"] == 1
-    rows = chat_csv.read_csv(tmp_path / "uploaded" / "Leo" / "telegram.csv")
-    assert rows["msg"].tolist() == ["消息 1", "消息 3"]
+    done = client.post(f"/api/data/uploads/{upload_id}/done").json()
+    assert chat_csv.read_chat(source_dir(done) / "Leo")["msg"].tolist() == ["消息 1", "消息 3"]
 
     broken = {"name": "Leo", "type": "personal_chat", "id": 11, "messages": [1]}
     upload_id, _ = upload(client, {"ChatExport/result.json": json.dumps(broken).encode()})
     assert client.post(f"/api/data/uploads/{upload_id}/done").json()["code"] == "telegram_unreadable"
 
 
-def test_an_upload_that_fails_to_take_its_place_keeps_the_chats_before_and_can_finish_again(
-    web, tmp_path, monkeypatch
-):
+def test_an_upload_that_fails_to_take_its_place_adds_nothing_and_can_finish_again(web, monkeypatch):
     client = web()
-    leo = telegram_chat(11, "Leo", "personal_chat", LEO, ME)
-    upload_id, _ = upload(client, {"ChatExport/result.json": json.dumps(leo).encode()})
-    client.post(f"/api/data/uploads/{upload_id}/done")
     rename = Path.rename
 
     def busy(self, target):
-        if self.name == ".placed":
+        if Path(target).parent == sources.SOURCES_DIR and not Path(target).name.startswith("."):
             raise OSError("busy")
         return rename(self, target)
 
@@ -294,47 +306,41 @@ def test_an_upload_that_fails_to_take_its_place_keeps_the_chats_before_and_can_f
     upload_id, _ = upload(client, {"bob/bob_0_1.csv": CSV.encode()})
     with pytest.raises(OSError):
         client.post(f"/api/data/uploads/{upload_id}/done")
-    uploaded = tmp_path / "uploaded"
-    assert [path.name for path in uploaded.iterdir() if path.is_dir()] == ["Leo"]
-    assert (uploaded / "Leo" / "telegram.csv").is_file()
+    assert list(sources.SOURCES_DIR.iterdir()) == []
 
     monkeypatch.setattr(Path, "rename", rename)
     done = client.post(f"/api/data/uploads/{upload_id}/done").json()
-    assert done == {"chats": 1, "skipped": 0, "sources": {"telegram": 1, "csv": 1}}
-    assert sorted(path.name for path in uploaded.iterdir() if path.is_dir()) == ["Leo", "bob"]
+    assert done["chats"] == 1 and [path.name for path in sources.SOURCES_DIR.iterdir()] == [
+        done["source"]["id"]
+    ]
 
 
-def test_an_encrypted_upload_stores_ciphertext_the_build_reads(web, tmp_path, owner_password):
+def test_an_encrypted_upload_stores_ciphertext_the_build_reads(web, owner_password):
     client = web("encrypted")
     upload_id, _ = upload(
         client, {"alice/alice_0_1.csv": CSV.encode(), "qq.zip": zipped({"qq/qq_0_1.csv": CSV.encode()})}
     )
-    assert client.post(f"/api/data/uploads/{upload_id}/done").json()["chats"] == 2
-    stored = tmp_path / "uploaded" / "qq" / "qq_0_1.csv.enc"
+    done = client.post(f"/api/data/uploads/{upload_id}/done").json()
+    assert done["chats"] == 2
+    stored = source_dir(done) / "qq" / "qq_0_1.csv.enc"
     assert stored.read_bytes().startswith(secure_storage.MAGIC)
-    assert not (tmp_path / "uploaded" / "alice" / "alice_0_1.csv").exists()
+    assert not (source_dir(done) / "alice" / "alice_0_1.csv").exists()
     with secure_storage.use_key(secure_storage.unlock_key(owner_password["password"])):
-        files = chat_csv.list_csv_files(tmp_path / "uploaded")
-        assert len(files) == 2 and chat_csv.read_csv(files[0])["msg"].tolist() == ["你好"]
+        assert chat_csv.read_chat(source_dir(done) / "alice")["msg"].tolist() == ["你好"]
 
 
-def test_a_web_build_reads_only_the_uploaded_chats(web, tmp_path, monkeypatch):
+def test_a_web_build_reads_every_source(web, tmp_path, monkeypatch):
     client = web()
-    # The chats of the config are for the command line.
+    # The chats of the config are for make-dataset.
     (tmp_path / "csv" / "bob").mkdir(parents=True)
     (tmp_path / "csv" / "bob" / "bob_0_1.csv").write_text(CSV)
     found = client.get("/api/build/check").json()
-    assert found["chats"]["count"] == 0 and [p["code"] for p in found["problems"]] == ["chats_missing"]
+    assert found["chats"] == {"count": 0} and [p["code"] for p in found["problems"]] == ["chats_missing"]
     upload_id, _ = upload(client, {"alice/alice_0_1.csv": CSV.encode()})
     client.post(f"/api/data/uploads/{upload_id}/done")
 
     found = client.get("/api/build/check").json()
-    assert found["problems"] == []
-    assert found["chats"] == {
-        "platform": "chat",
-        "folder": str(pipeline.UPLOAD_DIR),
-        "count": 1,
-    }
+    assert found["problems"] == [] and found["chats"] == {"count": 1}
 
     spawned = []
 
@@ -345,13 +351,31 @@ def test_a_web_build_reads_only_the_uploaded_chats(web, tmp_path, monkeypatch):
     monkeypatch.setattr(profile_build.Builds, "spawn", spawn)
     body = {"purpose": "assistant", "consent": True}
     assert client.post("/api/build", json=body).status_code == 202
-    assert spawned[0][-2:] == ["--csv-folder", str(pipeline.UPLOAD_DIR)]
-    # A new build clears the chats uploaded for the one before, which a running build still reads.
+    assert "--csv-folder" not in spawned[0]
+    assert client.delete("/api/data/uploaded").status_code in (404, 405)
+
+
+def test_sources_are_listed_with_whether_the_profile_shown_used_them_and_removed(web, tmp_path, monkeypatch):
+    client = web()
+    ids = []
+    for name in ("alice", "bob"):
+        upload_id, _ = upload(client, {f"{name}/{name}_0_1.csv": CSV.encode()})
+        ids.append(client.post(f"/api/data/uploads/{upload_id}/done").json()["source"]["id"])
+    run = tmp_path / "runs" / "run"
+    secure_storage.write_json(run / "people" / "manifest.json", {"sources": [ids[0]], "contacts": []})
+    monkeypatch.setattr(profile_review.Runs, "run_dir", lambda self: run)
+    listed = client.get("/api/sources").json()
+    assert [(item["id"], item["in_profile"]) for item in listed] == [(ids[0], True), (ids[1], False)]
+    assert set(listed[0]) == {"id", "type", "imported_at", "chats", "first_at", "last_at", "demo", "in_profile"}
+
     monkeypatch.setattr(profile_build.Builds, "running", lambda self: True)
-    assert client.delete("/api/data/uploaded").json()["code"] == "build_running"
+    assert client.delete(f"/api/sources/{ids[0]}").json()["code"] == "build_running"
     monkeypatch.setattr(profile_build.Builds, "running", lambda self: False)
-    assert client.delete("/api/data/uploaded").json() == {"ok": True}
-    assert client.get("/api/build/check").json()["chats"]["count"] == 0
+    assert client.delete(f"/api/sources/{ids[0]}").json() == {"ok": True}
+    assert [item["id"] for item in client.get("/api/sources").json()] == [ids[1]]
+    assert client.get("/api/build/check").json()["chats"] == {"count": 1}
+    for missing in (ids[0], "%2E%2E", ".staging"):
+        assert client.delete(f"/api/sources/{missing}").json()["code"] == "source_not_found"
 
 
 @pytest.mark.parametrize("size", [0, secure_storage.CHUNK_SIZE, 2 * secure_storage.CHUNK_SIZE + 7])

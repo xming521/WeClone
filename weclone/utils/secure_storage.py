@@ -37,13 +37,16 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from filelock import FileLock
 
 ROOT = Path(__file__).resolve().parents[2]
+# Where the owner's data lives: settings.jsonc, the state directory and dataset/. The project root, unless
+# WECLONE_HOME names another directory, as the demo does for a throwaway one.
+HOME_ENV = "WECLONE_HOME"
+HOME = Path(os.environ.get(HOME_ENV) or ROOT).resolve()
 MAGIC = b"WCENC\x01\r\n"
 ENCRYPTED_SUFFIX = ".enc"
 CHUNK_SIZE = 1024 * 1024
 HEADER_SIZE = len(MAGIC) + 16 + 16
 _settings: dict[str, Any] | None = None
 _settings_stamp: tuple[str, int] | None = None
-_demo_settings: dict[str, Any] | None = None
 _run_key: tuple[str, str, bytes] | None = None
 _request_key: contextvars.ContextVar[tuple[str, str, bytes] | None] = contextvars.ContextVar(
     "weclone_storage_key", default=None
@@ -78,9 +81,7 @@ def configure(config_path: str | Path | None = None) -> dict[str, Any]:
     global _settings, _settings_stamp
     if config_path is not None:
         os.environ["WECLONE_CONFIG_PATH"] = str(config_path)
-    if _demo_settings is not None:
-        return _demo_settings
-    path = Path(os.environ.get("WECLONE_CONFIG_PATH", ROOT / "settings.jsonc")).resolve()
+    path = Path(os.environ.get("WECLONE_CONFIG_PATH", HOME / "settings.jsonc")).resolve()
     stamp = (str(path), path.stat().st_mtime_ns if path.exists() else -1)
     if _settings_stamp != stamp:
         try:
@@ -97,7 +98,7 @@ def configure(config_path: str | Path | None = None) -> dict[str, Any]:
             raise SecurityError("storage_mode 只能是 encrypted 或 plaintext")
         state_dir = Path(args.get("state_dir", ".weclone"))
         if not state_dir.is_absolute():
-            state_dir = ROOT / state_dir
+            state_dir = HOME / state_dir
         runtime_dir = Path(args.get("runtime_dir") or tempfile.gettempdir())
         _settings = {
             "storage_mode": mode,
@@ -108,19 +109,6 @@ def configure(config_path: str | Path | None = None) -> dict[str, Any]:
         _settings_stamp = stamp
     assert _settings is not None
     return _settings
-
-
-@contextlib.contextmanager
-def demo_storage(state_dir: Path) -> Iterator[None]:
-    """Plaintext storage with its own password state in state_dir, whatever security_args say. The settings file
-    still configures everything else, such as the model that writes summaries."""
-    global _demo_settings
-    _demo_settings = {**configure(), "storage_mode": "plaintext", "state_dir": state_dir.resolve()}
-    try:
-        yield
-    finally:
-        lock()
-        _demo_settings = None
 
 
 def _manifest_path() -> Path:
@@ -1030,7 +1018,7 @@ def _python(runner: Any, script_path: str | Path, args: list[str], **kwargs: Any
     read_fd, write_fd = os.pipe()
     payload = json.dumps(
         {
-            "config": str(Path(os.environ.get("WECLONE_CONFIG_PATH", ROOT / "settings.jsonc")).resolve()),
+            "config": str(Path(os.environ.get("WECLONE_CONFIG_PATH", HOME / "settings.jsonc")).resolve()),
             "generation": get_generation(),
             "key": base64.b64encode(get_unlocked_key()).decode(),
         }

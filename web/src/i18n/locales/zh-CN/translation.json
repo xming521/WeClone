@@ -50,14 +50,11 @@
     "assistant_plaintext": "数据以明文存储，令牌有效期间助手即可读取，无需开启",
     "api_not_found": "此功能暂不可用，可能是 WeClone 更新后尚未重启，请重启后刷新页面",
     "demo_password_fixed": "演示模式的密码固定，无法修改",
-    "demo_settings_fixed": "演示模式下无法修改此设置",
     "consent_required": "请先勾选同意把聊天内容发送给模型服务",
     "build_check_failed": "运行前检查未通过，请按提示修改后重试",
     "build_running": "已有构建正在运行",
     "build_not_running": "没有正在运行的构建",
     "build_cancel_unsupported": "Windows 暂不支持从网页取消构建",
-    "demo_build_disabled": "演示模式下无法构建画像",
-    "demo_runs_fixed": "演示模式只有一份画像",
     "run_not_found": "画像版本不存在",
     "run_incomplete": "此版本未构建完成，无法打开",
     "run_current": "无法删除正在显示的版本，请先切换到其他版本",
@@ -67,13 +64,14 @@
     "upload_too_large": "解压后的文件超出磁盘剩余空间",
     "upload_no_chats": "未找到聊天：每个聊天应为一个包含 CSV 的文件夹，以聊天对象命名",
     "upload_duplicate_chat": "上传的文件中有两个同名的聊天文件夹",
+    "upload_csv_invalid": "无法读取「{{name}}」里的 CSV，请检查列名和时间格式",
     "upload_not_found": "本次上传已结束，请重新选择文件",
+    "upload_mixed_sources": "这些文件来自不同的聊天来源，请每次只上传一种来源的文件",
     "whatsapp_key_wrong": "密钥错误。如果备份使用密码加密，请先在 WhatsApp 中改用 64 位密钥，再重新备份",
     "whatsapp_unreadable": "无法读取这些 WhatsApp 记录，文件可能不完整",
     "whatsapp_no_chats": "这些 WhatsApp 记录中没有可导入的聊天：群聊和你未发过文字的聊天不会导入",
     "telegram_unreadable": "无法读取这些 Telegram 记录，请确认导出时格式选的是 JSON",
     "telegram_no_chats": "这些 Telegram 记录中没有可导入的聊天：整个账号导出时只导入单聊，你未发过文字的聊天不会导入",
-    "demo_data_fixed": "演示模式下无法上传聊天记录",
     "settings_missing": "找不到设置文件，请按安装文档重新配置",
     "settings_unreadable": "设置文件格式有误，请检查后重试",
     "settings_changed": "设置已在别处修改并重新读取，请重新修改",
@@ -213,7 +211,8 @@
       "all": "全部",
       "pending": "待审核",
       "approved": "已采纳",
-      "rejected": "未采纳"
+      "rejected": "未采纳",
+      "new": "本次新增"
     },
     "approve": "采纳",
     "reject": "不采纳",
@@ -230,6 +229,10 @@
     },
     "fact": {
       "manual": "手动添加",
+      "outdated": "有变化",
+      "suggestion": "新内容：{{value}}",
+      "suggestionAttr": "新内容：{{attr}} · {{value}}",
+      "takeSuggestion": "改用新内容",
       "select": "选择 {{attr}}",
       "unreview": "移回待审核",
       "edit": "编辑",
@@ -594,6 +597,8 @@
       "facts_other": "{{count}} 条可用",
       "asOf": "截至 {{date}}",
       "stale": "画像已变更，或 WeClone 更新了总结写法，此段已停止导出，请重新生成后再确认。",
+      "suggestion": "新总结：{{title}} · {{summary}}",
+      "takeSuggestion": "改用新总结",
       "empty": "此板块没有可写入总结的记忆：记忆高于所选隐私度，或属于计划承诺、已过时。",
       "emptyFull": "此板块没有仍然成立的记忆。",
       "approve": "确认",
@@ -727,7 +732,6 @@
     "model": {
       "title": "模型服务",
       "hint": "构建画像时，聊天记录由此处设置的模型处理。",
-      "demo": "演示模式不读取本机的模型服务设置。",
       "backend": "接入方式",
       "backends": {
         "codex_exec": "Codex CLI",
@@ -831,8 +835,6 @@
     },
     "run": {
       "title": "画像版本",
-      "notReviewed": "未审核",
-      "demo": "演示数据（合成，退出后删除）",
       "none": "未知",
       "footnote": "生成于 {{date}}",
       "empty": "暂无画像。",
@@ -840,18 +842,20 @@
       "current": "当前",
       "switch": "切换",
       "switched": "已切换到 {{time}} 生成的画像",
-      "reviewedAt": "最近审核 {{time}}",
       "withStyle": "含语言风格",
       "separator": " · ",
       "progress": "查看进度",
       "delete": "删除此版本",
       "confirmDeleteTitle": "删除此画像版本？",
-      "confirmDelete": "{{time}} 生成的画像、审核记录和总结将从本机删除，且无法恢复。",
+      "confirmDelete": "{{time}} 生成的画像将从本机删除，且无法恢复。审核记录不受影响。",
       "deleted": "已删除 {{time}} 生成的画像版本",
       "deleteBuild": "删除此次构建",
       "confirmDeleteBuildTitle": "删除此次构建？",
       "confirmDeleteBuild": "{{time}} 开始的构建未生成画像，其聊天副本和未完成的结果将从本机删除，且无法恢复。",
       "deletedBuild": "已删除 {{time}} 开始的构建"
+    },
+    "sources": {
+      "empty": "暂无数据来源。"
     }
   },
   "about": {
@@ -962,13 +966,16 @@
       "backendChoiceHint": "保存后用于之后的所有构建。并发、超时等其他选项在<a>设置</a>页的模型服务中",
       "tuningInvalid": "并发、超时等选项有误，请在<a>设置</a>页的模型服务中修改",
       "checking": "正在检查",
-      "chats": "聊天记录",
+      "sources": "数据来源",
       "chatCount_other": "{{count}} 个聊天",
       "problems": "开始前需要处理",
       "recheck": "重新检查",
       "confirm": "确认并开始",
       "consent": "我有权处理这些聊天，并同意发送给上方的模型服务（服务商可能留存内容）",
+      "reorganize": "重新划分板块",
+      "reorganizeHint": "所有记忆重新整理，审核过的记忆多数要再看一遍",
       "start": "开始构建",
+      "update": "更新画像",
       "startNeeds": "待完成：{{needs}}",
       "needs": {
         "chats": "上传聊天记录",
@@ -984,19 +991,16 @@
         "whatsapp": {
           "name": "WhatsApp",
           "drop": "将 WhatsApp 聊天拖到此处",
-          "replace": "拖到此处替换已上传的 WhatsApp 聊天",
           "hint": "单个聊天导出的 zip 或 txt，或 Android 备份 msgstore.db.crypt15，可附上通讯录 .vcf。<a>如何导出</a>"
         },
         "telegram": {
           "name": "Telegram",
           "drop": "将 Telegram 导出的文件夹拖到此处",
-          "replace": "拖到此处替换已上传的 Telegram 聊天",
           "hint": "用 Telegram 桌面版导出，格式选 JSON，单个聊天或整个账号都可以。<a>如何导出</a>"
         },
         "csv": {
           "name": "通用 CSV",
           "drop": "将聊天文件夹或 zip 拖到此处",
-          "replace": "拖到此处替换已上传的 CSV 聊天",
           "hint": "每个聊天一个文件夹，以聊天对象命名，里面放 CSV；其他平台的聊天可以先转换成这种格式。<a>格式说明</a>"
         }
       },
@@ -1011,6 +1015,16 @@
       "keyHint": "开启端到端加密备份时 WhatsApp 提供的 64 位密钥",
       "continue": "继续",
       "ownerQuestion": "哪个名字是你？"
+    },
+    "sources": {
+      "demo": "演示数据",
+      "imported": "{{date}} 导入",
+      "months": "{{from}}至{{to}}",
+      "notInProfile": "未加入画像",
+      "delete": "删除来源",
+      "confirmDeleteTitle": "删除这个来源？",
+      "confirmDelete_other": "这个来源的 {{count}} 个聊天将从本机删除，且无法恢复。",
+      "confirmDeleteUpdate_other": "更新画像后，只来自这些聊天的记忆也会去掉。"
     },
     "running": {
       "state": "构建中",
@@ -1097,7 +1111,6 @@
       },
       "spentCost": "已花费约 {{amount}}。",
       "spentTokens": "已用 {{tokens}}。",
-      "reviewsStay": "当前画像的审核记录保留在旧版本中。打开新画像后，可在<a>设置</a>页的「画像版本」中切回。",
       "log": "日志文件：\n{{log}}",
       "another": "构建新画像",
       "open": "打开新画像",
@@ -1105,7 +1118,6 @@
     },
     "problems": {
       "config_invalid": "设置文件有误，请按错误详情修改后重新检查",
-      "telegram_id_missing": "读取 Telegram 聊天记录需要你的 Telegram 用户 ID，填写方法见<a>文档</a>",
       "chats_missing": "暂无聊天记录，请先在上方上传",
       "api_config_missing": "API 的接口地址、Key 或模型未填写，请在上方填写后保存",
       "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
@@ -1115,7 +1127,6 @@
     }
   },
   "docs": {
-    "telegram": "https://docs.weclone.love/zh/docs/deploy/export-chat-history#telegram",
     "styleDeps": "https://docs.weclone.love/zh/docs/deploy/environment#语言风格依赖",
     "botServer": "https://docs.weclone.love/zh/docs/chatbot/bot-token#启动服务"
   }

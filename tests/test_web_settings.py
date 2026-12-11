@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.profile_data import write_run
 from weclone.server.profile_review import create_app
 
 HEADERS = {"X-WeClone-Request": "1"}
@@ -9,10 +10,8 @@ HEADERS = {"X-WeClone-Request": "1"}
 @pytest.fixture
 def web(tmp_path, storage):
     storage()
-    source = tmp_path / "run" / "profile_hierarchy" / "profile_hierarchy.json"
-    source.parent.mkdir(parents=True)
-    source.write_text('{"domains":[],"dimensions":[],"facts":[],"sources":{}}')
-    client = TestClient(create_app(None, source, tmp_path / "web"))
+    run = write_run(tmp_path / "run", {"domains": [], "dimensions": [], "facts": [], "sources": {}})
+    client = TestClient(create_app(run, tmp_path / "web"))
     body = {"password": "old", "confirmation": "old"}
     assert client.post("/api/auth/setup", json=body, headers=HEADERS).status_code == 200
     return client
@@ -62,20 +61,4 @@ def test_run_info_names_the_run(web):
     info = web.get("/api/run").json()
     assert info["name"] == "run"
     assert info["generated_at"] and info["reviewed_at"] is None
-    assert info["demo"] is False and info["style"] is False
-
-
-def test_demo_keeps_its_settings_and_paths(web, tmp_path):
-    demo = TestClient(
-        create_app(
-            None,
-            tmp_path / "run" / "profile_hierarchy" / "profile_hierarchy.json",
-            tmp_path / "web",
-            demo_password="old",
-        )
-    )
-    assert demo.post("/api/auth/login", json={"password": "old"}, headers=HEADERS).status_code == 200
-    info = demo.get("/api/run").json()
-    assert info["demo"] is True and info["path"] is None
-    response = demo.put("/api/auth/session-length", json={"seconds": 8 * 3600}, headers=HEADERS)
-    assert response.json()["code"] == "demo_settings_fixed"
+    assert info["style"] is False

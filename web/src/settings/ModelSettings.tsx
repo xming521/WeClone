@@ -173,7 +173,7 @@ function parse(draft: Draft, saved: Saved) {
 interface BuildUse {
   /** The saved backend cannot run here, so the form starts on the API. */
   preferApi: boolean;
-  /** What the check found, shown where the settings cannot be read, as in the demo. */
+  /** What the check found, shown where the settings cannot be read. */
   facts: ReactNode;
   /** The backend the form would save when it has changes not saved yet, else null. A build saves them first. */
   onPending: (provider: Provider | null) => void;
@@ -183,7 +183,7 @@ interface BuildUse {
 }
 
 /** The backend profile building uses and its request settings, kept in settings.jsonc. */
-export function ModelSettings({ demo = false, build }: { demo?: boolean; build?: BuildUse }) {
+export function ModelSettings({ build }: { build?: BuildUse }) {
   const { t, i18n } = useTranslation();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -214,8 +214,8 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
   }, []);
 
   useEffect(() => {
-    if (!demo) load();
-  }, [demo, load]);
+    load();
+  }, [load]);
 
   async function save(): Promise<boolean> {
     if (!saved || !draft) return false;
@@ -254,7 +254,6 @@ export function ModelSettings({ demo = false, build }: { demo?: boolean; build?:
     if (saved.provider === 'codex_exec') setDraft((current) => current && { ...current, provider: 'api' });
   }, [preferApi, saved]);
 
-  if (demo) return <p className="summary-placeholder">{t(($) => $.settings.model.demo)}</p>;
   if (!saved || !draft) {
     if (build) return error ? build.facts : null;
     return error ? <ErrorLine text={error} /> : null;

@@ -42,10 +42,10 @@ pre-commit install
 ```bash
 pnpm --dir web install
 weclone-cli dev   # 前端 http://127.0.0.1:5174，后端 http://127.0.0.1:5175
-weclone-cli dev --demo   # 后端改用合成测试画像，登录密码 demo
+weclone-cli dev --demo   # 后端改用合成测试画像和聊天，放在临时目录，登录密码 demo
 ```
 
-改了前端源码，页面会自动更新；改了 `weclone/` 里的 Python 代码，后端会自动重启。重启后加密模式和演示模式要重新登录。
+改了前端源码，页面会自动更新；改了 `weclone/` 里的 Python 代码，后端会自动重启。重启后加密模式要重新登录。演示模式下想试上传，可以用 `tests/tests_data/demo_upload/` 里的聊天。
 
 仓库中包含构建好的页面 `weclone/web/dist`，随 Python 包一起发布。修改前端源码后运行 `pnpm --dir web build` 更新。
 
@@ -89,9 +89,9 @@ The web UI source is in `web/` and uses pnpm:
 ```bash
 pnpm --dir web install
 weclone-cli dev   # frontend http://127.0.0.1:5174, backend http://127.0.0.1:5175
-weclone-cli dev --demo   # backend serves the synthetic test profile, password: demo
+weclone-cli dev --demo   # backend serves the synthetic test profile and chats from a temporary directory, password: demo
 ```
 
-The page updates when you change the frontend source, and the backend restarts when you change Python code in `weclone/`. After a restart, sign in again in encrypted mode and in the demo.
+The page updates when you change the frontend source, and the backend restarts when you change Python code in `weclone/`. After a restart, sign in again in encrypted mode. To try an upload in the demo, use the chat in `tests/tests_data/demo_upload/`.
 
 The built pages in `weclone/web/dist` are committed and shipped with the Python package. Run `pnpm --dir web build` after changing the frontend source to update them.

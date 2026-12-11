@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from weclone.data.agent import llm_profile_hierarchy as hierarchy
+from weclone.data.agent import profile_pipeline as pipeline
 from weclone.prompts.memory_organization import dimension_name
 from weclone.prompts.profile_hierarchy import SPLIT_SCHEMA, TOPIC_SCHEMA
 from weclone.server.profile_review import create_app
@@ -218,7 +219,10 @@ def test_main_writes_a_hierarchy_the_review_store_accepts(tmp_path, monkeypatch)
     settings.write_text(json.dumps({"security_args": {"storage_mode": "plaintext", "state_dir": str(tmp_path / "state")}}))
     monkeypatch.setenv("WECLONE_CONFIG_PATH", str(settings))
     source = tmp_path / "organized_memories.json"
-    source.write_text(json.dumps(organized(), ensure_ascii=False), encoding="utf-8")
+    # Organizing gives each fact its key, which the hierarchy carries on.
+    data = organized()
+    data["facts"] = [{"key": f"fact-{index}", **row} for index, row in enumerate(data["facts"])]
+    source.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     answers = {
         "出行旅行": [{"name": "周末郊游", "items": [1]}],
         "学业": [{"name": "读博申请", "items": [1, 2, 3]}, {"name": "课程", "items": [4]}],
@@ -245,7 +249,8 @@ def test_main_writes_a_hierarchy_the_review_store_accepts(tmp_path, monkeypatch)
             pass
 
     monkeypatch.setattr(hierarchy, "LLMTasks", Runner)
-    output = tmp_path / "hierarchy"
+    run = tmp_path / "run"
+    output = run / "profile_hierarchy"
     hierarchy.main(["--input-path", str(source), "--output-dir", str(output), "--config-path", str(settings),
                     "--max-context-tokens", "8192", "--leaf-facts", "2", "--topic-min-facts", "1"])
     data = json.loads((output / "profile_hierarchy.json").read_text())
@@ -261,9 +266,11 @@ def test_main_writes_a_hierarchy_the_review_store_accepts(tmp_path, monkeypatch)
     ]
     assert [row["topic"] for row in data["facts"]] == ["院校选择", "申请进度", "申请进度", "课程", "周末郊游"]
     assert sorted(data["sources"]) == ["s1", "s2", "s3", "s4", "s7"]
+    assert data["format"] == hierarchy.PROFILE_FORMAT
     assert json.loads((output / "summary.json").read_text())["splits"][0]["topic"] == "读博申请"
 
-    client = TestClient(create_app(tmp_path / "review.sqlite3", output / "profile_hierarchy.json", tmp_path / "static"))
+    pipeline.write_status(run, {**pipeline.new_status("assistant"), "state": "succeeded"})
+    client = TestClient(create_app(run, tmp_path / "static"))
     client.headers["X-WeClone-Request"] = "1"
     password = {"password": "hierarchy-test", "confirmation": "hierarchy-test"}
     assert client.post("/api/auth/setup", json=password).status_code == 200

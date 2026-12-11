@@ -1,12 +1,13 @@
 import * as Select from '@radix-ui/react-select';
-import { ChevronDown, Layers } from 'lucide-react';
+import { ChevronDown, Layers, Sparkle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ReviewView } from '../data';
-import { MARK_STATUS, REVIEW_VIEWS } from './status';
+import { MARK_STATUS, NEW_VIEW, REVIEW_VIEWS } from './status';
 
-/** The icon of "all", else the status mark of the view. */
-function ViewMark({ view }: { view: ReviewView }) {
-  if (view === 'all') return <Layers size={15} strokeWidth={1.8} aria-hidden="true" />;
+/** The icons of "all" and "new", else the status mark of the view. */
+export function ViewMark({ view, size = 15 }: { view: ReviewView; size?: number }) {
+  if (view === 'all') return <Layers size={size} strokeWidth={1.8} aria-hidden="true" />;
+  if (view === 'new') return <Sparkle size={size} strokeWidth={1.8} aria-hidden="true" />;
   return <span className="wc-glyph" data-status={MARK_STATUS[view]} aria-hidden="true" />;
 }
 
@@ -15,10 +16,12 @@ const countClass = (view: ReviewView) => (view === 'pending' ? 'wc-count wc-coun
 export function ReviewFilter({
   value,
   counts,
+  showNew,
   onChange,
 }: {
   value: ReviewView;
   counts: Record<ReviewView, number>;
+  showNew: boolean;
   onChange: (view: ReviewView) => void;
 }) {
   const { t } = useTranslation();
@@ -54,6 +57,16 @@ export function ReviewFilter({
                 </Select.Item>
               ))}
             </Select.Group>
+            {showNew && (
+              <>
+                <Select.Separator className="wc-menu__sep" />
+                <Select.Item value={NEW_VIEW} className="wc-menu__item" aria-checked={value === NEW_VIEW}>
+                  <ViewMark view={NEW_VIEW} />
+                  <Select.ItemText>{t(($) => $.review.status[NEW_VIEW])}</Select.ItemText>
+                  <span className={countClass(NEW_VIEW)}>{counts[NEW_VIEW]}</span>
+                </Select.Item>
+              </>
+            )}
           </Select.Viewport>
         </Select.Content>
       </Select.Portal>

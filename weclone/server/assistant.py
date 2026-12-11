@@ -3,8 +3,8 @@
 All assistants connect with one token, stored only as a hash. On the web page the owner picks a level and the
 domains assistants read from then on: the summaries written for that level, and facts at or below it, both only from
 the chosen domains. Token and choices sit in the state directory, so they outlive profile rebuilds. In encrypted mode the owner also allows reading for a set
-time, which keeps the key of the owner's session in server memory until then. Each tool call is logged in the review
-database with the client that made it and what it returned.
+time, which keeps the key of the owner's session in server memory until then. Each tool call is logged with the client
+that made it and what it returned, in a database of its own in the state directory, stored like the profile.
 """
 
 import json
@@ -33,6 +33,8 @@ from weclone.server.profile_summary import (
 from weclone.utils import secure_storage as secure
 
 ACCESS_FILE = "assistant.sqlite3"
+# Kept apart from the conclusions, which are read whole on every review, while this only grows.
+CALLS_FILE = "assistant_calls.sqlite3"
 # How long the owner can let assistants read encrypted data at a time.
 ACCESS_HOURS = (1, 8, 24, 168)
 SEARCH_LIMIT, MAX_LIMIT, MAX_KEYWORDS = 20, 50, 20
@@ -305,7 +307,7 @@ class AssistantTools:
         return "\n".join(lines), [fact["id"] for _, _, fact in shown]
 
     def log(self, client: str, tool: str, arguments: dict, returned: list[str]):
-        with self.store.connect() as db:
+        with secure.encrypted_sqlite(secure.configure()["state_dir"] / CALLS_FILE) as db:
             db.execute(CALLS_TABLE)
             db.execute(
                 "INSERT INTO assistant_calls(at,client,tool,arguments,returned) VALUES (?,?,?,?,?)",

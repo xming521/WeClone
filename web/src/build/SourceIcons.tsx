@@ -1,5 +1,14 @@
 // The apps' marks, from Simple Icons 16.39.0 (CC0 1.0, https://simpleicons.org), drawn in their brand colours
 // (build.css).
+import { FileSpreadsheet } from 'lucide-react';
+import type { SourceType } from './upload';
+
+/** The mark of a source type: the app's, or a spreadsheet for CSV chats. */
+export function SourceIcon({ type, size }: { type: SourceType; size: number }) {
+  if (type === 'whatsapp') return <WhatsAppIcon size={size} />;
+  if (type === 'telegram') return <TelegramIcon size={size} />;
+  return <FileSpreadsheet size={size} strokeWidth={1.8} aria-hidden="true" />;
+}
 
 export function WhatsAppIcon({ size }: { size: number }) {
   return (
