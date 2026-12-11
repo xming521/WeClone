@@ -46,6 +46,24 @@ weclone-cli make-dataset
 > [!IMPORTANT]
 > 微调后的模型可能在回复中说出训练数据里的个人信息。部署给他人使用前，请检查训练数据并测试模型的回复。
 
+### 隐私控制
+
+`make-dataset` 会在训练数据旁写入 `privacy_report.json`，记录检查了多少条消息、删除了多少条、发现了哪些类型的个人信息，以及跳过了哪些聊天。报告中不包含被删除的原文。
+
+只查看结果、不写训练数据、也不调用模型：
+
+```bash
+weclone-cli make-dataset --preview
+```
+
+只使用已获得同意的聊天：把聊天文件夹名写进 JSON 清单，并让 `make_dataset_args.privacy_args.consent_file` 指向它：
+
+```json
+{"allowed_chats": ["Alice", "Bob"]}
+```
+
+不在清单里的聊天会被跳过，并在报告中列出。把 `make_dataset_args.privacy_args.require_confirmation` 设为 `true` 后，生成训练数据前会要求确认；无人值守运行需要加 `--yes`。把 `privacy_args.report` 设为 `false` 可以不再写报告。
+
 可以根据自己的聊天习惯调整 `make_dataset_args` 中的时间窗口等参数，说明见文档站的[数据预处理](https://docs.weclone.love/zh/docs/deploy/data_preprocessing#%E7%9B%B8%E5%85%B3%E5%8F%82%E6%95%B0)。
 
 ## 训练

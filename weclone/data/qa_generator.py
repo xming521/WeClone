@@ -12,6 +12,13 @@ from weclone.core.PII.pii_detector import ChinesePIIDetector, PIIDetector
 from weclone.data import chat_csv
 from weclone.data.chat_parsers.telegram_parser import process_telegram_dataset
 from weclone.data.clean.strategies import LLMCleaningStrategy, OlineLLMCleaningStrategy
+from weclone.data.privacy import (
+    REPORT_NAME,
+    ConsentRequired,
+    PrivacyReport,
+    chat_allowed,
+    load_consent,
+)
 from weclone.data.models import (
     ChatMessage,
     CutMessage,
@@ -29,8 +36,10 @@ from weclone.utils.log import logger
 
 
 class DataProcessor:
-    def __init__(self):
+    def __init__(self, *, preview: bool = False, assume_yes: bool = False):
         self.config = cast(WCMakeDatasetConfig, load_config(arg_type="make_dataset"))
+        self.preview = preview
+        self.assume_yes = assume_yes
         self.csv_folder = getattr(self.config, "csv_folder", "./dataset/csv")
         self._parsed_csv_files: list[str] | None = None
         self.system_prompt = self.config.default_system
@@ -66,6 +75,16 @@ class DataProcessor:
 
         self.blocked_words = list(set(config_blocked_words + file_blocked_words))
         # logger.info(f"Chat record blocked words: {self.blocked_words}")
+
+        # Privacy controls: what may be trained on, and what the owner can inspect before a dataset exists.
+        self.privacy_report = PrivacyReport()
+        try:
+            self.consent_chats = load_consent(self.config.privacy_args.consent_file)
+        except ValueError as exc:
+            logger.error(str(exc))
+            sys.exit(1)
+        if self.consent_chats is not None:
+            logger.info(f"Consent manifest limits training to {len(self.consent_chats)} chats")
 
         # combine strategy
         if self.config.single_combine_strategy == "time_window":
@@ -121,6 +140,7 @@ class DataProcessor:
 
     def main(self):
         secure_storage.ensure_unlocked()
+        self._confirm_consent()
         self.pre_parse_chat_dataset()
 
         if not os.path.exists(self.csv_folder) or not os.listdir(self.csv_folder):
@@ -133,6 +153,11 @@ class DataProcessor:
         logger.info(f"Found {len(csv_files)} CSV files in total, starting processing, please be patient...")
         message_list: List[ChatMessage] = []
         for csv_file in csv_files:
+            chat_name = os.path.basename(os.path.dirname(csv_file))
+            if not chat_allowed(chat_name, self.consent_chats):
+                self.privacy_report.skipped(chat_name)
+                logger.info(f"Skipping chat without consent: {chat_name}")
+                continue
             logger.debug(f"Starting to process CSV file: {csv_file}")
             chat_messages = self.load_file(csv_file)
             message_list.extend(self.group_consecutive_messages(messages=chat_messages))
@@ -140,6 +165,13 @@ class DataProcessor:
             logger.debug(f"Processing completed: {csv_file}, loaded {len(chat_messages)} messages in total")
         qa_res = self.match_qa(messages=message_list)
         qa_res = [item for item in qa_res if isinstance(item, QaPair)]
+
+        if self.preview:
+            # A preview is safe to run unsupervised: no dataset is written and no model is called.
+            report = self.privacy_report.as_dict(datasets=len(qa_res))
+            logger.success(f"Privacy preview: {self.privacy_report.summary()}")
+            logger.success(f"Would write {len(qa_res)} training entries; report: {json.dumps(report, ensure_ascii=False)}")
+            return
 
         if self.image_processor:
             logger.info("Starting image recognition process...")
@@ -150,11 +182,42 @@ class DataProcessor:
             self.clean_strategy.judge(qa_res)  # type: ignore
 
         output_path = self.save_result(qa_res)
+        self._write_privacy_report(len(qa_res))
         self._execute_length_cdf_script()
 
         logger.success(
             f"Chat record processing successful, obtained {len(qa_res)} data entries in total, saved to {output_path}"
         )
+
+    def _confirm_consent(self):
+        """Ask for consent before a dataset is built when the owner enabled the confirmation."""
+        if self.preview or self.assume_yes or not self.config.privacy_args.require_confirmation:
+            return
+        if not sys.stdin.isatty():
+            raise ConsentRequired(
+                "Training data from chat history needs confirmation. Re-run with --yes after making sure the "
+                "people in the chats consented, or set make_dataset_args.privacy_args.require_confirmation to false."
+            )
+        import click
+
+        click.confirm(
+            "Chat history contains other people's messages. Confirm you have their consent and understand that "
+            "personal-information filtering is not guaranteed. Build training data now?",
+            abort=True,
+        )
+
+    def _write_privacy_report(self, entries: int):
+        if not self.config.privacy_args.report:
+            return
+        path = os.path.join(self.config.dataset_dir, REPORT_NAME)
+        try:
+            os.makedirs(self.config.dataset_dir, exist_ok=True)
+            secure_storage.write_json(path, self.privacy_report.as_dict(datasets=entries), indent=2)
+            logger.success(f"Privacy report: {self.privacy_report.summary()}, saved to {path}")
+        except Exception as exc:
+            if secure_storage.is_encrypted_mode():
+                raise
+            logger.warning(f"Could not save the privacy report: {exc}")
 
     def pre_parse_chat_dataset(self):
         if self.c.platform == PlatformType.TELEGRAM:
@@ -598,20 +661,24 @@ class DataProcessor:
                 text_indices.append(i)
                 text_messages.append(msg_str)
 
-        # TODO Deleting directly by batch_has_pii returning true/false.
+        chat_name = os.path.basename(folder_path)
+        self.privacy_report.scanned(chat_name, len(text_messages))
+
         indices_to_drop = []
         if text_messages:
-            pii_results = self.pii_detector.batch_has_pii(text_messages)
+            pii_results = self.pii_detector.batch_detect_pii(text_messages)
 
-            for idx, (df_index, msg_str, has_pii) in enumerate(zip(text_indices, text_messages, pii_results)):
-                if has_pii:
+            for df_index, msg_str, found in zip(text_indices, text_messages, pii_results):
+                if found:
                     indices_to_drop.append(df_index)
+                    self.privacy_report.pii_removed(chat_name, (result.entity_type for result in found))
                     continue
 
                 # Check blocked words
                 for blocked_word in self.blocked_words:
                     if blocked_word in msg_str:
                         indices_to_drop.append(df_index)
+                        self.privacy_report.blocked_removed(chat_name, blocked_word)
                         break
 
         df = df.drop(index=indices_to_drop)

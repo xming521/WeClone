@@ -45,6 +45,24 @@ Personal information is filtered out while the training data is built:
 > [!IMPORTANT]
 > The fine-tuned model may reveal personal information from its training data in its replies. Before deploying it for others, check the training data and test the model's replies.
 
+### Privacy controls
+
+`make-dataset` writes `privacy_report.json` next to the training data. The report lists how many messages were checked and removed, which kinds of personal information were found, and which chats were skipped. It never contains the removed text.
+
+To check the data before anything is written, and without calling a model:
+
+```bash
+weclone-cli make-dataset --preview
+```
+
+To train only on chats you have consent for, list their folders in a JSON manifest and point `make_dataset_args.privacy_args.consent_file` at it:
+
+```json
+{"allowed_chats": ["Alice", "Bob"]}
+```
+
+Chats not in the manifest are skipped and named in the report. Set `make_dataset_args.privacy_args.require_confirmation` to `true` to be asked before training data is built; an unattended run then has to pass `--yes`. Set `privacy_args.report` to `false` to stop writing the report.
+
 You can tune the time windows and other `make_dataset_args` settings to your chat habits. See [Data Preprocessing](https://docs.weclone.love/en/docs/deploy/data_preprocessing#related-parameters) on the docs site.
 
 ## Train
