@@ -88,6 +88,33 @@ def test_demo_serves_from_a_process_of_its_own_in_the_demo_home(monkeypatch):
     assert not Path(env[secure_storage.HOME_ENV]).exists()
 
 
+def test_first_run_creates_settings_from_template(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("WECLONE_CONFIG_PATH", raising=False)
+    (tmp_path / "settings.template.jsonc").write_text('{"version": "1.0.1"}', encoding="utf-8")
+    module = importlib.import_module("weclone.cli")
+    monkeypatch.setattr(module, "_check_project_root", lambda: None)
+    monkeypatch.setattr(app, "serve", Mock())
+    settings = tmp_path / "settings.jsonc"
+    assert CliRunner().invoke(module.cli, ["server"]).exit_code == 0
+    assert settings.read_text(encoding="utf-8") == '{"version": "1.0.1"}'
+    settings.write_text("{}", encoding="utf-8")
+    assert CliRunner().invoke(module.cli, ["server"]).exit_code == 0
+    assert settings.read_text(encoding="utf-8") == "{}"
+
+
+def test_named_settings_path_is_not_created(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WECLONE_CONFIG_PATH", str(tmp_path / "other.jsonc"))
+    (tmp_path / "settings.template.jsonc").write_text("{}", encoding="utf-8")
+    module = importlib.import_module("weclone.cli")
+    monkeypatch.setattr(module, "_check_project_root", lambda: None)
+    monkeypatch.setattr(app, "serve", Mock())
+    assert CliRunner().invoke(module.cli, ["server"]).exit_code == 0
+    assert not (tmp_path / "settings.jsonc").exists()
+    assert not (tmp_path / "other.jsonc").exists()
+
+
 @pytest.mark.parametrize("language", ["zh", "en"])
 def test_the_demo_seeds_its_portrait_and_chats_once(tmp_path, storage, monkeypatch, language):
     storage()

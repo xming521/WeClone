@@ -1,6 +1,7 @@
 import contextlib
 import functools
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import cast
@@ -94,6 +95,7 @@ def cli(ctx, config_path):
         logger.info(f"Config file path set to: {config_path}")
 
     _check_project_root()
+    _create_settings()
     from weclone.utils import secure_storage as secure
 
     secure.configure(config_path)
@@ -757,6 +759,19 @@ def _check_project_root():
     except Exception as e:
         logger.error(f"Unexpected error occurred while reading or processing {pyproject_path}: {e}")
         sys.exit(1)
+
+
+def _create_settings():
+    """A first run has no settings.jsonc yet: copy it from the template in the project root. A settings
+    path given with --config-path or WECLONE_CONFIG_PATH is left alone, since a missing file there is more
+    likely a wrong path."""
+    if "WECLONE_CONFIG_PATH" in os.environ:
+        return
+    settings, template = Path("settings.jsonc"), Path("settings.template.jsonc")
+    if settings.exists() or not template.is_file():
+        return
+    shutil.copyfile(template, settings)
+    logger.info(f"Created {settings} from {template}")
 
 
 def _check_versions():

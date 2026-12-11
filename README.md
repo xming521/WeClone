@@ -91,10 +91,9 @@ git clone https://github.com/xming521/WeClone.git && cd WeClone
 uv venv .venv --python=3.12
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 uv pip install -e .
-cp settings.template.jsonc settings.jsonc
 ```
 
-All settings live in `settings.jsonc`. The base install is enough to build your portrait and connect personal assistants. By default the portrait is extracted through the [Codex CLI](https://github.com/openai/codex), which must be installed and signed in. Any OpenAI-compatible API works as well, see [Installation and configuration](docs/en/installation.md).
+All settings live in `settings.jsonc`, which the first `weclone-cli` command copies from `settings.template.jsonc`. The base install is enough to build your portrait and connect personal assistants. By default the portrait is extracted through the [Codex CLI](https://github.com/openai/codex), which must be installed and signed in. Any OpenAI-compatible API works as well, see [Installation and configuration](docs/en/installation.md).
 
 ### 2. Prepare your data
 
