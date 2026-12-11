@@ -401,7 +401,9 @@ def _load_consent(config: MakeDatasetArgs) -> set[str] | None:
     return load_consent(consent_file)
 
 
-def process_telegram_dataset(config: MakeDatasetArgs, *, preview: bool = False, parsed_chats: list[ParsedTelegramChat] | None = None) -> list[str]:
+def process_telegram_dataset(
+    config: MakeDatasetArgs, *, preview: bool = False, parsed_chats: list[ParsedTelegramChat] | None = None
+) -> list[str]:
     """
     Process Telegram dataset, traverse all folders under dataset/telegram
     Create corresponding folders for each telegram folder under dataset/csv.
