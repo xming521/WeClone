@@ -155,6 +155,20 @@ class TelegramArgs(BaseModel):
     my_id: str = Field(default="user1234567890", description="Your own telegram id")
 
 
+class PrivacyArgs(BaseConfigModel):
+    """Controls for what chat history may become training data, and what the owner can inspect first."""
+
+    report: bool = Field(True, description="Write privacy_report.json next to the training data")
+    consent_file: Optional[str] = Field(
+        None,
+        description="JSON manifest listing the chat folders the owner has consent to train on; unset allows all",
+    )
+    require_confirmation: bool = Field(
+        False,
+        description="Ask before building training data from chat history; unattended runs must pass --yes",
+    )
+
+
 class MakeDatasetArgs(BaseConfigModel):
     csv_folder: str = "./dataset/csv"
     model_config = {"extra": "forbid"}
@@ -165,6 +179,7 @@ class MakeDatasetArgs(BaseConfigModel):
     include_type: List[DataModality] = Field([DataModality.TEXT], description="Types of data to include")
     max_image_num: int = Field(2, description="Maximum number of images per single data entry")
     blocked_words: List[str] = Field([], description="List of blocked words")
+    privacy_args: PrivacyArgs = Field(PrivacyArgs(), description="Chat-history training privacy controls")
     add_time: bool = Field(False, description="Whether to add time to the dataset")
     add_relation: bool = Field(False, description="Whether to add chat relation to the dataset")
     single_combine_strategy: CombineStrategy = Field(

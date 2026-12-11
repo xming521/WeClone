@@ -56,6 +56,14 @@
             "例如 密码",
             "//....."
         ],
+        "privacy_args": {
+            // 生成训练数据时同时写入 privacy_report.json：只记录数量、实体类型和聊天名，不记录被删除的原文
+            "report": true,
+            // 只允许清单里的聊天文件夹进入训练数据；留空则不做限制。清单是 JSON 数组，或 {"allowed_chats": [...]}
+            "consent_file": "",
+            // 生成训练数据前要求确认已获得聊天对象同意；无人值守时用 make-dataset --yes 确认
+            "require_confirmation": false
+        },
         "add_time": false,
         "add_relation": false,
         "single_combine_strategy": "time_window", // 单人组成单句策略
