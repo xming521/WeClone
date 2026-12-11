@@ -401,7 +401,7 @@ def _load_consent(config: MakeDatasetArgs) -> set[str] | None:
     return load_consent(consent_file)
 
 
-def process_telegram_dataset(config: MakeDatasetArgs, *, preview: bool = False) -> list[str]:
+def process_telegram_dataset(config: MakeDatasetArgs, *, preview: bool = False, parsed_chats: list[ParsedTelegramChat] | None = None) -> list[str]:
     """
     Process Telegram dataset, traverse all folders under dataset/telegram
     Create corresponding folders for each telegram folder under dataset/csv.
@@ -415,8 +415,11 @@ def process_telegram_dataset(config: MakeDatasetArgs, *, preview: bool = False) 
         Dataset configuration, contains telegram_args.my_id for determining sender
     preview : bool
         Read the exports only, without writing CSV files or copying media
+    parsed_chats : list[ParsedTelegramChat] | None
+        Pre-parsed Telegram chats. If provided, skip re-parsing the dataset.
     """
-    parsed_chats = parse_telegram_dataset(config)
+    if parsed_chats is None:
+        parsed_chats = parse_telegram_dataset(config)
     if preview:
         return []
 
