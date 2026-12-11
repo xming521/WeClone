@@ -241,6 +241,8 @@ class DataProcessor:
     def pre_parse_chat_dataset(self):
         if self.c.platform == PlatformType.TELEGRAM:
             self._parsed_telegram_chats = parse_telegram_dataset(self.config)
+            if not self._parsed_telegram_chats:
+                self._parsed_telegram_chats = None
             if not self.preview:
                 process_telegram_dataset(self.config, parsed_chats=self._parsed_telegram_chats)
 
