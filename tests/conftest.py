@@ -25,6 +25,16 @@ def isolated_runs(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_codex_home(tmp_path_factory, monkeypatch):
+    """Codex clients read an empty Codex home of the test's own instead of the developer's login, and make their
+    private homes outside the project's logs."""
+    from weclone.core.inference import llm_client
+
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path_factory.mktemp("codex-home")))
+    monkeypatch.setattr(llm_client, "CODEX_EXEC_RUN_DIR", tmp_path_factory.mktemp("codex_exec"))
+
+
+@pytest.fixture(autouse=True)
 def no_proxy(monkeypatch):
     """Tests only reach local fakes. A shell proxy must not apply, and httpx rejects socks5h:// ones outright."""
     for name in ("ALL_PROXY", "HTTP_PROXY", "HTTPS_PROXY"):

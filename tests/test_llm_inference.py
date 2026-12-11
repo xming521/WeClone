@@ -1,9 +1,11 @@
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import threading
 import time
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock
@@ -403,21 +405,46 @@ def test_cancel_queued_batch_does_not_hang(api):
 
 
 @pytest.fixture
-def codex(tmp_path):
+def codex_home(tmp_path, monkeypatch):
+    """The user's Codex home: a login, a provider and an MCP server."""
+    home = tmp_path / "user-codex"
+    home.mkdir()
+    (home / "auth.json").write_text('{"tokens": "first"}')
+    (home / "config.toml").write_text(
+        'model_provider = "relay"\npersonality = "pragmatic"\n'
+        '[model_providers.relay]\nname = "Relay"\nbase_url = "https://relay.invalid/v1"\nenv_key = "RELAY_KEY"\n'
+        '[mcp_servers.docs]\nurl = "https://docs.invalid/mcp"\n'
+    )
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    return home
+
+
+@pytest.fixture
+def codex(tmp_path, codex_home):
     script = tmp_path / "fake-codex"
     script.write_text(
         f"#!{sys.executable}\n"
-        + """import json, sys, time, tomllib
+        + """import json, os, sys, time, tomllib
 from pathlib import Path
 if sys.argv[1:3] == ["mcp", "list"]:
     print(json.dumps([{"name": "fixture.mcp"}, {"name": "future-server"}]))
     sys.exit(0)
 config = dict(arg.split("=", 1) for i, arg in enumerate(sys.argv) if i and sys.argv[i - 1] == "-c")
+if sys.argv[1:3] == ["debug", "models"]:
+    if "model_catalog_json" not in config:
+        print(json.dumps({"models": [{"slug": "fixture-model", "context_window": 1000, "tool_mode": "code_mode_only",
+                                      "experimental_supported_tools": ["clock"], "apply_patch_tool_type": "freeform"}]}))
+    elif os.environ.get("FAKE_CODEX_REJECTS_CATALOG"):
+        sys.exit("failed to parse model_catalog_json")
+    else:
+        print(Path(json.loads(config["model_catalog_json"])).read_text())
+    sys.exit(0)
 instructions = Path(json.loads(config["model_instructions_file"])).read_text()
 assert instructions == "You are a helpful assistant. Follow the user's instructions and answer concisely.\\n"
-servers = tomllib.loads("servers=" + config["mcp_servers"])["servers"]
-assert servers["fixture.mcp"]["enabled"] is False
-assert servers["future-server"]["enabled"] is False
+if "mcp_servers" in config:
+    servers = tomllib.loads("servers=" + config["mcp_servers"])["servers"]
+    assert servers["fixture.mcp"]["enabled"] is False
+    assert servers["future-server"]["enabled"] is False
 prompt = sys.stdin.read()
 if prompt == "timeout": time.sleep(10)
 if prompt == "fail": sys.stderr.write("fixture failed"); sys.exit(1)
@@ -434,8 +461,19 @@ if prompt == "limit":
     sys.exit(1)
 if prompt == "capacity-text":
     print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "rate limit 429"}}))
+home = Path(os.environ["CODEX_HOME"])
+if prompt == "refresh":
+    (home / "auth.json").write_text('{"tokens": "refreshed"}')
 output = Path(sys.argv[sys.argv.index("--output-last-message") + 1])
-output.write_text('{"score": 4}')
+if prompt == "whoami":
+    catalog = config.get("model_catalog_json")
+    output.write_text(json.dumps({
+        "home": str(home), "login": (home / "auth.json").read_text() if (home / "auth.json").exists() else None,
+        "catalog": json.loads(Path(json.loads(catalog)).read_text()) if catalog else None,
+        "mcp_disabled": "mcp_servers" in config,
+    }))
+else:
+    output.write_text('{"score": 4}')
 print(json.dumps({"type": "item.completed", "item": {"type": "web_search"}}))
 print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 12, "cached_input_tokens": 5, "output_tokens": 4}}))
 """
@@ -494,26 +532,93 @@ def test_codex_minimal_context_defaults_and_explicit_web_search(codex, monkeypat
     config = dict(arg.split("=", 1) for i, arg in enumerate(cmd) if i and cmd[i - 1] == "-c")
     assert json.loads(config["web_search"]) == ("live" if web_search else "disabled")
     for key in (
-        "features.memories", "skills.include_instructions", "features.shell_tool",
-        "features.plugins", "features.apps", "features.image_generation", "agents.enabled",
-        "include_environment_context", "include_collaboration_mode_instructions",
+        "features.memories",
+        "skills.include_instructions",
+        "features.shell_tool",
+        "features.plugins",
+        "features.apps",
+        "features.image_generation",
+        "agents.enabled",
+        "include_environment_context",
+        "include_collaboration_mode_instructions",
     ):
         assert config[key] == "false"
     assert config["project_doc_max_bytes"] == "0"
     assert json.loads(config["developer_instructions"]) == ""
+    for key in ("analytics.enabled", "feedback.enabled", "otel.log_user_prompt", "features.hooks"):
+        assert config[key] == "false"
+    assert json.loads(config["otel.metrics_exporter"]) == "none"
     assert not kwargs["output_path"].parent.exists()
     assert "--ignore-user-config" not in cmd
 
 
-def test_codex_mcp_discovery_runs_once_for_concurrent_requests(codex, monkeypatch):
+def test_codex_runs_in_a_private_home_with_the_login_and_provider_only(codex, codex_home):
+    seen = json.loads(codex.chat("whoami").text)
+    home = Path(seen["home"])
+    assert home.parent == codex.homes_dir and seen["login"] == '{"tokens": "first"}'
+    assert not seen["mcp_disabled"]
+    config = tomllib.loads((home / "config.toml").read_text())
+    assert config["model_provider"] == "relay"
+    assert config["model_providers"]["relay"]["base_url"] == "https://relay.invalid/v1"
+    assert "mcp_servers" not in config and "personality" not in config
+    assert config["analytics"]["enabled"] is False and config["otel"]["exporter"] == "none"
+    assert json.loads(codex.chat("whoami").text)["home"] == str(home)
+    codex.close()
+    assert not home.exists()
+
+
+def test_codex_trims_the_tools_from_its_model_catalog(codex):
+    (model,) = json.loads(codex.chat("whoami").text)["catalog"]["models"]
+    assert model == {
+        "slug": "fixture-model",
+        "context_window": 1000,
+        "experimental_supported_tools": [],
+        "apply_patch_tool_type": None,
+    }
+
+
+def test_codex_keeps_its_catalog_when_it_rejects_the_trimmed_one(codex, monkeypatch):
+    monkeypatch.setitem(codex._env, "FAKE_CODEX_REJECTS_CATALOG", "1")
+    result = codex.chat("whoami")
+    assert result.ok and json.loads(result.text)["catalog"] is None
+
+
+def test_codex_login_refreshes_cross_between_the_homes(codex, codex_home):
+    assert codex.chat("refresh").ok
+    assert (codex_home / "auth.json").read_text() == '{"tokens": "refreshed"}'
+    (codex_home / "auth.json").write_text('{"tokens": "logged in again"}')
+    assert json.loads(codex.chat("whoami").text)["login"] == '{"tokens": "logged in again"}'
+
+
+def test_codex_keyring_login_stays_in_the_user_home(codex, codex_home):
+    (codex_home / "config.toml").write_text('cli_auth_credentials_store = "keyring"\n')
+    (codex_home / "auth.json").unlink()
+    seen = json.loads(codex.chat("whoami").text)
+    assert seen["home"] == str(codex_home) and seen["mcp_disabled"]
+
+
+def test_codex_removes_homes_left_by_killed_runs(codex):
+    codex.homes_dir.mkdir(parents=True)
+    dead, live = codex.homes_dir / "999999999-left", codex.homes_dir / f"{os.getpid()}-running"
+    dead.mkdir()
+    live.mkdir()
+    assert codex.chat("score").ok
+    assert not dead.exists() and live.exists()
+
+
+@pytest.mark.parametrize("keyring", [False, True])
+def test_codex_setup_runs_once_for_concurrent_requests(codex, codex_home, monkeypatch, keyring):
     from weclone.core.inference import llm_client
 
+    if keyring:
+        (codex_home / "config.toml").write_text('cli_auth_credentials_store = "keyring"\n')
     codex._mcp_overrides = None
     run = Mock(wraps=llm_client.subprocess.run)
     monkeypatch.setattr(llm_client.subprocess, "run", run)
     assert all(r.ok for r in codex.chat_batch(["a", "b", "c"]))
-    assert run.call_count == 1
-    assert run.call_args.args[0] == [codex.command, "mcp", "list", "--json"]
+    commands = sorted(call.args[0][1:3] for call in run.call_args_list)
+    # The MCP servers to turn off are looked up only in the user's own home.
+    assert commands == [["debug", "models"], ["debug", "models"]] + ([["mcp", "list"]] if keyring else [])
 
 
 def test_codex_paces_concurrent_launches(codex, monkeypatch):
@@ -524,7 +629,8 @@ def test_codex_paces_concurrent_launches(codex, monkeypatch):
     popen = llm_client.subprocess.Popen
 
     def launch(*args, **kwargs):
-        launches.append(time.monotonic())
+        if args[0][1] == "exec":
+            launches.append(time.monotonic())
         return popen(*args, **kwargs)
 
     monkeypatch.setattr(llm_client.subprocess, "Popen", launch)
@@ -544,7 +650,8 @@ def test_codex_capacity_delays_waiting_requests(codex, monkeypatch, prompt):
     popen, cool_down = llm_client.subprocess.Popen, codex._cool_down
 
     def launch(*args, **kwargs):
-        launches.append(time.monotonic())
+        if args[0][1] == "exec":
+            launches.append(time.monotonic())
         return popen(*args, **kwargs)
 
     def cool():
@@ -576,6 +683,7 @@ def test_codex_does_not_throttle_on_normal_answer_text(codex, monkeypatch):
 def test_codex_can_cancel_during_launch_cooldown(codex, monkeypatch):
     from weclone.core.inference import llm_client
 
+    codex._prepare_home()
     popen = Mock()
     monkeypatch.setattr(llm_client.subprocess, "Popen", popen)
     codex._next_launch_at = time.monotonic() + 60
@@ -595,9 +703,16 @@ def test_codex_pacing_config_and_explicit_override(tmp_path):
     from weclone.core.inference import build_llm_client
 
     config = tmp_path / "settings.jsonc"
-    config.write_text(json.dumps({"codex_exec_args": {
-        "request_interval_seconds": 0.25, "capacity_cooldown_seconds": 7,
-    }}))
+    config.write_text(
+        json.dumps(
+            {
+                "codex_exec_args": {
+                    "request_interval_seconds": 0.25,
+                    "capacity_cooldown_seconds": 7,
+                }
+            }
+        )
+    )
     with build_llm_client("codex_exec", model="fixture", config_path=config) as client:
         assert (client.request_interval_seconds, client.capacity_cooldown_seconds) == (0.25, 7)
     with CodexExecClient(config_path=config, request_interval_seconds=0) as client:
@@ -646,7 +761,11 @@ def test_codex_sends_nothing_after_the_usage_limit(codex, monkeypatch):
     monkeypatch.setattr(llm_client, "METER", meter)
     launches = []
     popen = subprocess.Popen
-    monkeypatch.setattr(llm_client.subprocess, "Popen", lambda *a, **k: launches.append(a) or popen(*a, **k))
+    monkeypatch.setattr(
+        llm_client.subprocess,
+        "Popen",
+        lambda *a, **k: (a[0][1] == "exec" and launches.append(a)) or popen(*a, **k),
+    )
     refused = codex.chat("limit")
     assert not refused.ok and refused.metadata["error_category"] == "usage_limit"
     # No pause for capacity, and no further launch: a batch raises the service's words.
