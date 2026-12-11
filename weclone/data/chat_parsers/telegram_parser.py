@@ -27,6 +27,7 @@ from pandas import Timestamp
 from weclone.data import chat_csv
 from weclone.data.chat_csv import Chat, Imported
 from weclone.data.models import ChatMessage
+from weclone.data.privacy import chat_allowed
 from weclone.utils import secure_storage
 from weclone.utils.config_models import DataModality, MakeDatasetArgs
 from weclone.utils.log import logger
