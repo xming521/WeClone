@@ -240,10 +240,9 @@ class DataProcessor:
 
     def pre_parse_chat_dataset(self):
         if self.c.platform == PlatformType.TELEGRAM:
-            if self.preview:
-                self._parsed_telegram_chats = parse_telegram_dataset(self.config)
-            else:
-                self._parsed_csv_files = process_telegram_dataset(self.config)
+            self._parsed_telegram_chats = parse_telegram_dataset(self.config)
+            if not self.preview:
+                process_telegram_dataset(self.config)
 
     def _execute_length_cdf_script(self):
         """Execute the length_cdf.py script to calculate cutoff_len."""
