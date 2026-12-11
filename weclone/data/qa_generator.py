@@ -10,7 +10,11 @@ from pandas import Timestamp
 
 from weclone.core.PII.pii_detector import ChinesePIIDetector, PIIDetector
 from weclone.data import chat_csv
-from weclone.data.chat_parsers.telegram_parser import process_telegram_dataset
+from weclone.data.chat_parsers.telegram_parser import (
+    ParsedTelegramChat,
+    parse_telegram_dataset,
+    process_telegram_dataset,
+)
 from weclone.data.clean.strategies import LLMCleaningStrategy, OlineLLMCleaningStrategy
 from weclone.data.models import (
     ChatMessage,
@@ -42,6 +46,7 @@ class DataProcessor:
         self.assume_yes = assume_yes
         self.csv_folder = getattr(self.config, "csv_folder", "./dataset/csv")
         self._parsed_csv_files: list[str] | None = None
+        self._parsed_telegram_chats: list[ParsedTelegramChat] | None = None
         self.system_prompt = self.config.default_system
         self.enable_clean = self.config.clean_dataset.enable_clean
 
@@ -108,7 +113,7 @@ class DataProcessor:
         # dataset cleaning
         clean_dataset_config = self.config.clean_dataset
 
-        if self.enable_clean:
+        if self.enable_clean and not self.preview:
             if clean_dataset_config.clean_strategy == "llm":
                 if self.config.online_llm_clear:
                     self.clean_strategy = OlineLLMCleaningStrategy(make_dataset_config=self.config)
@@ -143,26 +148,20 @@ class DataProcessor:
         self._confirm_consent()
         self.pre_parse_chat_dataset()
 
-        if not os.path.exists(self.csv_folder) or not os.listdir(self.csv_folder):
-            logger.error(
-                f"Error: Directory '{self.csv_folder}' does not exist or is empty. Please check the path and ensure it contains CSV chat data files."
-            )
-            sys.exit(1)
-
-        csv_files = chat_csv.list_csv_files(self.csv_folder, self._parsed_csv_files)
-        logger.info(f"Found {len(csv_files)} CSV files in total, starting processing, please be patient...")
         message_list: List[ChatMessage] = []
-        for csv_file in csv_files:
-            chat_name = os.path.basename(os.path.dirname(csv_file))
+        for chat_name, source in self._chat_sources():
             if not chat_allowed(chat_name, self.consent_chats):
                 self.privacy_report.skipped(chat_name)
                 logger.info(f"Skipping chat without consent: {chat_name}")
                 continue
-            logger.debug(f"Starting to process CSV file: {csv_file}")
-            chat_messages = self.load_file(csv_file)
+            logger.debug(f"Starting to process chat: {chat_name}")
+            if isinstance(source, ParsedTelegramChat):
+                chat_messages = self.load_telegram_messages(source)
+            else:
+                chat_messages = self.load_file(source)
             message_list.extend(self.group_consecutive_messages(messages=chat_messages))
             # self.process_by_msgtype(chat_message)
-            logger.debug(f"Processing completed: {csv_file}, loaded {len(chat_messages)} messages in total")
+            logger.debug(f"Processing completed: {chat_name}, loaded {len(chat_messages)} messages in total")
         qa_res = self.match_qa(messages=message_list)
         qa_res = [item for item in qa_res if isinstance(item, QaPair)]
 
@@ -221,9 +220,30 @@ class DataProcessor:
                 raise
             logger.warning(f"Could not save the privacy report: {exc}")
 
+    def _chat_sources(self):
+        """Yield each chat's name and the source to load it from: a CSV path or parsed Telegram messages."""
+        if self._parsed_telegram_chats is not None:
+            for chat in self._parsed_telegram_chats:
+                yield os.path.basename(chat.csv_folder_path), chat
+            return
+
+        if not os.path.exists(self.csv_folder) or not os.listdir(self.csv_folder):
+            logger.error(
+                f"Error: Directory '{self.csv_folder}' does not exist or is empty. Please check the path and ensure it contains CSV chat data files."
+            )
+            sys.exit(1)
+
+        csv_files = chat_csv.list_csv_files(self.csv_folder, self._parsed_csv_files)
+        logger.info(f"Found {len(csv_files)} CSV files in total, starting processing, please be patient...")
+        for csv_file in csv_files:
+            yield os.path.basename(os.path.dirname(csv_file)), csv_file
+
     def pre_parse_chat_dataset(self):
         if self.c.platform == PlatformType.TELEGRAM:
-            self._parsed_csv_files = process_telegram_dataset(self.config)
+            if self.preview:
+                self._parsed_telegram_chats = parse_telegram_dataset(self.config)
+            else:
+                self._parsed_csv_files = process_telegram_dataset(self.config)
 
     def _execute_length_cdf_script(self):
         """Execute the length_cdf.py script to calculate cutoff_len."""
@@ -643,7 +663,29 @@ class DataProcessor:
         """
         folder_path = os.path.dirname(file_path)
         df = chat_csv.read_csv(file_path)
+        return self._load_chat_dataframe(folder_path, df)
 
+    def load_telegram_messages(self, chat: ParsedTelegramChat) -> List[ChatMessage]:
+        """Preprocess a Telegram export's messages without first writing them to CSV."""
+        records = [
+            {
+                "id": message.id,
+                "MsgSvrID": message.MsgSvrID,
+                "type_name": message.type_name,
+                "is_sender": message.is_sender,
+                "talker": message.talker,
+                "room_name": message.room_name,
+                "msg": message.msg,
+                "src": message.src,
+                "CreateTime": message.CreateTime.strftime("%Y-%m-%d %H:%M:%S"),
+                "is_forward": message.is_forward,
+            }
+            for message in chat.messages
+        ]
+        df = pd.DataFrame(records, columns=chat_csv.FIELDS)
+        return self._load_chat_dataframe(chat.csv_folder_path, df)
+
+    def _load_chat_dataframe(self, folder_path: str, df: pd.DataFrame) -> List[ChatMessage]:
         partner_talker = self._load_chat_metadata(folder_path, df)
         df["chat_talker"] = partner_talker
 

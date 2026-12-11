@@ -16,6 +16,7 @@ import json
 import os
 import sys
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
@@ -35,6 +36,15 @@ CSV_NAME = "telegram.csv"
 PERSONAL = "personal_chat"
 # What an export lists besides chats with others: saved messages, Telegram's replies and its login codes.
 NOT_CHATS = {"saved_messages", "replies", "verification_codes"}
+
+
+@dataclass
+class ParsedTelegramChat:
+    """A Telegram export read into messages, with the CSV folder it would be written to."""
+
+    csv_folder_path: str
+    source_folder: str
+    messages: list[ChatMessage]
 
 
 class OwnerUnknown(ValueError):
@@ -323,10 +333,9 @@ class TelegramChatParser:
         logger.info(f"Image copying completed: successful {copied_count}, skipped {skipped_count}")
 
 
-def process_telegram_dataset(config: MakeDatasetArgs) -> list[str]:
+def parse_telegram_dataset(config: MakeDatasetArgs) -> list[ParsedTelegramChat]:
     """
-    Process Telegram dataset, traverse all folders under dataset/telegram
-    Create corresponding folders for each telegram folder under dataset/csv
+    Read the Telegram exports under dataset/telegram into messages, without writing anything.
 
     Parameters
     ----------
@@ -344,7 +353,7 @@ def process_telegram_dataset(config: MakeDatasetArgs) -> list[str]:
         logger.error("Telegram configuration missing, cannot process Telegram dataset")
         sys.exit(1)
 
-    generated_csv_files: list[str] = []
+    parsed_chats: list[ParsedTelegramChat] = []
     for folder_name in os.listdir(telegram_dir):
         folder_path = os.path.join(telegram_dir, folder_name)
         if not os.path.isdir(folder_path):
@@ -375,12 +384,40 @@ def process_telegram_dataset(config: MakeDatasetArgs) -> list[str]:
         messages = parser.process_chat(jdata)
 
         if messages:
-            csv_file_path = os.path.join(csv_folder_path, f"{csv_folder_name}.csv")
-            parser.to_csv(messages, csv_file_path)
-            generated_csv_files.append(csv_file_path)
-            parser.copy_received_images(messages, folder_path)
+            parsed_chats.append(ParsedTelegramChat(csv_folder_path, folder_path, messages))
         else:
             logger.warning(f"Folder '{folder_name}' has no valid messages")
+
+    return parsed_chats
+
+
+def process_telegram_dataset(config: MakeDatasetArgs, *, preview: bool = False) -> list[str]:
+    """
+    Process Telegram dataset, traverse all folders under dataset/telegram
+    Create corresponding folders for each telegram folder under dataset/csv.
+
+    In preview mode the exports are read but nothing is written, so the consent gate can run before any dataset
+    or media files are created.
+
+    Parameters
+    ----------
+    config : MakeDatasetArgs
+        Dataset configuration, contains telegram_args.my_id for determining sender
+    preview : bool
+        Read the exports only, without writing CSV files or copying media
+    """
+    parsed_chats = parse_telegram_dataset(config)
+    if preview:
+        return []
+
+    parser = TelegramChatParser(config.telegram_args.my_id, config.include_type)
+    generated_csv_files: list[str] = []
+    for chat in parsed_chats:
+        csv_folder_name = os.path.basename(chat.csv_folder_path)
+        csv_file_path = os.path.join(chat.csv_folder_path, f"{csv_folder_name}.csv")
+        parser.to_csv(chat.messages, csv_file_path)
+        generated_csv_files.append(csv_file_path)
+        parser.copy_received_images(chat.messages, chat.source_folder)
 
     return generated_csv_files
 

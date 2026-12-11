@@ -69,3 +69,30 @@ def test_save_result_rejects_non_object_dataset_entry(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="must define file_name"):
         processor.save_result([])
+
+
+def test_preview_skips_vllm_cleaner_dependency(monkeypatch):
+    DataProcessor = _load_data_processor(monkeypatch)
+    from weclone.utils.config_models import LanguageType, PlatformType
+
+    config = SimpleNamespace(
+        csv_folder="./dataset/csv",
+        default_system="system",
+        clean_dataset=SimpleNamespace(enable_clean=True, clean_strategy="llm"),
+        online_llm_clear=False,
+        platform=PlatformType.CHAT,
+        include_type=[],
+        blocked_words=[],
+        privacy_args=SimpleNamespace(consent_file=None, require_confirmation=False),
+        single_combine_strategy="none",
+        qa_match_strategy="none",
+        language=LanguageType.ZH,
+        vision_api=SimpleNamespace(enable=False, api_key=None),
+    )
+    module = importlib.import_module("weclone.data.qa_generator")
+    monkeypatch.setattr(module, "load_config", lambda arg_type: config)
+
+    processor = DataProcessor(preview=True)
+
+    assert processor.preview
+    assert not hasattr(processor, "clean_strategy")

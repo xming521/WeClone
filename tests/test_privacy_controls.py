@@ -77,3 +77,57 @@ def test_chat_allowed_keeps_everything_without_a_manifest():
 
 def test_consent_gate_raises_without_tty():
     assert issubclass(ConsentRequired, RuntimeError)
+
+
+def test_telegram_preview_reads_exports_without_writing(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from weclone.data.chat_parsers.telegram_parser import (
+        parse_telegram_dataset,
+        process_telegram_dataset,
+    )
+
+    export = tmp_path / "dataset/telegram/ChatExport_2024"
+    export.mkdir(parents=True)
+    (export / "result.json").write_text(
+        json.dumps(
+            {
+                "name": "Alice",
+                "type": "personal_chat",
+                "id": 123,
+                "messages": [
+                    {
+                        "id": 1,
+                        "type": "message",
+                        "from": "Alice",
+                        "from_id": "user123",
+                        "date": "2024-01-01T00:00:00",
+                        "text": "hello",
+                    },
+                    {
+                        "id": 2,
+                        "type": "message",
+                        "from": "Me",
+                        "from_id": "user1",
+                        "date": "2024-01-01T00:01:00",
+                        "text": "hi",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    config = SimpleNamespace(
+        telegram_args=SimpleNamespace(my_id="user1"),
+        include_type=[],
+        csv_folder="dataset/csv",
+    )
+
+    chats = parse_telegram_dataset(config)
+    assert len(chats) == 1
+    assert chats[0].messages
+
+    assert process_telegram_dataset(config, preview=True) == []
+    assert not (tmp_path / "dataset/csv").exists()
+    assert not (tmp_path / "dataset/media/images").exists()
