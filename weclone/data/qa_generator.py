@@ -683,9 +683,11 @@ class DataProcessor:
             for message in chat.messages
         ]
         df = pd.DataFrame(records, columns=chat_csv.FIELDS)
-        return self._load_chat_dataframe(chat.csv_folder_path, df)
+        return self._load_chat_dataframe(chat.csv_folder_path, df, source_folder=chat.source_folder)
 
-    def _load_chat_dataframe(self, folder_path: str, df: pd.DataFrame) -> List[ChatMessage]:
+    def _load_chat_dataframe(
+        self, folder_path: str, df: pd.DataFrame, source_folder: str | None = None
+    ) -> List[ChatMessage]:
         partner_talker = self._load_chat_metadata(folder_path, df)
         df["chat_talker"] = partner_talker
 
@@ -737,11 +739,20 @@ class DataProcessor:
                 continue
             if df.loc[i, "type_name"].lower() in ["图片", "image"]:  # type: ignore
                 if self.c.platform in [PlatformType.CHAT, PlatformType.TELEGRAM]:
-                    result = check_image_file_exists(str(df.loc[i, "src"]))
+                    image_src = str(df.loc[i, "src"])
+                    result = check_image_file_exists(image_src)
                     if isinstance(result, str) and df.loc[i, "is_sender"] == 0:
                         df.loc[i, "src"] = result
                         df.loc[i, "msg"] = "<image>"
                         df.loc[i, "modality"] = DataModality.IMAGE
+                    elif source_folder:
+                        full_path = os.path.join(source_folder, image_src)
+                        if os.path.exists(full_path) and df.loc[i, "is_sender"] == 0:
+                            df.loc[i, "src"] = full_path
+                            df.loc[i, "msg"] = "<image>"
+                            df.loc[i, "modality"] = DataModality.IMAGE
+                        else:
+                            df.loc[i, "type_name"] = "Cut"
                     else:
                         df.loc[i, "type_name"] = "Cut"
             elif df.loc[i, "type_name"] in ["sticker", "动画表情"]:
