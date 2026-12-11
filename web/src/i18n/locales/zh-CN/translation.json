@@ -597,6 +597,8 @@
       "facts_other": "{{count}} 条可用",
       "asOf": "截至 {{date}}",
       "stale": "画像已变更，或 WeClone 更新了总结写法，此段已停止导出，请重新生成后再确认。",
+      "suggestion": "新总结：{{title}} · {{summary}}",
+      "takeSuggestion": "改用新总结",
       "empty": "此板块没有可写入总结的记忆：记忆高于所选隐私度，或属于计划承诺、已过时。",
       "emptyFull": "此板块没有仍然成立的记忆。",
       "approve": "确认",

@@ -641,6 +641,8 @@
       "facts_other": "{{count}} usable entries",
       "asOf": "As of {{date}}",
       "stale": "The portrait changed, or WeClone changed how summaries are written, so this is no longer exported. Regenerate it, then approve.",
+      "suggestion": "New summary: {{title}} · {{summary}}",
+      "takeSuggestion": "Use new summary",
       "empty": "Nothing in this domain can go into a summary: its entries are above the chosen privacy level, or they are plans, commitments or outdated information.",
       "emptyFull": "No entry in this domain still holds.",
       "approve": "Approve",

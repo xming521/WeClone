@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS domain_summaries (
     title TEXT NOT NULL, summary TEXT NOT NULL, input_sha256 TEXT NOT NULL, fact_ids TEXT NOT NULL,
     origin TEXT NOT NULL CHECK(origin IN ('generated','edited')),
     status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
+    suggested_title TEXT, suggested_summary TEXT,
     version INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (level, domain)
 );
 """

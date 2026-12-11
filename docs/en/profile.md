@@ -83,7 +83,7 @@ Claude Code, Codex, dots, Muse, Grok Bot and other personal assistants can use y
 
 ### Read over MCP
 
-1. Approve the summaries you want to share on the Portrait summary page. A summary you edit counts as approved once saved. Assistants only get approved summaries.
+1. Approve the summaries you want to share on the Portrait summary page. A summary you edit counts as approved once saved. Assistants only get approved summaries. After an update, a summary you edited isn't replaced: the newly generated one shows below it, and **Use new summary** switches to it.
 2. On the Assistants page, choose the privacy level and the domains to share, then generate a token.
 3. Run the commands shown on the page for Claude Code or Codex. All assistants share this one token. Changes to the level and domains apply from their next call.
 

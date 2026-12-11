@@ -164,6 +164,7 @@ def test_generate_approve_export_and_go_stale_when_facts_change(setup):
         "status": "pending",
         "version": 1,
         "stale": False,
+        "suggestion": None,
     }
     assert view(client)["text"] == ""
 
@@ -195,9 +196,56 @@ def test_generate_approve_export_and_go_stale_when_facts_change(setup):
         "status": "pending",
         "version": 3,
         "stale": False,
+        "suggestion": None,
     }
     assert generate(client) == {"generating": 0}
     assert len(prompts) == 3
+
+
+def test_a_summary_the_owner_wrote_waits_beside_the_new_one(setup, monkeypatch):
+    client, _, _ = setup
+    generate(client)
+    row = summaries(client)["学业"]
+    edit = {"level": "normal", "domain": "学业", "title": "学业", "summary": "我写的", "version": row["version"]}
+    assert client.patch("/api/summaries", json=edit).status_code == 200
+
+    reject_fact(client, "喜欢做实验")
+    assert generate(client) == {"generating": 1}
+    row = summaries(client)["学业"]
+    assert row == {
+        "title": "学业",
+        "summary": "我写的",
+        "origin": "edited",
+        "status": "pending",
+        "version": 3,
+        "stale": False,
+        "suggestion": {"title": "标题3", "summary": "总结 3"},
+    }
+    assert generate(client) == {"generating": 0}
+    # Deciding on the owner's keeps it.
+    assert review(client, ["学业"], "approved").status_code == 200
+    row = summaries(client)["学业"]
+    assert (row["summary"], row["status"], row["suggestion"]) == ("我写的", "approved", None)
+    assert "学业（截至 2024-05）：我写的" in view(client)["text"]
+
+    reject_fact(client, "想去高校  任教")
+    generate(client)
+    row = summaries(client)["学业"]
+    taken = edit | {**row["suggestion"], "version": row["version"]}
+    assert client.patch("/api/summaries", json=taken).json() == {
+        "title": "标题4",
+        "summary": "总结 4",
+        "origin": "generated",
+        "status": "approved",
+        "version": row["version"] + 1,
+        "stale": False,
+        "suggestion": None,
+    }
+    # The model's summary is replaced as before.
+    monkeypatch.setitem(SUMMARY_RULES, "short", SHORT.replace("一到两句话", "一句话"))
+    assert generate(client) == {"generating": 2}
+    row = summaries(client)["学业"]
+    assert (row["title"], row["status"], row["suggestion"]) == ("标题5", "pending", None)
 
 
 def test_summaries_go_stale_when_their_rules_change(setup, monkeypatch):
@@ -223,7 +271,7 @@ def test_saving_a_change_approves_and_versions_guard_changes(setup):
         "summary": row["summary"],
         "version": row["version"],
     }
-    assert client.patch("/api/summaries", json=edit).json() == row | {"stale": False}
+    assert client.patch("/api/summaries", json=edit).json() == row
     changed = client.patch("/api/summaries", json=edit | {"summary": "  爱吃辣，\n常吃火锅 "}).json()
     assert changed == {
         "title": "标题2",
@@ -232,6 +280,7 @@ def test_saving_a_change_approves_and_versions_guard_changes(setup):
         "status": "approved",
         "version": 2,
         "stale": False,
+        "suggestion": None,
     }
     assert client.patch("/api/summaries", json=edit | {"summary": "旧页面"}).status_code == 409
     assert client.patch("/api/summaries", json=edit | {"version": 2, "title": "长" * 13}).status_code == 422

@@ -6,7 +6,8 @@ shorter, written from identity, skills, goals, conditions and preferences at or 
 keeps the hash of the prompt it was written from: the domain's facts under the current rules. Once either changes it is
 stale and leaves the export until it is regenerated and approved again. Each summary is stored as soon as it comes back,
 so a model that fails on some domains still leaves the others done. build-profile stores its summaries only once the
-build has succeeded: until then the version shown is the previous one, whose summaries they replace.
+build has succeeded: until then the version shown is the previous one, whose summaries they replace. A summary the owner
+wrote is not replaced: the new one waits beside it until the owner takes it or decides on their own.
 """
 
 import argparse
@@ -239,7 +240,15 @@ def now() -> str:
 
 
 def public_row(row: dict, stale: bool) -> dict:
-    return {**{key: row[key] for key in ("title", "summary", "origin", "status", "version")}, "stale": stale}
+    # A new summary only matters beside the facts it was written from.
+    suggested = row["suggested_title"] is not None and not stale
+    return {
+        **{key: row[key] for key in ("title", "summary", "origin", "status", "version")},
+        "stale": stale,
+        "suggestion": {"title": row["suggested_title"], "summary": row["suggested_summary"]}
+        if suggested
+        else None,
+    }
 
 
 class SummaryStore:
@@ -369,7 +378,7 @@ class SummaryStore:
 
     def store_results(self, level: str, results: list[tuple[dict, dict]]):
         """Stores generated summaries in one transaction. A summary the owner changed since its generation began
-        keeps the owner's change."""
+        keeps the owner's change, and one the owner wrote gets the new one beside it."""
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             for item, result in results:
@@ -388,9 +397,15 @@ class SummaryStore:
                     )
                 else:
                     db.execute(
+                        "UPDATE domain_summaries SET suggested_title=?,suggested_summary=?,input_sha256=?,fact_ids=?,"
+                        "at=?,status='pending',version=version+1 "
+                        "WHERE level=? AND domain=? AND version=? AND origin='edited'",
+                        (*values, level, item["domain"], item["replaces"]),
+                    )
+                    db.execute(
                         "UPDATE domain_summaries SET title=?,summary=?,input_sha256=?,fact_ids=?,at=?,"
-                        "origin='generated',status='pending',version=version+1 "
-                        "WHERE level=? AND domain=? AND version=?",
+                        "origin='generated',status='pending',suggested_title=NULL,suggested_summary=NULL,"
+                        "version=version+1 WHERE level=? AND domain=? AND version=? AND origin='generated'",
                         (*values, level, item["domain"], item["replaces"]),
                     )
 
@@ -404,17 +419,23 @@ class SummaryStore:
             raise ApiError(409, "summary_changed", "总结已被修改，请刷新后核对并重试")
         if row["input_sha256"] != current.get(request.domain):
             raise ApiError(409, "summary_stale", "这个板块的画像或总结规则有变动，请先重新生成总结")
-        # What the owner writes is checked by the owner, so saving a change approves the summary.
-        if (request.title, request.summary) == (row["title"], row["summary"]):
+        # What the owner writes is checked by the owner, so saving a change approves the summary. Saving it as it
+        # stands beside a new one keeps it.
+        written = (request.title, request.summary)
+        if written == (row["title"], row["summary"]) and row["suggested_title"] is None:
             return public_row(row, False)
+        # The new summary taken as it is stays the model's, for the next one to replace.
+        origin = "generated" if written == (row["suggested_title"], row["suggested_summary"]) else "edited"
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             updated = db.execute(
-                "UPDATE domain_summaries SET title=?,summary=?,origin='edited',status='approved',at=?,"
-                "version=version+1 WHERE level=? AND domain=? AND version=?",
+                "UPDATE domain_summaries SET title=?,summary=?,origin=?,status='approved',at=?,"
+                "suggested_title=NULL,suggested_summary=NULL,version=version+1 "
+                "WHERE level=? AND domain=? AND version=?",
                 (
                     request.title,
                     request.summary,
+                    origin,
                     now(),
                     request.level,
                     request.domain,
@@ -449,10 +470,12 @@ class SummaryStore:
                         409, "summary_batch_stale", "有板块的画像或总结规则已变动，请先重新生成总结再确认"
                     )
                 rows.append(row)
+            # Deciding on a summary with a new one beside it keeps the owner's and leaves the new one.
             for row in rows:
-                if row["status"] != request.status:
+                if row["status"] != request.status or row["suggested_title"] is not None:
                     db.execute(
-                        "UPDATE domain_summaries SET status=?,at=?,version=version+1 WHERE level=? AND domain=?",
+                        "UPDATE domain_summaries SET status=?,at=?,suggested_title=NULL,suggested_summary=NULL,"
+                        "version=version+1 WHERE level=? AND domain=?",
                         (request.status, now(), request.level, row["domain"]),
                     )
             return {"updated": len(rows)}

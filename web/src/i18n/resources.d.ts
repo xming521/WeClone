@@ -1077,6 +1077,8 @@ export default interface Resources {
         "reject": "不导出",
         "restore": "恢复",
         "stale": "画像已变更，或 WeClone 更新了总结写法，此段已停止导出，请重新生成后再确认。",
+        "suggestion": "新总结：{{title}} · {{summary}}",
+        "takeSuggestion": "改用新总结",
         "unapprove": "撤回确认"
       },
       "counts": "已确认 {{approved}} · 待确认 {{pending}} · 需生成 {{due}} · 不导出 {{rejected}}",
