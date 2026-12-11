@@ -397,6 +397,7 @@ def _load_consent(config: MakeDatasetArgs) -> set[str] | None:
     if not consent_file:
         return None
     from weclone.data.privacy import load_consent
+
     return load_consent(consent_file)
 
 
@@ -421,7 +422,9 @@ def process_telegram_dataset(config: MakeDatasetArgs, *, preview: bool = False) 
 
     allowed = _load_consent(config)
     if allowed is not None:
-        parsed_chats = [chat for chat in parsed_chats if chat_allowed(os.path.basename(chat.csv_folder_path), allowed)]
+        parsed_chats = [
+            chat for chat in parsed_chats if chat_allowed(os.path.basename(chat.csv_folder_path), allowed)
+        ]
 
     parser = TelegramChatParser(config.telegram_args.my_id, config.include_type)
     generated_csv_files: list[str] = []
