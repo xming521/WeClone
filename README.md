@@ -3,7 +3,7 @@
   <img alt="WeClone" src="https://docs.weclone.love/img/banner-light.webp">
 </picture>
 
-<h3 align="center">Build a portrait of your life. Assistants that know you better. Clones that sound more like you.</h3>
+<h3 align="center">AI that feels more human. Clones that sound more like you. Assistants that know you better.</h3>
 
 <div align="center">
 
@@ -39,8 +39,8 @@ WeClone distills your identity, goals, preferences and current situation from yo
 
 ## ✨ Core Features
 
+- 🎭 **Your own AI clone**: fine-tune an LLM on your chat history for AI that feels more human. Deploy it to Telegram, Discord, Slack, Feishu and more through AstrBot or LangBot. Training data is filtered for personal information.
 - 🗺️ **Interactive life portrait**: your portrait is organized by domain and topic. Every fact traces back to its source and can be reviewed and edited. Extraction runs through Codex or any OpenAI-compatible API.
-- 🎭 **Your own AI clone**: fine-tune an open model on your chat history and deploy it to Telegram, Discord, Slack, Feishu and more through AstrBot or LangBot. Training data is filtered for personal information.
 - 🧠 **Connect personal assistants**: Claude Code, Codex, dots, Muse, Grok Bot and other personal assistants use your portrait through MCP or their memory. You choose which domains and privacy levels they get.
 - 🗣️ **Speaking style analysis**: 179 style features in ten categories, covering vocabulary, syntax, tone, emotion, rhetoric and conversational rhythm.
 - 🤖 **Agent clone** (in development): no training required. A large model drives the clone in real time from your portrait, memories and speaking style.
