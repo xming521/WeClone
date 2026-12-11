@@ -1,11 +1,12 @@
 """Domain summaries of the reviewed profile for B's personal assistant to keep in context, one per life domain and
 level, written by the LLM from the domain's facts.
 
-The full level summarises every fact still true and is written by build-profile as its last stage. The public and normal
-levels are shorter, written from identity, skills, goals, conditions and preferences at or below that privacy level. A
-summary keeps the hash of the prompt it was written from: the domain's facts under the current rules. Once either
-changes it is stale and leaves the export until it is regenerated and approved again. Each summary is stored as soon as
-it comes back, so a model that fails on some domains still leaves the others done.
+The full level summarises every fact still true and is written by build-profile. The public and normal levels are
+shorter, written from identity, skills, goals, conditions and preferences at or below that privacy level. A summary
+keeps the hash of the prompt it was written from: the domain's facts under the current rules. Once either changes it is
+stale and leaves the export until it is regenerated and approved again. Each summary is stored as soon as it comes back,
+so a model that fails on some domains still leaves the others done. build-profile stores its summaries only once the
+build has succeeded: until then the version shown is the previous one, whose summaries they replace.
 """
 
 import argparse
@@ -17,7 +18,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -292,25 +293,31 @@ class SummaryStore:
             "text": export_text(exported(inputs, rows)),
         }
 
-    def generate(self, level: str, *, wait: bool = False) -> dict:
+    def generate(self, level: str, *, wait: bool = False, held: list | None = None) -> dict:
         """Generate the domains that are due. The server runs the model calls in a background thread and the view
-        shows when they end. build-profile waits for them."""
+        shows when they end. build-profile waits for them, and collects them in `held` instead of storing them."""
         if not GENERATING.acquire(blocking=False):
             raise ApiError(409, "summary_generating", "正在生成画像总结，请稍候")
         started = False
         try:
             inputs, rows = self.state(level)
-            todo = [item for item in inputs if due(item, rows)]
+            # Each with the version of the summary it replaces, so that a summary the owner changes meanwhile keeps
+            # the owner's change.
+            todo = [
+                {**item, "replaces": rows[item["domain"]]["version"] if item["domain"] in rows else None}
+                for item in inputs
+                if due(item, rows)
+            ]
             if todo:
                 self.failures.pop(level, None)
                 if wait:
                     started = True
-                    self.run(level, todo, rows)
+                    self.run(level, todo, held)
                 else:
                     # The thread reads and writes storage with this request's key.
                     context = contextvars.copy_context()
                     threading.Thread(
-                        target=context.run, args=(self.run, level, todo, rows), daemon=True
+                        target=context.run, args=(self.run, level, todo, None), daemon=True
                     ).start()
                     started = True
             return {"generating": len(todo)}
@@ -318,7 +325,7 @@ class SummaryStore:
             if not started:
                 GENERATING.release()
 
-    def run(self, level: str, todo: list[dict], rows: dict[str, dict]):
+    def run(self, level: str, todo: list[dict], held: list | None):
         """One generation. Releases GENERATING when it ends."""
         try:
             tasks = [
@@ -336,7 +343,10 @@ class SummaryStore:
                 # Called for each answer as it comes back, and again for every task once all have.
                 if id(task) not in stored:
                     result = validate_summary(payload, level)
-                    self.store_result(level, rows, items[id(task)], result)
+                    if held is None:
+                        self.store_results(level, [(items[id(task)], result)])
+                    else:
+                        held.append((items[id(task)], result))
                     stored[id(task)] = result
                 return stored[id(task)]
 
@@ -357,25 +367,32 @@ class SummaryStore:
         finally:
             GENERATING.release()
 
-    def store_result(self, level: str, rows: dict[str, dict], item: dict, result: dict):
-        values = (result["title"], result["summary"], item["sha256"], json.dumps(item["fact_ids"]), now())
-        row = rows.get(item["domain"])
+    def store_results(self, level: str, results: list[tuple[dict, dict]]):
+        """Stores generated summaries in one transaction. A summary the owner changed since its generation began
+        keeps the owner's change."""
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            # A summary the owner changed while the model ran keeps the owner's change.
-            if row is None:
-                db.execute(
-                    "INSERT OR IGNORE INTO domain_summaries(level,domain,title,summary,input_sha256,fact_ids,"
-                    "at,origin,status,version) VALUES (?,?,?,?,?,?,?,'generated','pending',1)",
-                    (level, item["domain"], *values),
+            for item, result in results:
+                values = (
+                    result["title"],
+                    result["summary"],
+                    item["sha256"],
+                    json.dumps(item["fact_ids"]),
+                    now(),
                 )
-            else:
-                db.execute(
-                    "UPDATE domain_summaries SET title=?,summary=?,input_sha256=?,fact_ids=?,at=?,"
-                    "origin='generated',status='pending',version=version+1 "
-                    "WHERE level=? AND domain=? AND version=?",
-                    (*values, level, item["domain"], row["version"]),
-                )
+                if item["replaces"] is None:
+                    db.execute(
+                        "INSERT OR IGNORE INTO domain_summaries(level,domain,title,summary,input_sha256,fact_ids,"
+                        "at,origin,status,version) VALUES (?,?,?,?,?,?,?,'generated','pending',1)",
+                        (level, item["domain"], *values),
+                    )
+                else:
+                    db.execute(
+                        "UPDATE domain_summaries SET title=?,summary=?,input_sha256=?,fact_ids=?,at=?,"
+                        "origin='generated',status='pending',version=version+1 "
+                        "WHERE level=? AND domain=? AND version=?",
+                        (*values, level, item["domain"], item["replaces"]),
+                    )
 
     def edit(self, request: SummaryEdit) -> dict:
         inputs, rows = self.state(request.level)
@@ -441,20 +458,33 @@ class SummaryStore:
             return {"updated": len(rows)}
 
 
-def build_summaries(run: Path) -> str:
-    """build-profile's last stage: the full summary of each domain of the run's profile, stored in the conclusions
-    database. Returns why some domains have none, empty when all do."""
+def build_summaries(run: Path) -> tuple[Callable[[], str], str]:
+    """build-profile's summary stage: the full summary of each domain of the run's profile. Returns a function that
+    stores them in the conclusions database, for build-profile to call once the build has succeeded, and why some
+    domains have none, empty when all do. The function returns why the summaries were not stored, empty when they
+    were."""
     from weclone.server.profile_review import ReviewStore
+
+    held: list[tuple[dict, dict]] = []
+
+    def save() -> str:
+        # The profile is already written, so any failure here only leaves the summaries for a later run.
+        try:
+            if held:
+                store.store_results("full", held)
+        except Exception as exc:
+            logger.warning(f"板块总结保存失败：{type(exc).__name__}: {exc}")
+            return f"没有保存成功。原因：{str(exc) or type(exc).__name__}"
+        return ""
 
     try:
         store = SummaryStore(ReviewStore(run))
-        store.generate("full", wait=True)
+        store.generate("full", wait=True, held=held)
     except Exception as exc:
-        # The profile is already written, so any failure here only leaves the summaries for a later run.
         logger.warning(f"板块总结生成失败：{type(exc).__name__}: {exc}")
-        return f"没有生成成功。原因：{str(exc) or type(exc).__name__}"
+        return save, f"没有生成成功。原因：{str(exc) or type(exc).__name__}"
     failure = store.failures.get("full")
     if not failure:
-        return ""
+        return save, ""
     note = f"{failure['failed']} 个板块没有生成成功，下次生成只补这些板块。"
-    return note + (f"原因：{failure['reason']}" if failure["reason"] else "")
+    return save, note + (f"原因：{failure['reason']}" if failure["reason"] else "")

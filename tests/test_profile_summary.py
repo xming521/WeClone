@@ -349,32 +349,63 @@ def test_failed_runner_stores_nothing_and_reports_why(setup, monkeypatch):
     assert view(client)["failure"] is None
 
 
-def test_build_profile_ends_with_the_full_summary_of_every_domain(setup, tmp_path):
+def build(run):
+    """The summary stage of a build that succeeds: its note."""
+    save, note = profile_summary.build_summaries(run)
+    assert save() == ""
+    return note
+
+
+def test_build_profile_stores_the_full_summary_of_every_domain_once_it_succeeds(setup, tmp_path):
     client, _, prompts = setup
-    assert profile_summary.build_summaries(tmp_path / "run") == ""
+    save, note = profile_summary.build_summaries(tmp_path / "run")
+    assert note == ""
     assert prompts[0] == LONG + "\n".join(FULL_STUDY) and len(prompts) == 3
+    assert all(row is None for row in summaries(client, "full").values())
+    assert save() == ""
     rows = summaries(client, "full")
     assert [rows[domain]["title"] for domain in ("学业", "饮食", "感情")] == ["标题1", "标题2", "标题3"]
     assert {row["status"] for row in rows.values()} == {"pending"}
     assert not profile_summary.GENERATING.locked()
     # Versions for an assistant are written only when asked for.
     assert all(row is None for row in summaries(client).values())
-    assert profile_summary.build_summaries(tmp_path / "run") == "" and len(prompts) == 3
+    assert build(tmp_path / "run") == "" and len(prompts) == 3
+
+
+def test_a_summary_the_owner_changes_during_a_build_keeps_the_change(setup, tmp_path):
+    client, _, prompts = setup
+    assert build(tmp_path / "run") == ""
+    reject_fact(client, "喜欢做实验")
+    save, _ = profile_summary.build_summaries(tmp_path / "run")
+    assert len(prompts) == 4
+    assert review(client, ["学业"], "rejected", level="full").status_code == 200
+    assert save() == ""
+    row = summaries(client, "full")["学业"]
+    assert (row["title"], row["status"]) == ("标题1", "rejected")
+
+
+def test_build_profile_notes_summaries_it_could_not_store(setup, tmp_path, monkeypatch):
+    def locked(self, level, results):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(profile_summary.SummaryStore, "store_results", locked)
+    save, note = profile_summary.build_summaries(tmp_path / "run")
+    assert note == "" and save() == "没有保存成功。原因：database is locked"
 
 
 def test_summaries_hold_for_a_later_run_with_the_same_facts(setup, tmp_path):
     client, _, prompts = setup
-    assert profile_summary.build_summaries(tmp_path / "run") == ""
+    assert build(tmp_path / "run") == ""
     later = write_run(pipeline.RUNS_DIR / "20260102_000000", hierarchy())
     assert client.put("/api/run", json={"name": later.name}).status_code == 200
     row = summaries(client, "full")["学业"]
     assert (row["title"], row["stale"]) == ("标题1", False)
-    assert profile_summary.build_summaries(later) == "" and len(prompts) == 3
+    assert build(later) == "" and len(prompts) == 3
 
 
 def test_build_profile_notes_domains_left_without_a_summary(setup, tmp_path, monkeypatch):
     monkeypatch.setattr(profile_summary, "summary_runner", Failing)
-    note = profile_summary.build_summaries(tmp_path / "run")
+    note = build(tmp_path / "run")
     assert note == "3 个板块没有生成成功，下次生成只补这些板块。原因：codex not found"
 
 
@@ -383,7 +414,7 @@ def test_build_profile_notes_a_failure_outside_the_model_run_and_frees_the_lock(
         raise sqlite3.OperationalError("database is locked")
 
     monkeypatch.setattr(profile_summary, "domain_inputs", locked)
-    assert profile_summary.build_summaries(tmp_path / "run") == "没有生成成功。原因：database is locked"
+    assert build(tmp_path / "run") == "没有生成成功。原因：database is locked"
     assert not profile_summary.GENERATING.locked()
 
 

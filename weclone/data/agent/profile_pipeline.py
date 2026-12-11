@@ -560,13 +560,19 @@ def run(
             with build.stage("summaries"):
                 from weclone.server.profile_summary import build_summaries
 
-                missing = build_summaries(output_dir)
+                save_summaries, missing = build_summaries(output_dir)
             if missing:
                 click.echo(f"画像总结：{missing}")
 
             if with_style:
                 with build.stage("style"):
                     distill_style.main(style_argv)
+
+            # Only now: until the build has succeeded the version shown is the previous one, whose summaries these
+            # replace.
+            unsaved = save_summaries()
+            if unsaved:
+                click.echo(f"画像总结：{unsaved}")
     finally:
         lock.release()
     return result

@@ -1288,7 +1288,7 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
 
     monkeypatch.setattr(organize, "main", lambda argv: argvs.update(organize=argv))
     monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
-    monkeypatch.setattr(profile_summary, "build_summaries", lambda run: "")
+    monkeypatch.setattr(profile_summary, "build_summaries", lambda run: (lambda: "", ""))
 
     def build(run, shown, **kwargs):
         monkeypatch.setattr(pipeline, "shown_run", lambda: shown)

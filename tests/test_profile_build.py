@@ -422,7 +422,10 @@ def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage
     assert not pipeline.RUNS_DIR.exists() or not any(pipeline.RUNS_DIR.iterdir())
 
 
-def test_a_build_snapshots_every_source_and_leaves_them(monkeypatch, storage, tmp_path, chats):
+@pytest.fixture
+def stages(monkeypatch, storage):
+    """build-profile with its stages left out. Returns its settings, the snapshots it takes and the runs whose
+    summaries it stores."""
     from weclone.data.agent import (
         chat_snapshot,
         distill_event,
@@ -459,7 +462,28 @@ def test_a_build_snapshots_every_source_and_leaves_them(monkeypatch, storage, tm
 
     monkeypatch.setattr(organize_memories, "main", lambda argv: None)
     monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
-    monkeypatch.setattr(profile_summary, "build_summaries", lambda run: "")
+    saved = []
+    monkeypatch.setattr(profile_summary, "build_summaries", lambda run: (lambda: saved.append(run) or "", ""))
+    return settings, snapshots, saved
+
+
+def test_a_build_snapshots_every_source_and_leaves_them(stages, tmp_path, chats):
+    settings, snapshots, saved = stages
     pipeline.run(with_style=False, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
     assert snapshots == [tmp_path / "run" / "people"]
     assert [source["id"] for source in sources.list_sources()] == [chats.name]
+    assert saved == [tmp_path / "run"]
+
+
+def test_a_build_that_fails_after_its_summaries_leaves_the_shown_ones(stages, tmp_path, chats, monkeypatch):
+    from weclone.data.agent.distill_style import run as distill_style
+
+    settings, _, saved = stages
+
+    def style(argv):
+        raise RuntimeError("style failed")
+
+    monkeypatch.setattr(distill_style, "main", style)
+    with pytest.raises(RuntimeError, match="style failed"):
+        pipeline.run(with_style=True, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
+    assert saved == []
