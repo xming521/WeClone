@@ -181,6 +181,11 @@ def distill_style(ctx: click.Context):
 @click.option(
     "--yes", is_flag=True, help="Skip the confirmation that chat content goes to the model service."
 )
+@click.option(
+    "--cutoff",
+    type=click.DateTime(),
+    help="Build from the messages before this time only, such as 2026-06-01, to replay the chats after it.",
+)
 @apply_common_decorators()
 def build_profile(
     purpose: str | None,
@@ -188,6 +193,7 @@ def build_profile(
     max_context_tokens: int | None,
     reorganize: bool,
     yes: bool,
+    cutoff,
 ):
     from weclone.data.agent.profile_pipeline import run
 
@@ -204,10 +210,13 @@ def build_profile(
             max_context_tokens=max_context_tokens,
             confirmed=yes,
             reorganize=reorganize,
+            cutoff=cutoff,
         )
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(f"画像生成完成：{result}")
+    if cutoff is None:
+        click.echo("要让 AI 分身用上这份画像，运行 weclone-cli import-profile。")
 
 
 @cli.command(
@@ -541,6 +550,46 @@ def decrypt(input_path: Path, output_path: Path):
     click.echo(f"已导出明文文件：{output_path}，请妥善保管。")
 
 
+@cli.command(
+    "import-profile", help="Give the AI clone (server --harness) the profile of a build-profile run."
+)
+@click.argument("run", required=False, type=click.Path(path_type=Path, exists=True, file_okay=False))
+@click.option("--character", "character_id", help="The clone to give it to, when there are several.")
+@click.option("--name", help="The clone's name, when this creates the first one.")
+def import_profile(run: Path | None, character_id: str | None, name: str | None):
+    import json
+
+    from weclone.data.agent import profile_pipeline as pipeline
+    from weclone.harness import characters, knowledge
+    from weclone.harness.db import new_id
+    from weclone.harness.runtime import Harness
+
+    run = run or pipeline.shown_run()
+    if run is None:
+        raise click.ClickException("还没有构建好的画像，请先运行 weclone-cli build-profile。")
+    harness = Harness()
+    with harness.store.connect(write=False) as db:
+        found = characters.list_characters(db)
+    new_name = None
+    if character_id is not None:
+        if character_id not in {c["id"] for c in found}:
+            raise click.ClickException("没有这个分身。")
+    elif len(found) == 1:
+        character_id = found[0]["id"]
+    elif found:
+        raise click.ClickException("有多个分身，请用 --character 指定导入给哪一个。")
+    else:
+        character_id, new_name = new_id(), name or click.prompt("分身的名字，对方会看到这个名字")
+    try:
+        report = knowledge.import_run(
+            harness.store, run, character_id, harness.zone, harness.now_iso(), new_name=new_name
+        )
+    except knowledge.LibraryError as exc:
+        raise click.ClickException(f"导入失败，当前使用的画像没有变：{exc}") from None
+    click.echo(json.dumps(report, ensure_ascii=False, indent=2))
+    click.echo("已导入。分身下一次回复起使用这份画像。")
+
+
 @cli.command("server", help="Start the WeClone server, optionally with model inference.")
 @click.option("--host", default="127.0.0.1", show_default=True)
 @click.option("--port", type=click.IntRange(1, 65535), default=5175, envvar="API_PORT", show_default=True)
@@ -554,6 +603,11 @@ def decrypt(input_path: Path, output_path: Path):
     "--inference", is_flag=True, help="Load the configured model and enable /v1 inference endpoints."
 )
 @click.option(
+    "--harness",
+    is_flag=True,
+    help="Serve the AI clone too: chats under /api/v1 from the imported profile (see import-profile).",
+)
+@click.option(
     "--demo",
     type=click.Choice(["zh", "en"]),
     is_flag=False,
@@ -562,12 +616,12 @@ def decrypt(input_path: Path, output_path: Path):
     "on exit, with a copy of the model settings. Password: demo.",
 )
 @clear_argv
-def server(host: str, port: int, run_dir: Path | None, inference: bool, demo: str | None):
+def server(host: str, port: int, run_dir: Path | None, inference: bool, harness: bool, demo: str | None):
     from weclone.server.app import serve
 
     if demo and run_dir:
         raise click.UsageError("--demo 和 --run 不能同时使用。")
-    serve(host=host, port=port, run=run_dir, inference=inference, demo=demo)
+    serve(host=host, port=port, run=run_dir, inference=inference, harness=harness, demo=demo)
 
 
 @cli.command("dev", help="Start the backend and frontend development server, each reloading on changes.")

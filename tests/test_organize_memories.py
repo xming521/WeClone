@@ -323,7 +323,7 @@ def test_classify_prompts_share_rules_and_domains_before_memories():
                                     "duplicate_domain", "no_sensitivity", "unknown_sensitivity"])
 def test_classification_rejects_lost_ids_wrong_dimensions_and_domains(defect):
     rows = [record("s"), record("e", "ES", "ES")]
-    payload = {"items": [{"id": "s", "fields": [field(1)], "sensitivity": "normal"}, {"id": "e", "fields": [field(5)], "sensitivity": "normal"}]}
+    payload = {"items": [{"id": "s", "fields": [field(1)], "sensitivity": "normal", "mentions": []}, {"id": "e", "fields": [field(5)], "sensitivity": "normal", "mentions": []}]}
     first = payload["items"][0]["fields"]
     if defect == "missing":
         payload["items"].pop()
@@ -358,12 +358,12 @@ def test_classification_rejects_lost_ids_wrong_dimensions_and_domains(defect):
 def test_multi_assignment_and_empty_result_are_supported():
     rows = [record("a"), record("b")]
     payload = {"items": [
-        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal"},
-        {"id": "b", "fields": [], "sensitivity": "normal"},
+        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal", "mentions": []},
+        {"id": "b", "fields": [], "sensitivity": "normal", "mentions": []},
     ]}
     assert organize.validate_classification(payload, rows, 2) == [
-        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal"},
-        {"id": "b", "fields": [], "sensitivity": "normal"},
+        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal", "mentions": []},
+        {"id": "b", "fields": [], "sensitivity": "normal", "mentions": []},
     ]
 
 
@@ -466,7 +466,7 @@ def fake_runner(fields_for, seen, *, value="B计划与朋友周末郊游。"):
                 elif task["stage"] == "peers":
                     payload = {"relation": " B的 朋友 "}
                 elif task["stage"] == "classify":
-                    payload = {"items": [{"id": local, "fields": fields_for(key), "sensitivity": "private"}
+                    payload = {"items": [{"id": local, "fields": fields_for(key), "sensitivity": "private", "mentions": []}
                                          for local, key in zip(task["ids"], task["keys"])]}
                 elif "members" in task:
                     payload = {"groups": [
@@ -598,7 +598,7 @@ def test_classify_stage_sends_preferences_with_preference_rules(tmp_path, monkey
         assert not any(key in task["prompt"] for key in task["keys"])
     assert {rid for task in tasks for rid in task["keys"]} == {row["id"] for row in records}
     assert organize.load(output_dir / "classifications.json") == [
-        {"id": row["id"], "fields": [], "sensitivity": "private"} for row in records
+        {"id": row["id"], "fields": [], "sensitivity": "private", "mentions": []} for row in records
     ]
 
 
@@ -734,7 +734,7 @@ def bare_runner(cache_path, client):
 
 
 def test_llm_retry_truncation_and_content_addressed_resume(tmp_path):
-    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal"}]}
+    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal", "mentions": []}]}
 
     def answer(request):
         assert request.json_schema == organize.CLASSIFY_SCHEMA
@@ -762,7 +762,7 @@ def test_failed_tasks_are_not_cached_and_a_rerun_asks_only_them(tmp_path):
 
     def answer(request):
         prompt = request.messages[0]["content"]
-        payload = {"items": [{"id": prompt[-1], "fields": [field(1)], "sensitivity": "normal"}]}
+        payload = {"items": [{"id": prompt[-1], "fields": [field(1)], "sensitivity": "normal", "mentions": []}]}
         if prompt in broken:
             return LLMResponse(ok=False, error="quota")
         return LLMResponse(ok=True, parsed_json=payload, finish_reason="stop")
@@ -797,7 +797,7 @@ def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
     config.write_text(json.dumps(settings))
     args = SimpleNamespace(config_path=config, llm_provider=None, output_dir=tmp_path,
                            max_context_tokens=8192, token_encoding="o200k_base", tokenizer_file=None)
-    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal"}]}
+    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal", "mentions": []}]}
 
     client = FakeClient(lambda request: LLMResponse(ok=True, parsed_json=payload, finish_reason="stop"))
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
@@ -1086,7 +1086,7 @@ class UpdateRunner:
             elif task["stage"] == "peers":
                 payload = {"relation": "朋友"}
             elif task["stage"] == "classify":
-                payload = {"items": [{"id": local, "fields": self.fields(self.records[key]), "sensitivity": "normal"}
+                payload = {"items": [{"id": local, "fields": self.fields(self.records[key]), "sensitivity": "normal", "mentions": []}
                                      for local, key in zip(task["ids"], task["keys"])]}
             else:
                 facts = [[{"attr": "事项", "value": "、".join(row["content"] for row in member["rows"]),
@@ -1270,7 +1270,7 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
     settings = storage(extra={"codex_exec_args": codex})
     found = {"backend": {"max_context_tokens": 64000}, "chats": {}, "problems": []}
     monkeypatch.setattr(pipeline, "check", lambda *args, **kwargs: found)
-    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people: None)
+    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people, **_: None)
     monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
     wholes = []
     monkeypatch.setattr(build_cost, "count", lambda chats, args, purpose, whole: wholes.append(whole) or ({}, {}))
@@ -1301,3 +1301,17 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
     assert build("first", None) == (None, False, False, True)
     assert build("update", shown) == (str(shown), False, False, False)
     assert build("again", shown, reorganize=True) == (str(shown), True, True, True)
+
+
+def test_classification_mentions_name_known_chat_peers_only():
+    # P7 has no relation to list, but the text names them; APP3 names no one.
+    records = [{"id": "a", "kind": "S", "type": "fact", "peer": "P1", "content": "P7借了我钱，在APP3上转的"}]
+
+    def item(mentions):
+        return {"items": [{"id": "a", "fields": [], "sensitivity": "normal", "mentions": mentions}]}
+
+    found = organize.validate_classification(item(["P1", "P2", "P7"]), records, 1, {"P2"})
+    assert found[0]["mentions"] == ["P1", "P2", "P7"]
+    for wrong in (["P3"], ["前女友"], ["P2", "P2"]):
+        with pytest.raises(ValueError, match="mentions"):
+            organize.validate_classification(item(wrong), records, 1, {"P2"})

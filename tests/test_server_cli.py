@@ -16,12 +16,12 @@ from weclone.utils import secure_storage
 
 
 @pytest.mark.parametrize("options,expected", [
-    ([], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "demo": None}),
-    (["--host", "0.0.0.0", "--port", "5180", "--run", "run", "--inference"],
-     {"host": "0.0.0.0", "port": 5180, "run": Path("run"), "inference": True, "demo": None}),
-    (["--demo"], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "demo": "zh"}),
+    ([], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "harness": False, "demo": None}),
+    (["--host", "0.0.0.0", "--port", "5180", "--run", "run", "--inference", "--harness"],
+     {"host": "0.0.0.0", "port": 5180, "run": Path("run"), "inference": True, "harness": True, "demo": None}),
+    (["--demo"], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "harness": False, "demo": "zh"}),
     (["--demo", "en", "--port", "5180"],
-     {"host": "127.0.0.1", "port": 5180, "run": None, "inference": False, "demo": "en"}),
+     {"host": "127.0.0.1", "port": 5180, "run": None, "inference": False, "harness": False, "demo": "en"}),
 ])
 def test_server_cli_routes_options_without_loading_model_config(monkeypatch, tmp_path, options, expected):
     monkeypatch.chdir(tmp_path)
@@ -54,14 +54,21 @@ def test_server_cli_rejects_demo_with_run(monkeypatch, tmp_path):
 
 def test_demo_home_copies_the_model_settings_with_plaintext_storage(tmp_path, monkeypatch):
     real = tmp_path / "settings.jsonc"
-    text = '{\n  // a comment\n  "security_args": {"storage_mode": "encrypted"},\n  "llm_api": {"model": "m"},\n}\n'
+    text = (
+        '{\n  // a comment\n  "security_args": {"storage_mode": "encrypted"},\n  "llm_api": {"model": "m"},\n'
+        f'  "harness_args": {{"data_dir": "{tmp_path / "real-harness"}", "timezone": "UTC"}},\n}}\n'
+    )
     real.write_text(text)
     monkeypatch.setenv("WECLONE_CONFIG_PATH", str(real))
     with app.demo_home("en") as env:
         home = Path(env[secure_storage.HOME_ENV])
         assert env[app.DEMO_ENV] == "en" and env["WECLONE_CONFIG_PATH"] == str(home / "settings.jsonc")
         copied = json.loads((home / "settings.jsonc").read_text())
-        assert copied == {"security_args": {"storage_mode": "plaintext"}, "llm_api": {"model": "m"}}
+        assert copied == {
+            "security_args": {"storage_mode": "plaintext"},
+            "llm_api": {"model": "m"},
+            "harness_args": {"timezone": "UTC"},
+        }
     assert not home.exists()
     assert real.read_text() == text
 

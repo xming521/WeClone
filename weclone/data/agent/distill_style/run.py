@@ -42,6 +42,7 @@ from weclone.data.agent.distill_style.data import (
     load_profile_chats,
     load_training,
     read_rows,
+    record_time,
     validate_records,
     write_json,
 )
@@ -136,6 +137,11 @@ def parse_args(argv=None):
         "--input-dir", type=Path, required=True, help="Chat snapshot, such as the people directory of a run"
     )
     parser.add_argument("--output", "--output-dir", type=Path, default=None)
+    parser.add_argument(
+        "--cutoff",
+        type=datetime.fromisoformat,
+        help="Read only windows that start before this time, as a build-profile --cutoff does",
+    )
     parser.add_argument(
         "--cache", type=Path, default=secure_storage.HOME / "dataset/res_csv/agent/distill/style_cache"
     )
@@ -259,6 +265,8 @@ def load_records(args):
         records = load_profile_chats(args.input_dir, args.person_id)
     else:
         records = validate_records(read_rows(args.input_dir))
+    if args.cutoff is not None:
+        records = [row for row in records if (time := record_time(row)) is not None and time < args.cutoff]
     records, window = apply_time_window(records, args.window_days)
     return all_speaker_replies(records[: args.limit]), window
 

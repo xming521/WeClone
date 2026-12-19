@@ -447,7 +447,7 @@ def stages(monkeypatch, storage):
     found = {"backend": {"max_context_tokens": 64000}, "chats": {}, "problems": []}
     monkeypatch.setattr(pipeline, "check", lambda *args, **kwargs: found)
     snapshots = []
-    monkeypatch.setattr(chat_snapshot, "build_snapshot", snapshots.append)
+    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people, **_: snapshots.append(people))
     monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
     monkeypatch.setattr(build_cost, "count", lambda *args: ({}, {}))
     monkeypatch.setattr(build_cost, "chats_of_snapshot", lambda people: [])
@@ -487,3 +487,14 @@ def test_a_build_that_fails_after_its_summaries_leaves_the_shown_ones(stages, tm
     with pytest.raises(RuntimeError, match="style failed"):
         pipeline.run(with_style=True, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
     assert saved == []
+
+
+def test_a_build_up_to_a_cutoff_is_never_opened_by_itself(web):
+    live, limited = pipeline.RUNS_DIR / "20260101_000000_000000", pipeline.RUNS_DIR / "20260102_000000_000000"
+    write_profile(live, "全部聊天")
+    client = web()
+    write_profile(limited, "截止日前")
+    pipeline.write_status(limited, {**pipeline.read_status(limited), "cutoff": "2025-05-02T00:00:00+08:00"})
+    pipeline.record_build(limited)
+    assert client.get("/api/run").json()["name"] == live.name
+    assert pipeline.shown_run() == live and web().get("/api/run").json()["name"] == live.name

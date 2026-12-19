@@ -1,0 +1,92 @@
+"""The business database: one SQLite file opened per operation.
+
+In encrypted mode each operation reads the file into memory and writes it back whole when it changed, as the review
+database does (secure_storage.encrypted_sqlite), holding the file's lock while it runs. A chat turn is two short
+operations around the model call, so no lock is held while the model writes. In plaintext mode the file is used in
+place, in WAL mode, and a write operation starts with BEGIN IMMEDIATE so that writers queue rather than interleave.
+"""
+
+import json
+import sqlite3
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from filelock import FileLock
+
+from weclone.utils import secure_storage
+
+FILE_NAME = "harness.sqlite3"
+SNAPSHOTS_DIR = "snapshots"
+
+
+def migrations() -> list[tuple[int, str]]:
+    """The schema's migrations as (version, script), in order: migrations/NNN_name.sql."""
+    found = []
+    for item in resources.files(__package__).joinpath("migrations").iterdir():
+        if item.name.endswith(".sql"):
+            found.append((int(item.name.split("_", 1)[0]), item.read_text(encoding="utf-8")))
+    found.sort()
+    if [version for version, _ in found] != list(range(1, len(found) + 1)):
+        raise RuntimeError("Harness migrations must be numbered 001, 002, ... without gaps")
+    return found
+
+
+def migrate(db: sqlite3.Connection, lock: Path) -> None:
+    """Brings the schema up to date. The version is read again under `lock`, so that two processes opening a new
+    file migrate it once."""
+    steps = migrations()
+    if db.execute("PRAGMA user_version").fetchone()[0] == len(steps):
+        return
+    with FileLock(str(lock)):
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version > len(steps):
+            raise RuntimeError("The harness database is newer than this WeClone; update WeClone")
+        for number, script in steps[version:]:
+            db.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {number};\nCOMMIT;")
+
+
+class HarnessStore:
+    def __init__(self, data_dir: Path):
+        self.data_dir = Path(data_dir)
+        self.path = self.data_dir / FILE_NAME
+
+    @property
+    def snapshots_dir(self) -> Path:
+        return self.data_dir / SNAPSHOTS_DIR
+
+    @contextmanager
+    def connect(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
+        """One operation. A write operation commits when the block ends without an error."""
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        with secure_storage.encrypted_sqlite(self.path) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            db.execute("PRAGMA busy_timeout = 10000")
+            if not secure_storage.is_encrypted_mode():
+                db.execute("PRAGMA journal_mode = WAL")
+            migrate(db, self.path.with_name(self.path.name + ".migrate.lock"))
+            if write:
+                db.execute("BEGIN IMMEDIATE")
+            yield db
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def dumps(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def row_dict(row: sqlite3.Row | None, *json_fields: str) -> dict | None:
+    if row is None:
+        return None
+    found = dict(row)
+    for name in json_fields:
+        if found.get(name) is not None:
+            found[name] = json.loads(found[name])
+    return found

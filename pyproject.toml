@@ -35,7 +35,7 @@ dependencies = [
 
 [tool.weclone]
 # Configuration file version number. This number should be incremented when the configuration file structure or important default values change.
-config_version = "1.0.1"
+config_version = "1.0.2"
 
 [dependency-groups]
 main = [
@@ -113,6 +113,8 @@ exclude = ["*tests*", "*archive*", "weclone-cloud*"]
 "weclone.web" = ["dist/*", "dist/assets/*"]
 "weclone.core.inference" = ["model_prices.json"]
 "weclone.data.chat_parsers.whatsapp" = ["day_periods.json"]
+"weclone.data.agent.distill_style" = ["traits.json"]
+"weclone.harness.db" = ["migrations/*.sql"]
 
 [tool.pyright]
 typeCheckingMode = "basic"

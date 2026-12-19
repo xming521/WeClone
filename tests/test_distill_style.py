@@ -12,7 +12,15 @@ from pathlib import Path
 
 import pytest
 
-from weclone.data.agent.distill_style import data, extraction, register_style, run, variation, wire
+from weclone.data.agent.distill_style import (
+    data,
+    extraction,
+    interactional_style,
+    register_style,
+    run,
+    variation,
+    wire,
+)
 from weclone.data.agent.distill_style.batching import JOINT_FIELDS, BatchDispatcher, restore_chat_output
 from weclone.utils import secure_storage
 
@@ -270,7 +278,9 @@ def test_joint_batch_keeps_one_rule_per_category(tmp_path):
 
     dispatcher = BatchDispatcher(generate, tmp_path, 1, 8, 16000, 32000)
     futures = [
-        dispatcher.submit(rule, {"context": [], "messages": [[f"m{i}", "assistant", "好的"]]}, f"k{i}", f"c{i}", protocol)
+        dispatcher.submit(
+            rule, {"context": [], "messages": [[f"m{i}", "assistant", "好的"]]}, f"k{i}", f"c{i}", protocol
+        )
         for i, rule in enumerate(("eight keys", "nine keys"))
     ]
     dispatcher.close()
@@ -287,8 +297,14 @@ def test_register_labels_are_stratified_by_window_length():
     summary = register_style.label_summary(records, items, "233")
     # Each nonempty message lands in its whole window's bucket: 2 characters vs 40 characters.
     assert summary["by_length"]["message_weighted_proportions"] == {
-        "spoken": {"1-8": {"hits": 1, "messages": 1, "rate": 1.0}, "33-64": {"hits": 0, "messages": 2, "rate": 0.0}},
-        "mixed": {"1-8": {"hits": 0, "messages": 1, "rate": 0.0}, "33-64": {"hits": 2, "messages": 2, "rate": 1.0}},
+        "spoken": {
+            "1-8": {"hits": 1, "messages": 1, "rate": 1.0},
+            "33-64": {"hits": 0, "messages": 2, "rate": 0.0},
+        },
+        "mixed": {
+            "1-8": {"hits": 0, "messages": 1, "rate": 0.0},
+            "33-64": {"hits": 2, "messages": 2, "rate": 1.0},
+        },
     }
     leaves = variation.collect({"233": {"measurements": summary}})["233"]
     assert leaves["message_weighted_proportions/mixed"] == (2, 3, {"1-8": (0, 1), "33-64": (2, 2)})
@@ -348,3 +364,27 @@ def test_codex_pacing_comes_from_the_given_settings(tmp_path):
     settings.write_text(json.dumps({"codex_exec_args": backend}))
     client = extraction.Judge(settings, tmp_path / "cache", protocol="test-protocol").client
     assert (client.request_interval_seconds, client.capacity_cooldown_seconds) == (7, 3)
+
+
+def test_the_shape_table_counts_an_utterance_the_way_a_reply_is_counted():
+    dialogue = [
+        {"message_id": "m0", "role": "user", "text": "在吗"},
+        {"message_id": "m1", "role": "assistant", "text": "好"},
+        {"message_id": "m2", "role": "assistant", "text": "明天见"},
+        {"message_id": "m3", "role": "user", "text": "行"},
+        {"message_id": "m4", "role": "assistant", "text": "嗯\n嗯"},
+    ]
+    record = {
+        "sample_id": "s",
+        "dialogue": dialogue,
+        "messages": [m for m in dialogue if m["role"] == "assistant"],
+    }
+    table = interactional_style.summarize([record], None)["bubbles_by_length"]
+    assert {
+        bucket: {k: v for k, v in counts.items() if v}
+        for bucket, counts in table.items()
+        if any(counts.values())
+    } == {
+        "3-4": {"2": 1},
+        "1-2": {"2": 1},
+    }

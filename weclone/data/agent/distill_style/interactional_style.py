@@ -189,6 +189,13 @@ def annotate(row, parsed, judge, refresh=False):
     }
 
 
+BUBBLE_LABELS = ("1", "2", "3", "4+")
+
+
+def bubble_label(count):
+    return BUBBLE_LABELS[min(count, len(BUBBLE_LABELS)) - 1]
+
+
 def surface_row(row, long_characters):
     messages = []
     for m in row["messages"]:
@@ -222,8 +229,33 @@ def surface_row(row, long_characters):
     }
 
 
+def utterances(record, row):
+    """B's utterances in a window, each as its surface messages: B's messages with none of A's between them. In a
+    session, which ends at a silence of over 10 minutes, those are B's messages at most 10 minutes apart, the
+    harness's 发言, so that its replies are counted the way these are. A window without its dialogue counts each
+    message as one."""
+    if "dialogue" not in record:
+        return [[m] for m in row["messages"]]
+    by_id = {m["message_id"]: m for m in row["messages"]}
+    found, current = [], []
+    for m in record["dialogue"]:
+        if m["role"] == "assistant":
+            current.append(by_id[m["message_id"]])
+        elif current:
+            found.append(current)
+            current = []
+    return found + ([current] if current else [])
+
+
 def summarize(records, parsed, long_characters=DEFAULT_LONG_CHARACTERS):
     rows = [surface_row(r, long_characters) for r in records]
+    # (length bucket, bubbles) of each utterance with text: its characters and lines in all.
+    shapes = [
+        (length_bucket(sum(m["nonspace_characters"] for m in said)), sum(m["bubble_count"] for m in said))
+        for record, row in zip(records, rows)
+        for said in utterances(record, row)
+        if any(m["nonempty"] for m in said)
+    ]
     nonempty = [r for r in rows if r["nonempty_message_count"]]
     messages = [m for r in rows for m in r["messages"] if m["nonempty"]]
     windows = [r["sample_id"] for r in rows for m in r["messages"] if m["nonempty"]]
@@ -250,6 +282,15 @@ def summarize(records, parsed, long_characters=DEFAULT_LONG_CHARACTERS):
         "message_length_counts": {b: buckets[b] for b in LENGTH_BUCKETS[1:]},
         "message_length_shares": {b: ratio(buckets[b], len(messages)) for b in LENGTH_BUCKETS[1:]},
         "bubbles_per_message": dict(Counter(str(m["bubble_count"]) for m in messages)),
+        # How many bubbles, lines sent as messages of their own, utterances of each length bucket are sent in: 1, 2,
+        # 3, or 4 and more.
+        "bubbles_by_length": {
+            bucket: {
+                label: sum(1 for found, count in shapes if found == bucket and bubble_label(count) == label)
+                for label in BUBBLE_LABELS
+            }
+            for bucket in LENGTH_BUCKETS[1:]
+        },
         "message_newline_burst_rate": ratio(sum(m["bubble_count"] > 1 for m in messages), len(messages)),
         "by_length": {
             "message_newline_burst_rate": length_strata(

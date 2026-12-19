@@ -180,27 +180,6 @@ def evidence(fact: dict, sources: dict) -> tuple[list[str], list[str]]:
     return memories, sessions
 
 
-def shown_state(fact: dict, row: dict | None, memories: list[str]) -> dict:
-    """What a run's fact shows with its review, as the spec's table has it: content, status, whether the owner has
-    to look again, and the new machine version beside content the owner wrote."""
-    machine = (fact["attr"], fact["value"])
-    edited = (row["attr"], row["value"]) if row is not None and row["attr"] is not None else None
-    shown = {"content": edited or machine, "status": "pending", "outdated": False, "suggestion": None}
-    if row is None or (row["status"] == "pending" and edited is None):
-        return shown
-    if row["status"] == "rejected":
-        if set(memories) <= set(json.loads(row["memory_keys"])):
-            shown["status"] = "rejected"
-            return shown
-    elif (row["machine_attr"], row["machine_value"]) == machine:
-        shown["status"] = row["status"]
-        return shown
-    shown["outdated"] = True
-    if edited is not None and edited != machine:
-        shown["suggestion"] = {"attr": machine[0], "value": machine[1]}
-    return shown
-
-
 class View:
     """A run's profile with the conclusions laid over it: the tree, and every fact as the page shows it."""
 
@@ -220,7 +199,7 @@ class View:
             self.machine[key] = (fact, path, attr)
             row = reviews.get(key)
             memories, _ = evidence(fact, sources)
-            state = shown_state(fact, row, memories)
+            state = conclusions.shown_state(fact, row, memories)
             location = tuple(json.loads(row["location"])) if row is not None and row["location"] else path
             shown = {
                 **fact,
@@ -552,7 +531,7 @@ class Runs:
         self.chosen = run is not None
         if run is None:
             saved = settings.setting("current_run")
-            run = Path(saved) if saved and pipeline.run_complete(Path(saved)) else pipeline.newest_run()
+            run = Path(saved) if saved and pipeline.of_all_chats(Path(saved)) else pipeline.newest_run()
         elif (pipeline.read_status(run) or {}).get("format") != pipeline.PROFILE_FORMAT:
             # A run of this version whose profile is not written yet is served, and shows as missing until it is.
             raise ValueError(f"{run} 不是这个版本的 WeClone 构建的画像，请重新构建")
@@ -609,6 +588,7 @@ def create_app(
     static_dir: Path | None = None,
     *,
     inference_router: APIRouter | None = None,
+    harness_router: APIRouter | None = None,
     demo_password: str | None = None,
     build_script: Path | None = None,
 ):
@@ -633,8 +613,9 @@ def create_app(
     async def missing_profile(request, exc):
         return error_response(404, "profile_missing", "画像数据尚未生成，请先完成抽取和整理")
 
-    if inference_router is not None:
-        app.include_router(inference_router)
+    for router in (inference_router, harness_router):
+        if router is not None:
+            app.include_router(router)
 
     @app.get("/api/profile")
     def profile():

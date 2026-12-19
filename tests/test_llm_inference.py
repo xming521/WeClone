@@ -958,3 +958,20 @@ def test_generate_each_stops_sending_once_the_client_stops():
     # The request that met the limit is not sent again, and none after it goes out.
     assert [(outcome.job, outcome.result) for outcome in settled] == [(0, "0")]
     assert len(client.sent) == 2
+
+
+def test_tool_calls_and_the_message_to_send_back(api):
+    client, create = api
+    create.return_value = completion(
+        None,
+        finish="tool_calls",
+        tool_calls=[
+            {"id": "c1", "type": "function", "function": {"name": "recall", "arguments": '{"keywords":["爬山"]}'}}
+        ],
+        reasoning_content="想想",
+    )
+    tools = [{"type": "function", "function": {"name": "recall", "parameters": {"type": "object"}}}]
+    result = client.generate(LLMRequest.from_prompt("周末去哪", tools=tools, tool_choice="auto"))
+    assert result.ok and result.tool_calls == [{"id": "c1", "name": "recall", "arguments": '{"keywords":["爬山"]}'}]
+    assert result.message["reasoning_content"] == "想想" and result.message["tool_calls"][0]["id"] == "c1"
+    assert create.call_args.kwargs["tools"] == tools and create.call_args.kwargs["tool_choice"] == "auto"

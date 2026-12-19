@@ -160,6 +160,9 @@ class LLMRequest:
     extra_body: dict[str, Any] | None = None
     effort: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Function tools in the OpenAI format, and the tool_choice that goes with them (API backend only).
+    tools: list[dict[str, Any]] | None = None
+    tool_choice: str | None = None
 
     @classmethod
     def from_prompt(cls, prompt: str, **kwargs: Any) -> "LLMRequest":
@@ -180,9 +183,15 @@ class LLMResponse:
     finish_reason: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     parsed_model: BaseModel | None = None
+    # The tools the model called, as {"id", "name", "arguments"} with the arguments as the JSON text it wrote, and
+    # its whole message, to be sent back as it is within the same tool loop (DeepSeek wants its reasoning back).
+    tool_calls: list[dict[str, Any]] | None = None
+    message: dict[str, Any] | None = None
 
 
 PromptLike = LLMRequest | str | list[Message]
+# Finish reasons of an answer that stopped before the model was done with it.
+INCOMPLETE = frozenset({"length", "max_tokens", "content_filter"})
 
 
 class LLMClient(Protocol):
@@ -539,7 +548,7 @@ class BaseBatchMixin:
                     )
                     if result.ok and (request.json_mode or request.json_schema or request.response_model):
                         try:
-                            if result.finish_reason in {"length", "content_filter"}:
+                            if result.finish_reason in INCOMPLETE:
                                 raise ValueError(
                                     f"incomplete structured response: finish_reason={result.finish_reason}"
                                 )
@@ -652,15 +661,22 @@ class OpenAICompatibleClient(BaseBatchMixin):
         if not request.stream:
             choice = raw.choices[0]
             text = choice.message.content
+            calls = [
+                {"id": call.id, "name": call.function.name, "arguments": call.function.arguments or ""}
+                for call in (getattr(choice.message, "tool_calls", None) or [])
+            ] or None
+            ok = bool((text or "").strip()) or calls is not None
             return LLMResponse(
-                ok=bool((text or "").strip()),
+                ok=ok,
                 text=text,
                 raw=raw,
                 provider=self.provider,
                 model=getattr(raw, "model", None) or model,
                 finish_reason=choice.finish_reason,
                 metadata=_api_response_metadata(raw),
-                error=None if (text or "").strip() else "empty response",
+                error=None if ok else "empty response",
+                tool_calls=calls,
+                message=choice.message.model_dump(mode="json", exclude_none=True) if calls else None,
             )
         texts: list[str] = []
         reasoning: list[str] = []
@@ -719,6 +735,10 @@ class OpenAICompatibleClient(BaseBatchMixin):
             params["extra_body"] = extra_body
         if request.stream:
             params["stream_options"] = {"include_usage": True}
+        if request.tools:
+            params["tools"] = request.tools
+            if request.tool_choice:
+                params["tool_choice"] = request.tool_choice
         if request.json_schema and self.structured_output != "json_object":
             params["response_format"] = {
                 "type": "json_schema",

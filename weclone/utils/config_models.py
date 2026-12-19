@@ -341,6 +341,88 @@ class SecurityArgs(BaseModel):
     runtime_dir: str | None = None
 
 
+class HarnessInteractionArgs(BaseModel):
+    """When and how the clone answers. `strategy` is for channels that chose none; /api/v1/chat always answers at
+    once."""
+
+    model_config = {"extra": "forbid"}
+
+    strategy: Literal["immediate", "im"] = "im"
+    latency: Literal["natural", "fast"] = "natural"
+    wait_seconds: float = Field(8.0, ge=0, description="Quiet time after the other side's last message")
+    max_regenerations: int = Field(3, ge=0)
+    hourly_runs_factor: float = Field(
+        1.5, gt=0, description="A contact's runs per hour are capped at the owner's own most, times this"
+    )
+    dream_hour_share: float = Field(
+        0.005, ge=0, le=1, description="Hours below this share of the owner's messages are the clone's night"
+    )
+    proactive: bool = False
+
+
+class HarnessPromptArgs(BaseModel):
+    """Character budgets of the prompt's blocks, and what goes into them."""
+
+    model_config = {"extra": "forbid"}
+
+    rules_chars: int = Field(900, ge=0)
+    style_chars: int = Field(600, ge=0)
+    owner_rules_chars: int = Field(400, ge=0)
+    identity_chars: int = Field(500, ge=0)
+    contact_chars: int = Field(1700, ge=0)
+    examples_chars: int = Field(900, ge=0)
+    history_chars: int = Field(8000, ge=0)
+    turn_chars: int = Field(1800, ge=0)
+    total_chars: int = Field(14800, ge=0)
+    history_before_min_chars: int = Field(1000, ge=0)
+    history_before_max_chars: int = Field(4000, ge=0)
+    examples: int = Field(3, ge=0)
+    example_max_chars: int = Field(300, ge=0)
+    identity_min_support: int = Field(3, ge=1)
+    identity_facts: int = Field(10, ge=0)
+    rare_share: float = Field(
+        0.05, ge=0, le=1, description="Style items used at most this often read 'hardly ever'"
+    )
+    always_share: float = Field(
+        0.9, ge=0, le=1, description="Style items used at least this often read 'nearly always'"
+    )
+    frequency_control: bool = True
+
+
+class HarnessToolsArgs(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    max_rounds: int = Field(2, ge=0)
+    recall_profile_facts: int = Field(8, ge=0)
+    recall_other: int = Field(4, ge=0)
+    search_chat_episodes: int = Field(2, ge=0)
+    candidate_profile_facts: int = Field(30, ge=0)
+    candidate_other: int = Field(20, ge=0)
+    candidate_episodes: int = Field(5, ge=0)
+
+
+class HarnessMemoryArgs(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    online_extraction: bool = True
+
+
+class HarnessArgs(BaseModel):
+    """The clone runtime that `weclone-cli server --harness` serves."""
+
+    model_config = {"extra": "forbid"}
+
+    data_dir: str = Field("dataset/harness", description="Business database and imported profiles")
+    backend: Literal["api"] = "api"
+    timezone: Optional[str] = Field(
+        None, description="The owner's time zone, such as Asia/Shanghai; local by default"
+    )
+    interaction: HarnessInteractionArgs = Field(default_factory=HarnessInteractionArgs)
+    prompt: HarnessPromptArgs = Field(default_factory=HarnessPromptArgs)
+    tools: HarnessToolsArgs = Field(default_factory=HarnessToolsArgs)
+    memory: HarnessMemoryArgs = Field(default_factory=HarnessMemoryArgs)
+
+
 class WcConfig(BaseModel):
     model_config = {"extra": "forbid"}
 
@@ -350,6 +432,7 @@ class WcConfig(BaseModel):
     security_args: SecurityArgs = Field(default_factory=SecurityArgs)
     codex_exec_args: Optional[CodexExecArgs] = None
     agent_distill_args: Optional[AgentDistillArgs] = None
+    harness_args: HarnessArgs = Field(default_factory=HarnessArgs)
     make_dataset_args: MakeDatasetArgs = Field(..., description="Dataset processing parameters")
     train_sft_args: TrainSftArgs = Field(..., description="SFT fine-tuning parameters")
     train_pt_args: Optional[TrainPtArgs] = Field(None, description="PT continued pre-training parameters")

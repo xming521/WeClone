@@ -78,8 +78,9 @@ CLASSIFY_SCHEMA = {
                         },
                     },
                     "sensitivity": {"type": "string", "enum": list(SENSITIVITY_LEVELS)},
+                    "mentions": {"type": "array", "items": {"type": "string"}},
                 },
-                "required": ["id", "fields", "sensitivity"],
+                "required": ["id", "fields", "sensitivity", "mentions"],
                 "additionalProperties": False,
             },
         },
@@ -177,7 +178,8 @@ CLASSIFY_RULES = (
     + """明确的玩笑、调侃内容不分类；同条记忆中的非玩笑事实仍可分类。
 同一条可支持多个维度，同一维度下不同话题的信息可分别归入不同领域，但每个归类都须有正文中的具体信息支持；各维度独立判断，没有匹配维度时fields为空数组，不为覆盖维度而凑结果。
 每条记忆另给一个sensitivity，按正文判断，fields为空时也要给。
-只输出JSON对象：{"items":[{"id":"输入记录编号","fields":[{"dim":1,"domain":2}],"sensitivity":"normal"}]}。
+mentions是正文指到的聊天对象编号：正文写了编号的，以及没写编号、但按聊天对象列表里的关系认得出是谁的，例如列表里有一位前女友时正文的“前女友”。拿不准不填，没有时为空数组。
+只输出JSON对象：{"items":[{"id":"输入记录编号","fields":[{"dim":1,"domain":2}],"sensitivity":"normal","mentions":["P3"]}]}。
 items覆盖每个输入id且各一次；id原样复制。fields中的每项是一个归类：dim是维度数字ID，domain是领域编号，同一维度和领域只出现一次。
 """
     + SENSITIVITY_RULES
@@ -191,7 +193,8 @@ PREFERENCE_RULES = (
 """
     + PEER_DOMAIN_RULES
     + """每条记忆另给一个sensitivity，按正文判断，fields为空时也要给。
-只输出JSON对象：{"items":[{"id":"输入编号","fields":[{"dim":8,"domain":2}],"sensitivity":"public"}]}。
+mentions是正文指到的聊天对象编号：正文写了编号的，以及没写编号、但按聊天对象列表里的关系认得出是谁的，例如列表里有一位前女友时正文的“前女友”。拿不准不填，没有时为空数组。
+只输出JSON对象：{"items":[{"id":"输入编号","fields":[{"dim":8,"domain":2}],"sensitivity":"public","mentions":[]}]}。
 items覆盖每个输入id且各一次；fields每项是偏好所属的一个领域，dim固定为8，领域不重复，无可用偏好时为空数组。
 """
     + SENSITIVITY_RULES

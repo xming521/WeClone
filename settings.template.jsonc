@@ -1,5 +1,5 @@
 {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "security_args": {
         // encrypted：聊天数据及衍生产物加密保存；plaintext：明文。首次初始化后固定，改变模式须重新处理全部数据。
         "storage_mode": "encrypted"
@@ -40,6 +40,17 @@
         // 每窗同时满足条数和正文字符上限；正文不计 ID、时间、角色标签
         "max_samples_per_window": 8,
         "max_content_chars": 400
+    },
+    "harness_args": {
+        // AI 分身运行时（weclone-cli server --harness）。回复模型用上面 api 后端的模型服务
+        "data_dir": "dataset/harness", // 业务库和导入的画像库
+        // "timezone": "Asia/Shanghai", // 本人所在时区，不填取本机时区
+        "interaction": {
+            "dream_hour_share": 0.005 // 本人消息占比低于它的钟点算睡觉时间，分身在这段开头整理当天的记忆
+        },
+        "memory": {
+            "online_extraction": true // 每晚从当天的聊天里记下关于对方的事
+        }
     },
     "make_dataset_args": {
         //数据处理配置

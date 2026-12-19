@@ -50,6 +50,8 @@ PROFILE_FORMAT = 2
 PROFILE_FILE = Path("profile_hierarchy") / "profile_hierarchy.json"
 # The web settings, beside the conclusions, where the server keeps which run it shows.
 WEB_SETTINGS_FILE = "web.sqlite3"
+# The owner's interaction rhythm, computed from the raw chats at the first step (interaction_rhythm).
+RHYTHM_FILE = "interaction.json"
 
 
 class BuildCancelled(BaseException):
@@ -136,8 +138,15 @@ def run_complete(run: Path) -> bool:
     )
 
 
+def of_all_chats(run: Path) -> bool:
+    """Whether the run may be shown, and used, without being named: complete and of all the chats. A run built up to
+    a cutoff is for replay, used only where it is named."""
+    return run_complete(run) and not (read_status(run) or {}).get("cutoff")
+
+
 def newest_run() -> Path | None:
-    return next((run for run in sorted(RUNS_DIR.glob("*/"), reverse=True) if run_complete(run)), None)
+    """The newest complete run of all the chats."""
+    return next((run for run in sorted(RUNS_DIR.glob("*/"), reverse=True) if of_all_chats(run)), None)
 
 
 def shown_run() -> Path | None:
@@ -151,7 +160,7 @@ def shown_run() -> Path | None:
             saved = Path(row[0]) if row else None
         except sqlite3.Error:
             saved = None
-    return saved if saved is not None and run_complete(saved) else newest_run()
+    return saved if saved is not None and of_all_chats(saved) else newest_run()
 
 
 def stage_list(purpose: str) -> list[tuple[int, str, str]]:
@@ -425,15 +434,19 @@ def run(
     max_context_tokens: int | None = None,
     confirmed: bool = False,
     reorganize: bool = False,
+    cutoff: datetime | None = None,
 ) -> Path:
     """`reorganize` divides the domains anew and organizes every memory again, instead of updating the profile shown
-    now, the previous version; without one the profile is organized from scratch anyway."""
+    now, the previous version; without one the profile is organized from scratch anyway. `cutoff` builds the profile
+    from the messages before it alone, for replay."""
     from weclone.data.agent import build_cost, distill_profile
     from weclone.data.agent.distill_style import run as distill_style
 
     secure_storage.configure(config_path)
     # Taken before this build's run exists, which holds no profile yet anyway.
-    previous = shown_run()
+    # A build up to a cutoff must not see what came after it, so it neither updates the shown version nor writes the
+    # summaries the owner keeps.
+    previous = None if cutoff is not None else shown_run()
     from_scratch = reorganize or previous is None
     purpose = "clone" if with_style else "assistant"
     found = check(config_path, purpose, max_context_tokens)
@@ -456,6 +469,8 @@ def run(
     args.input_dir, args.output_dir = people_dir, distill_dir
     style_dir = output_dir / "style"
     style_argv = ["--input-dir", str(people_dir), "--output", str(style_dir), "--settings", str(config_path)]
+    if cutoff is not None:
+        style_argv += ["--cutoff", cutoff.isoformat()]
     click.echo(f"本次结果目录：{output_dir}")
     click.echo(f"抽取内容：{'画像、事件和语言风格' if with_style else '画像和事件'}")
     click.echo(f"输入 Token 上限：{max_context_tokens}")
@@ -475,6 +490,7 @@ def run(
         settings = build_cost.llm_settings(config_path)
         METER.price = build_cost.price_of(settings)
         build = Build(output_dir, purpose, workers=args.batch_size)
+        build.status["cutoff"] = cutoff.isoformat() if cutoff is not None else None
         with build.running():
             with _stage("启动：加载抽取与整理模块"):
                 from weclone.data.agent import distill_event, llm_profile_hierarchy, organize_memories
@@ -482,7 +498,7 @@ def run(
             with build.stage("snapshot"):
                 from weclone.data.agent import chat_snapshot
 
-                chat_snapshot.build_snapshot(people_dir)
+                chat_snapshot.build_snapshot(people_dir, cutoff=cutoff, rhythm_path=output_dir / RHYTHM_FILE)
 
             source_files = list(distill_profile.iter_chat_files(people_dir))
             if not source_files:
@@ -560,7 +576,7 @@ def run(
             with build.stage("summaries"):
                 from weclone.server.profile_summary import build_summaries
 
-                save_summaries, missing = build_summaries(output_dir)
+                save_summaries, missing = (lambda: "", "") if cutoff is not None else build_summaries(output_dir)
             if missing:
                 click.echo(f"画像总结：{missing}")
 
