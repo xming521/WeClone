@@ -12,6 +12,7 @@ between them, outside any.
 
 import random
 import sqlite3
+from dataclasses import dataclass
 
 from loguru import logger
 
@@ -76,6 +77,26 @@ def pair(db: sqlite3.Connection, character_id: str, user_id: str) -> tuple[dict,
     return character, user
 
 
+@dataclass
+class Outcome:
+    """A reply as made and stored: its run, the messages it sent, and what went into it."""
+
+    run_id: str
+    status: str
+    decision: str | None
+    lines: list[str]
+    sent: list[dict]
+    built: prompt.Prompt
+    result: reply.Reply  # the last generation
+    calls: list[dict]
+    returned: list[list[tuple[str, str]]]  # what each call returned, as (key, text) items
+    usage: dict  # of every generation
+    regenerations: int
+    drawn: dict | None
+    shape: dict | None
+    error_code: str | None
+
+
 def failure(result: reply.Reply) -> str:
     if result.unavailable:
         return "model_unavailable"
@@ -137,14 +158,15 @@ class ChatService:
         )
         return built, drawn, group
 
-    def generate(self, conversation, built: prompt.Prompt) -> tuple[reply.Reply, list[str], list[dict]]:
-        """One reply: the model's result, its lines tidied as the owner ends them, and the tool calls it made."""
+    def generate(self, conversation, built: prompt.Prompt) -> tuple[reply.Reply, list[str], Tools]:
+        """One reply: the model's result, its lines tidied as the owner ends them, and its tools with the calls it
+        made."""
         tools = self.tools(conversation, built)
         try:
             client = self.harness.client("reply")
         except Exception as exc:
             logger.warning(f"回复模型不可用：{type(exc).__name__}: {exc}")
-            return reply.Reply(error=f"{type(exc).__name__}: {exc}", unavailable=True), [], []
+            return reply.Reply(error=f"{type(exc).__name__}: {exc}", unavailable=True), [], tools
         result = reply.generate(
             client,
             built.messages,
@@ -154,7 +176,7 @@ class ChatService:
         )
         marks = style.line_ends(conversation.library, self.harness.args.prompt)
         lines = [style.tidy(line, marks) for line in reply.split(result.text or "")]
-        return result, [line for line in lines if line], tools.calls
+        return result, [line for line in lines if line], tools
 
     def chat(self, user_id: str, character_id: str, message: str) -> dict:
         """The contact's message and the clone's reply to it. A message that comes while the pair's last one is
@@ -163,17 +185,40 @@ class ChatService:
             return self.answer(user_id, character_id, message)
 
     def answer(self, user_id: str, character_id: str, message: str) -> dict:
+        outcome = self.respond(self.conversation(character_id, user_id, message=message))
+        if outcome.status == "failed" and outcome.result.unavailable:
+            raise ApiError(
+                503, "model_unavailable", "模型服务还没配置好，请先在设置里填写", run_id=outcome.run_id
+            )
+        if outcome.status == "failed":
+            raise ApiError(502, "reply_failed", "分身这次没有回出来，请稍后再试", run_id=outcome.run_id)
+        return {
+            "run_id": outcome.run_id,
+            "status": outcome.status,
+            "handoff_reason": outcome.result.handoff,
+            "messages": [
+                {"id": m["id"], "content": m["content"], "sent_at": m["sent_at"]}
+                for m in outcome.sent
+                if m["sent_at"]
+            ],
+        }
+
+    def respond(self, conversation, rng: random.Random | None = None) -> Outcome:
+        """The reply to the conversation's pending messages, made, then stored as a run with the messages it sends
+        (operation 2). The frequency control draws with `rng` or the harness's."""
         harness = self.harness
-        conversation = self.conversation(character_id, user_id, message=message)
-        built, drawn, group = self.compose(conversation)
+        user_id, character_id = conversation.user["id"], conversation.character["id"]
+        built, drawn, group = self.compose(conversation, rng)
         started = harness.now_iso()
-        result, lines, calls = self.generate(conversation, built)
+        result, lines, tools = self.generate(conversation, built)
+        calls, returned = list(tools.calls), list(tools.returned)
         usage, regenerations, leaked = result.usage, 0, False
         # A reply that reads out the rules is made once more; when that one does too, the owner sees it first.
         if lines and result.handoff is None and reply.leaks(lines, built.guarded):
             regenerations = 1
-            result, lines, more = self.generate(conversation, built)
-            calls += more
+            result, lines, tools = self.generate(conversation, built)
+            calls += tools.calls
+            returned += tools.returned
             usage = {key: usage[key] + result.usage[key] for key in usage}
             leaked = bool(lines) and result.handoff is None and reply.leaks(lines, built.guarded)
         if result.handoff is not None:
@@ -182,6 +227,8 @@ class ChatService:
             status, decision = ("pending_approval" if leaked else "done"), "reply"
         else:
             status, decision = "failed", None
+        error_code = failure(result) if status == "failed" else None
+        shape = {**({"group": group} if group else {}), **frequency.measure(lines)} if lines else None
         run_id = new_id()
         with harness.store.connect() as db:
             finished = harness.now_iso()
@@ -204,15 +251,13 @@ class ChatService:
                     started,
                     finished,
                     regenerations,
-                    failure(result) if status == "failed" else None,
+                    error_code,
                     PROMPT_VERSION,
                     conversation.library.snapshot_id if conversation.library else None,
                     dumps(built.blocks),
                     dumps(calls),
                     dumps(drawn) if drawn else None,
-                    dumps({**({"group": group} if group else {}), **frequency.measure(lines)})
-                    if lines
-                    else None,
+                    dumps(shape) if shape else None,
                     dumps({**usage, "model": result.model}),
                     started,
                     finished,
@@ -235,17 +280,19 @@ class ChatService:
                     )
                     for line in lines
                 ]
-        if status == "failed" and result.unavailable:
-            raise ApiError(503, "model_unavailable", "模型服务还没配置好，请先在设置里填写", run_id=run_id)
-        if status == "failed":
-            raise ApiError(502, "reply_failed", "分身这次没有回出来，请稍后再试", run_id=run_id)
-        return {
-            "run_id": run_id,
-            "status": status,
-            "handoff_reason": result.handoff,
-            "messages": [
-                {"id": m["id"], "content": m["content"], "sent_at": m["sent_at"]}
-                for m in sent
-                if m["sent_at"]
-            ],
-        }
+        return Outcome(
+            run_id=run_id,
+            status=status,
+            decision=decision,
+            lines=lines,
+            sent=sent,
+            built=built,
+            result=result,
+            calls=calls,
+            returned=returned,
+            usage=usage,
+            regenerations=regenerations,
+            drawn=drawn,
+            shape=shape,
+            error_code=error_code,
+        )

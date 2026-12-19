@@ -7,10 +7,12 @@ place, in WAL mode, and a write operation starts with BEGIN IMMEDIATE so that wr
 """
 
 import json
+import random
 import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -74,8 +76,25 @@ class HarnessStore:
             yield db
 
 
+# Where ids come from when not at random: a replay seeds it, so that a rerun makes the same ids.
+_seeded_ids: ContextVar[random.Random | None] = ContextVar("seeded_ids", default=None)
+
+
 def new_id() -> str:
-    return str(uuid.uuid4())
+    seeded = _seeded_ids.get()
+    if seeded is None:
+        return str(uuid.uuid4())
+    return str(uuid.UUID(int=seeded.getrandbits(128), version=4))
+
+
+@contextmanager
+def seeded_ids(seed: str) -> Iterator[None]:
+    """Ids made in this block, and in the work it hands to other threads with its context, follow from `seed`."""
+    token = _seeded_ids.set(random.Random(seed))
+    try:
+        yield
+    finally:
+        _seeded_ids.reset(token)
 
 
 def dumps(value: Any) -> str:

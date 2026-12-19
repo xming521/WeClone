@@ -492,6 +492,15 @@ class Libraries:
         self.store = store
         self._loaded: dict[str, Library] = {}
         self._lock = threading.Lock()
+        # Whether the owner's conclusions are laid over the facts. A replay leaves them out: the owner drew them
+        # looking at every chat, those it is tested on too.
+        self.owner_conclusions = True
+
+    def put(self, character_id: str, library: Library) -> None:
+        """Holds a library already in memory as the character's, for a replay: it is the active one while the
+        business database names its snapshot id."""
+        with self._lock:
+            self._loaded[character_id] = library
 
     def active(self, db: sqlite3.Connection, character_id: str) -> Library | None:
         """The character's active library, given a connection to the business database."""
@@ -553,14 +562,14 @@ class Fact:
         )
 
 
-def facts(library: Library | None) -> list[Fact]:
+def facts(library: Library | None, *, owner_conclusions: bool = True) -> list[Fact]:
     """Every fact as shown now: those of the library with the owner's reviews over them, then those the owner added
     by hand. A review that rewrote a fact's value replaces its text, templated like the library's, and adds the
     contacts it names; a review that only renamed its attribute keeps the library's text. Facts added by hand are
-    templated the same way."""
+    templated the same way. Without `owner_conclusions`, the library's facts as they are."""
     reviews, manual = {}, []
     path = conclusions.default_path()
-    if secure_storage.file_exists(path):
+    if owner_conclusions and secure_storage.file_exists(path):
         with conclusions.connect(path) as db:
             reviews = {row["fact_key"]: dict(row) for row in db.execute("SELECT * FROM fact_reviews")}
             manual = [

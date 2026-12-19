@@ -139,7 +139,7 @@ def load(
             (user["id"], character["id"], conversation.recent_from),
         )
     ]
-    conversation.facts = knowledge.facts(conversation.library)
+    conversation.facts = knowledge.facts(conversation.library, owner_conclusions=libraries.owner_conclusions)
     if conversation.library is not None:
         conversation.taken = frequency.taken(db, character["id"], conversation.library.imported_at)
     return conversation

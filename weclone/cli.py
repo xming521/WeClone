@@ -590,6 +590,150 @@ def import_profile(run: Path | None, character_id: str | None, name: str | None)
     click.echo("已导入。分身下一次回复起使用这份画像。")
 
 
+@cli.group(
+    "replay",
+    help="Test the AI clone on your real chats: build a profile up to a cutoff (build-profile --cutoff), then let "
+    "the clone answer the messages after it and compare its answers with yours.",
+)
+def replay():
+    pass
+
+
+@replay.command("cutoff", help="Suggest a cutoff: the latest day that leaves enough of the chats after it.")
+@click.option(
+    "--share",
+    type=click.FloatRange(0, 1, min_open=True, max_open=True),
+    default=0.15,
+    show_default=True,
+    help="Share of the contacts' messages to leave after the cutoff.",
+)
+def replay_cutoff(share: float):
+    from weclone.data import sources
+    from weclone.harness import config
+    from weclone.harness.clock import owner_zone
+    from weclone.harness.replay import sets
+
+    found = sets.suggest_cutoff(sources.list_sources(), owner_zone(config.load().timezone), share)
+    if found is None:
+        raise click.ClickException("还没有聊天记录，请先导入聊天来源。")
+    day, counts = found
+    click.echo(
+        f"建议截止日：{day}。之后有 {counts['held_out']}/{counts['contact_utterances']} 段对方的发言，"
+        f"{counts['points']} 个回复点，来自 {counts['contacts_with_points']} 个联系人。"
+    )
+    click.echo(f"下一步：weclone-cli build-profile --purpose clone --cutoff {day}")
+
+
+@replay.command(
+    "build-set",
+    help="Build the replay set of a run made with build-profile --cutoff: the chats after the cutoff.",
+)
+@click.argument("run", type=click.Path(path_type=Path, exists=True, file_okay=False))
+@click.option("--output", type=click.Path(path_type=Path, dir_okay=False), help="Where to write the set.")
+@click.option(
+    "--seed", type=int, default=0, show_default=True, help="Seed of the points drawn for labelling."
+)
+def replay_build_set(run: Path, output: Path | None, seed: int):
+    from weclone.harness import config
+    from weclone.harness.clock import owner_zone
+    from weclone.harness.replay import runner, sets
+
+    args = config.load()
+    try:
+        replay_set = sets.build(run, owner_zone(args.timezone), seed)
+    except sets.ReplaySetError as exc:
+        raise click.ClickException(str(exc)) from None
+    output = output or runner.default_dir(args) / "sets" / f"{run.resolve().name}.json"
+    sets.save(output, replay_set)
+    contacts = len({p["contact"] for p in replay_set["points"]})
+    click.echo(
+        f"回放集：{output}\n{len(replay_set['points'])} 个回复点，来自 {contacts} 个联系人；"
+        f"待标注 {len(replay_set['labelled'])} 个，连续集 {len(replay_set['continuous'])} 个。"
+    )
+
+
+@replay.command("run", help="Let the clone answer the points of a replay set. Calls the model service.")
+@click.argument("replay_set", type=click.Path(path_type=Path, exists=True, dir_okay=False))
+@click.option(
+    "--points",
+    type=click.Choice(["comparison", "continuous", "labelled", "all"]),
+    default="comparison",
+    show_default=True,
+    help="Which points to answer.",
+)
+@click.option("--seed", type=int, default=0, show_default=True, help="Seed of the length draws.")
+@click.option(
+    "--online-memory", is_flag=True, help="Extract memories from the chats as they go, as deployed."
+)
+@click.option("--limit", type=click.IntRange(min=1), help="Answer only the first this many points.")
+@click.option("--output", type=click.Path(path_type=Path, file_okay=False), help="Directory of this run.")
+@click.option(
+    "--character", "character_id", help="The clone whose name and rules to use, when there are several."
+)
+@click.option("--name", help="The clone's name, when there is no clone yet.")
+def replay_run(
+    replay_set: Path,
+    points: str,
+    seed: int,
+    online_memory: bool,
+    limit: int | None,
+    output: Path | None,
+    character_id: str | None,
+    name: str | None,
+):
+    from weclone.harness import config, knowledge
+    from weclone.harness.replay import runner, sets
+
+    args = config.load()
+    found = runner.deployed_characters(args)
+    if character_id is not None:
+        found = [c for c in found if c["id"] == character_id]
+        if not found:
+            raise click.ClickException("没有这个分身。")
+    if len(found) > 1:
+        raise click.ClickException("有多个分身，请用 --character 指定用哪一个的名字和规则。")
+    if found:
+        character = found[0]
+    elif name:
+        character = {"name": name}
+    else:
+        raise click.ClickException("还没有分身，请用 --name 给回放里的分身起个名字。")
+    try:
+        replay_run = runner.Replay(
+            replay_set,
+            points=points,
+            seed=seed,
+            character=character,
+            args=args,
+            output=output,
+            online_memory=online_memory,
+            limit=limit,
+        )
+        result = replay_run.run()
+    except (sets.ReplaySetError, runner.ReplayError, knowledge.LibraryError) as exc:
+        raise click.ClickException(str(exc)) from None
+    cache = replay_run.reply_client
+    click.echo(
+        f"回放完成：{result}（{len(replay_run.records)} 个点，模型请求 {cache.misses} 次，缓存命中 {cache.hits} 次）"
+    )
+
+
+@replay.command("report", help="The scorecard of a replay run that needs no model, written as report.json.")
+@click.argument("run_dir", type=click.Path(path_type=Path, exists=True, file_okay=False))
+def replay_report(run_dir: Path):
+    import json
+
+    from weclone.harness.replay import metrics, sets
+
+    try:
+        found = metrics.report(run_dir)
+    except sets.ReplaySetError as exc:
+        raise click.ClickException(str(exc)) from None
+    text = json.dumps(found, ensure_ascii=False, indent=2)
+    (run_dir / "report.json").write_text(text + "\n", encoding="utf-8")
+    click.echo(text)
+
+
 @cli.command("server", help="Start the WeClone server, optionally with model inference.")
 @click.option("--host", default="127.0.0.1", show_default=True)
 @click.option("--port", type=click.IntRange(1, 65535), default=5175, envvar="API_PORT", show_default=True)

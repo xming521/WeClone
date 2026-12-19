@@ -27,11 +27,13 @@ class Harness:
         clock: Clock | None = None,
         reply_client=None,
         dream_client=None,
+        store=None,
     ):
-        """`reply_client` and `dream_client` replace the model clients built from the settings, for tests."""
+        """`reply_client` and `dream_client` replace the model clients built from the settings, and `store` the
+        business database, as a replay does."""
         self.config_path = Path(config_path or config.settings_path())
         self.args = args or config.load(self.config_path)
-        self.store = HarnessStore(config.data_dir(self.args))
+        self.store = store or HarnessStore(config.data_dir(self.args))
         self.libraries = Libraries(self.store)
         self.clock = clock or SystemClock()
         self.zone = owner_zone(self.args.timezone)

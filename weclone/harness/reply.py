@@ -23,6 +23,8 @@ class Reply:
     # The model client could not be made, as when the settings have no model service.
     unavailable: bool = False
     model: str | None = None
+    # The tool rounds after the prompt: the model's calls and what they returned.
+    rounds: list[dict] = field(default_factory=list)
     usage: dict = field(default_factory=lambda: dict.fromkeys((*USAGE_FIELDS, "cached_tokens", "calls"), 0))
 
     def add_usage(self, usage: dict | None) -> None:
@@ -39,12 +41,11 @@ class Reply:
 def generate(client, messages: list[dict], tools: Tools, *, max_rounds: int, model_config: dict) -> Reply:
     """Asks for the reply, running the tools the model calls for at most `max_rounds` rounds; after that the model
     has to answer. A reply handed to the owner ends once its round of calls has run."""
-    messages = list(messages)
     reply = Reply()
     rounds = 0
     while True:
         request = LLMRequest(
-            messages=messages,
+            messages=[*messages, *reply.rounds],
             max_tokens=None,
             model=model_config.get("model"),
             temperature=model_config.get("temperature"),
@@ -63,10 +64,10 @@ def generate(client, messages: list[dict], tools: Tools, *, max_rounds: int, mod
             return reply
         if response.tool_calls and rounds < max_rounds:
             rounds += 1
-            messages.append(response.message)
+            reply.rounds.append(response.message)
             for call in response.tool_calls:
                 result = tools.run(call["name"], call["arguments"])
-                messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+                reply.rounds.append({"role": "tool", "tool_call_id": call["id"], "content": result})
             if tools.handoff is not None:
                 reply.handoff = tools.handoff
                 return reply

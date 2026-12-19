@@ -74,6 +74,8 @@ class Tools:
         self.budget = budget
         self.handles: dict[str, tuple[str, str]] = {}
         self.calls: list[dict] = []
+        # What each call returned, as (key, text) items: kept for a replay's record, never stored with the run.
+        self.returned: list[list[tuple[str, str]]] = []
         self.handoff: str | None = None
 
     def run(self, name: str, arguments: str) -> str:
@@ -98,7 +100,9 @@ class Tools:
             # Answered as finding nothing, so that the reply goes on.
             logger.exception(f"工具 {name} 出错")
             sections, error = [], f"{type(exc).__name__}: {exc}"
-        result, keys = self.fit(sections)
+        result, kept = self.fit(sections)
+        keys = [key for key, _ in kept if key]
+        self.returned.append(kept)
         self.calls.append(
             {
                 "name": name,
@@ -110,9 +114,9 @@ class Tools:
         )
         return result
 
-    def fit(self, sections: list[tuple[str, str, str]]) -> tuple[str, list[str]]:
+    def fit(self, sections: list[tuple[str, str, str]]) -> tuple[str, list[tuple[str, str]]]:
         """Sections (group, key, text) cut to the budget left: chat text goes first, then other items, then profile
-        facts from the end."""
+        facts from the end. Returns the result and the (key, text) of the sections kept."""
         sections = list(sections)
         for group in DROP_ORDER:
             while sum(len(s[2]) + 1 for s in sections) > self.budget and any(s[0] == group for s in sections):
@@ -122,7 +126,7 @@ class Tools:
             return text.NOTHING_FOUND, []
         result = "\n".join(s[2] for s in sections)
         self.budget -= len(result)
-        return result, [s[1] for s in sections if s[1]]
+        return result, [(s[1], s[2]) for s in sections]
 
     def handle(self, episode: tuple[str, str]) -> str:
         for name, found in self.handles.items():
