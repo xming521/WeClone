@@ -3,7 +3,8 @@
   <img alt="WeClone" src="https://docs.weclone.love/img/banner-light.webp">
 </picture>
 
-<h3 align="center">AI that feels more human. Clones that sound more like you. Assistants that know you better.</h3>
+<h3 align="center">Open-source Infrastructure for AI Twins</h3>
+<p align="center">AI that feels more human. Clones that sound more like you. Assistants that know you better.</p>
 
 <div align="center">
 
@@ -28,7 +29,9 @@
   <a href="https://docs.weclone.love/en/docs/introduce/what-is-weclone" target="_blank"> Documentation </a> 
 </p>
 
-WeClone distills your identity, goals, preferences and current situation from your digital life into a life portrait, organized into domains such as work, family and health, that you can review, trace and share on your own terms. The portrait serves as long-term memory for your personal assistants and will power clones with your personal style.
+**WeClone provides open-source infrastructure for building AI twins.** Use your chat history to fine-tune a language model for your own AI twin, build a life portrait, or analyze your speaking style.
+
+Your life portrait organizes your background, goals, preferences, and recent updates by topic, from work and family to health. You can review each fact, trace it to the original message, and choose what your personal assistants can use as long-term memory.
 
 <a href="https://docs.weclone.love/img/screenshots/atlas-light-en.webp">
   <picture>
