@@ -2,8 +2,8 @@
   <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/banner-dark.webp">
   <img alt="WeClone" src="https://docs.weclone.love/img/banner-light.webp">
 </picture>
-<h3 align="center">让 AI 更有活人感，让分身更像你，让助手更懂你</h3>
-
+<h3 align="center">开源 AI Twin 基础设施</h3>
+<p align="center">让 AI 更有活人感，让分身更像你，让助手更懂你</p>
 
 <div align="center">
 
@@ -27,7 +27,9 @@
   <a href="https://docs.weclone.love/zh/docs/introduce/what-is-weclone" target="_blank"> 项目文档 </a>
 </p>
 
-WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工作、家庭、健康等板块整理成可审核、追溯、授权的人生画像。画像可以作为个人助手的长期记忆，也将驱动具有你个人风格的数字分身。
+**WeClone 为构建数字分身（AI Twin）提供开源基础设施。** 你可以用聊天记录微调大模型，训练自己的数字分身，也可以从中提炼人生画像、分析语言风格。
+
+人生画像按工作、家庭、健康等板块整理你的身份、目标、偏好与近况。你可以逐条审核、追溯原文，并授权个人助手将选定的内容用作长期记忆。
 
 <a href="https://docs.weclone.love/img/screenshots/atlas-light.webp">
   <picture>
