@@ -69,22 +69,30 @@ Encrypted mode does not support distributed training yet.
 
 ## Inference and testing
 
-Chat with the model in a browser, find suitable `temperature` and `top_p` values, and write them back to `infer_args` in `settings.jsonc`:
+Run this command to chat with your local model in a browser. No API key is required.
 
 ```bash
 weclone-cli webchat-demo
 ```
 
-The chat page works only in plaintext mode. In encrypted mode, test with the API below and `test-model`.
+In encrypted mode, enter your WeClone password in the terminal. On the chat page, sign in as `weclone` with the same password. Once you find suitable `temperature` and `top_p` values, save them under `infer_args` in `settings.jsonc`.
 
-Start the OpenAI-compatible API under `/v1`. Callers use the token from the bot access page of the web UI as the API key, see [Chat bots](chatbot.md):
+To run the preset questions, stop the chat demo with Ctrl+C and start the local inference server.
 
 ```bash
 weclone-cli server --inference --port 8005
 ```
 
-Test with common everyday chat questions (no questions asking for personal information). Keep the server above running and run this in another terminal. Results go to `test_result-my.txt`:
+Keep the server running. Run this command in another terminal and enter your WeClone password when prompted.
 
 ```bash
 weclone-cli test-model
 ```
+
+In plaintext mode, results go to `test_result-my.txt`. In encrypted mode, use this command to export a readable copy.
+
+```bash
+weclone-cli decrypt --input test_result-my.txt.enc --output test_result-readable.txt
+```
+
+To connect a bot to the `/v1` API, see [Chat bots](chatbot.md).

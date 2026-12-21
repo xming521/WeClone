@@ -70,22 +70,30 @@ deepspeed --num_gpus=<显卡数量> weclone/train/train_sft.py
 
 ## 推理与测试
 
-在浏览器中试聊，找到合适的 `temperature`、`top_p` 后写回 `settings.jsonc` 的 `infer_args`：
+用下面的命令直接在浏览器中试聊本地模型，无需填写 API Key。
 
 ```bash
 weclone-cli webchat-demo
 ```
 
-试聊页只在明文模式下可用。加密模式下请用下面的接口和 `test-model` 测试。
+加密模式下，先在终端输入 WeClone 共用密码。试聊页的用户名填 `weclone`，密码填同一个共用密码。调好 `temperature` 和 `top_p` 后，可以把它们写回 `settings.jsonc` 的 `infer_args`。
 
-启动 `/v1` 下的 OpenAI 兼容接口，调用时 API Key 填网页「机器人接入」页生成的令牌，见[接入聊天机器人](chatbot.md)：
+要批量测试预设问题，先在终端按 Ctrl+C 停止试聊，再启动本地推理服务。
 
 ```bash
 weclone-cli server --inference --port 8005
 ```
 
-用常见的日常聊天问题测试（不包含询问个人信息的问题）。保持上面的服务运行，另开一个终端执行以下命令，结果写入 `test_result-my.txt`：
+保持服务运行，另开一个终端执行以下命令，按提示输入 WeClone 共用密码。
 
 ```bash
 weclone-cli test-model
 ```
+
+明文模式的结果保存在 `test_result-my.txt`。加密模式下，可以用以下命令导出一份明文结果。
+
+```bash
+weclone-cli decrypt --input test_result-my.txt.enc --output test_result-readable.txt
+```
+
+如果要让聊天机器人调用 `/v1` 接口，见[接入聊天机器人](chatbot.md)。

@@ -46,6 +46,19 @@ def _validate_model_sources(config, base) -> None:
                     _encrypted_personal_source(model_path)
 
 
+def inference_runtime():
+    """Prepare the local model for an authenticated server request or CLI session."""
+    base = load_base_config()
+    config = create_config_by_arg_type("api_service", base).model_dump(mode="json")
+    _validate_model_sources(config, base)
+    return secure.sensitive_runtime(
+        config,
+        dataset_keys=(),
+        model_keys=("model_name_or_path", "adapter_name_or_path"),
+        output_keys=(),
+    )
+
+
 class LazyInferenceModel:
     def __init__(self):
         self._model = None
@@ -64,20 +77,10 @@ class LazyInferenceModel:
     def _load(self):
         from llamafactory.chat import ChatModel
 
-        base = load_base_config()
-        config = create_config_by_arg_type("api_service", base).model_dump(mode="json")
-        _validate_model_sources(config, base)
         generation = secure.get_generation() if secure.is_encrypted_mode() else None
         runtime = ExitStack()
         try:
-            config = runtime.enter_context(
-                secure.sensitive_runtime(
-                    config,
-                    dataset_keys=(),
-                    model_keys=("model_name_or_path", "adapter_name_or_path"),
-                    output_keys=(),
-                )
-            )
+            config = runtime.enter_context(inference_runtime())
             self._model = ChatModel(config)
             if generation is not None and secure.get_generation() != generation:
                 raise secure.SecurityError("模型加载期间密码已重置，请重新生成个人模型。")
