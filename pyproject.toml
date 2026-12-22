@@ -40,6 +40,9 @@ config_version = "1.0.1"
 [dependency-groups]
 main = [
   "llamafactory==0.9.4",
+  # For webchat-demo. llamafactory also accepts older gradio releases, which have no upper bound on starlette: installers
+  # pair those with starlette 1.x, where every page load fails.
+  "gradio==5.50.0",
   "vllm==0.10.0; platform_system == 'Linux'",
   "torch==2.7.1+cu126; platform_system == 'Linux' or platform_system == 'Windows'",
   "torchvision==0.22.1+cu126; platform_system == 'Linux' or platform_system == 'Windows'",
