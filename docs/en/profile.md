@@ -71,6 +71,7 @@ Open http://127.0.0.1:5175 and sign in with the shared password (see [Security](
 | Portrait summary (`#/summary`) | Generate and approve a summary per domain and privacy level, and copy them for a personal assistant |
 | Assistants (`#/assistant`) | Choose the level and domains assistants can read, and generate their token |
 | Bots (`#/bots`) | Generate the token chat bots call the clone with. See [Chat bots](chatbot.md) |
+| AI clone (`#/clone`) | Create and try your AI clone, and manage contacts, rules and waiting replies. See [AI clone](clone.md) |
 | Build portrait (`#/build`) | Check the setup, add or delete chat sources, build or update the portrait and follow its progress. Switch versions under Settings → Portrait versions |
 
 Every fact except rejected ones is used for portrait summaries, assistants and the clone, including facts still pending review. A fact you edit or add counts as adopted once saved.

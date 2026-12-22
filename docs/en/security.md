@@ -6,6 +6,7 @@
 
 - Building the life portrait: during extraction, organization and summaries, chat content is sent to the model service you configured (Codex or an API). WeClone tells you and asks you to confirm before it starts. Model answers are cached locally, so content already extracted is not sent again.
 - Assistant access: the entries an assistant reads go to the model service behind it. At the **All** level this includes private and sensitive entries.
+- AI clone: when replying, portrait entries relevant to the current contact and your chat messages with them are sent to the model service you configured (an API or Codex). A contact's **Relationship** limits the portrait entries the clone can see and mention, while your chat messages with that contact are not limited by privacy level. During the nightly tidy-up, the day's new chats are also sent to the configured API model service.
 - Fine-tuned clone: training and inference run on your machine. When building training data with online LLM cleaning (`online_llm_clear`) or image-to-text (`vision_api`) turned on, the matching content is sent to the configured API.
 
 ## Storage modes
