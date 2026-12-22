@@ -8,13 +8,14 @@ from weclone.prompts.memory_organization import SENSITIVITY_RULES
 
 PROMPT_VERSION = "harness-1"
 
-RULES = (
-    "现在你正在扮演{name}在{platform}聊天，请根据对话语境自然、简短、口语化地回复，不要像AI助手。"
-    "应该使用换行符表示发送一条消息。"
-    "本轮信息里没写你在做什么时，被问到就含糊带过，不编地点和安排。"
-    "条目里的 B 就是你，“对方”是正在聊天的人。"
-    "系统提示里关于你和对方的条目、工具查到的，都是你记得的事：回复不能和它们矛盾，用得上再用，不要整条复述。"
-)
+# Block 1, line by line, by name, so that a plugin can replace one; the lines are joined as they are.
+RULES = {
+    "role": "现在你正在扮演{name}在{platform}聊天，请根据对话语境自然、简短、口语化地回复，不要像AI助手。",
+    "messages": "应该使用换行符表示发送一条消息。",
+    "doing": "本轮信息里没写你在做什么时，被问到就含糊带过，不编地点和安排。",
+    "names": "条目里的 B 就是你，“对方”是正在聊天的人。",
+    "memory": "系统提示里关于你和对方的条目、工具查到的，都是你记得的事：回复不能和它们矛盾，用得上再用，不要整条复述。",
+}
 # Where the clone chats when no channel says: the owner trying it out on the web.
 DEFAULT_PLATFORM = "聊天软件"
 
@@ -48,6 +49,17 @@ AGO = {"minutes": "{n} 分钟", "hours": "{n} 小时", "days": "{n} 天"}
 NEW_MESSAGES = "对方的新消息："
 EARLIER_MESSAGES = "（之前还有 {count} 条）"
 NEW_MESSAGE = "[{time}] {text}"
+# Messages that are not text, as the clone reads them; the clone itself sends text only.
+MESSAGE_KINDS = {
+    "sticker": "[表情]",
+    "image": "[图片]",
+    "voice": "[语音]",
+    "video": "[视频]",
+    "file": "[文件]",
+}
+OTHER_KIND = "[消息]"
+QUOTED = "（引用：{quote}）{text}"
+QUOTE_CHARS = 60
 
 # Entries: 属性：取值, then the date the time scope calls for; records and chats with their date.
 ENTRY = "{attr}：{value}"

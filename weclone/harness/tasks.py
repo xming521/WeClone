@@ -90,10 +90,10 @@ class BodyClock:
             due = db.execute(
                 "SELECT s.user_id, MAX(COALESCE(m.sent_at, m.created_at)) AS latest FROM user_character_states s "
                 "JOIN messages m ON m.user_id = s.user_id AND m.character_id = s.character_id "
-                "AND m.status IN (?, ?) WHERE s.character_id=? AND (s.last_dream_at IS NULL OR s.last_dream_at<?) "
+                f"AND m.status IN {history.SAID} WHERE s.character_id=? AND (s.last_dream_at IS NULL OR s.last_dream_at<?) "
                 "GROUP BY s.user_id HAVING MAX(CASE WHEN COALESCE(m.sent_at, m.created_at) < ? "
                 "AND COALESCE(m.sent_at, m.created_at) >= COALESCE(s.last_dream_at, '') THEN 1 ELSE 0 END) = 1",
-                (*history.SAID, self.character_id, iso(last), iso(last)),
+                (self.character_id, iso(last), iso(last)),
             ).fetchall()
         wakes = [upcoming]
         for row in due:

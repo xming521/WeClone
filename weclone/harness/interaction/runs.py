@@ -1,0 +1,838 @@
+"""Runs: what a channel's contacts send, turned into the clone's replies at the owner's pace.
+
+A run (reply_runs) answers everything the contact said that no reply has answered yet:
+
+    waiting           the contact may still be typing; each new message redraws when the run starts and replies
+    generating        the reply model is writing it
+    pending_approval  for the owner: a draft of a pair in draft mode, a reply that repeats the rules, or one handed
+                      to the owner, which pauses the pair until handled
+    scheduled         its messages are planned, each with the time it is due
+    sending           one of them is out and its ack awaited
+    done, cancelled, failed
+
+Under the `im` strategy a run starts once the contact has been quiet for the wait threshold and the first delay drawn
+from the owner's rhythm, less the time a reply takes to write, has come. A message before anything of it went out
+cancels it, and a new run is planned with everything said so far; after a few such regenerations the wait is the
+contact's own longest pause between messages, nine times in ten. A message after some of it went out cancels the
+rest. Under `immediate` (a channel that cannot push, or the owner's web user) a run starts at once, with no delay
+between its messages, or after the pair's run still going, with everything that came during that one.
+
+Gates no model is asked about: a pair in `off` mode is not answered, a pair with a reply handed to the owner waits for
+the owner, and a pair that started as many runs within the last hour as the owner ever answered one contact in a
+clock hour (times a margin) gets no more that hour. Messages a gate stops are stored all the same. The mode and the
+pause are looked at when a message comes and again when its run starts, the mode once more as each message goes out,
+since the owner may change it meanwhile. The owner's web user passes every gate.
+
+Everything is in the business database and read again each time, so what is due is found by asking (`due`), a server
+that stopped carries on when it starts, and the loop that drives it (loop.py) keeps nothing of its own. Something more
+than EXPIRY_SECONDS late, after a restart or while a channel was away, is dropped instead.
+"""
+
+import json
+import sqlite3
+import threading
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from loguru import logger
+
+from weclone.data.agent.chat_snapshot import SESSION_GAP_SECONDS
+from weclone.harness import characters, history, reply
+from weclone.harness.channels import registry
+from weclone.harness.channels.hub import Hub
+from weclone.harness.chat import ChatService, Made, insert_message, pair
+from weclone.harness.clock import iso, parse
+from weclone.harness.db import dumps, new_id, row_dict
+from weclone.harness.interaction.timing import GENERATION_SECONDS, TIMED_RUNS, Rhythm
+from weclone.server.errors import ApiError
+
+# What is this late, after a restart or a channel's absence, is dropped: the most a first reply ever waits.
+EXPIRY_SECONDS = SESSION_GAP_SECONDS
+HOUR = timedelta(hours=1)
+OPEN = ("waiting", "generating", "scheduled", "sending")
+BUSY = ("generating", "scheduled", "sending")
+# A message of a run that went out, or may have.
+OUT = ("sending", "sent", "unknown")
+TEXT_CHARS = 4000
+
+
+@dataclass
+class Event:
+    """A contact's message as an adapter sends it up."""
+
+    user: str
+    text: str
+    kind: str = "text"
+    message_id: str | None = None
+    name: str | None = None
+    reply_address: str | None = None
+    quote: str | None = None
+
+    @classmethod
+    def parse(cls, frame: dict) -> "Event":
+        """ValueError when the frame is not a usable event."""
+
+        def field(name: str, limit: int) -> str | None:
+            value = frame.get(name)
+            if value is None or value == "":
+                return None
+            if isinstance(value, bool) or not isinstance(value, (str, int)):
+                raise ValueError(f"{name} must be a string")
+            value = str(value)
+            if len(value) > limit:
+                raise ValueError(f"{name} is too long")
+            return value
+
+        user = field("user_id", 200)
+        if user is None:
+            raise ValueError("user_id is required")
+        kind = field("kind", 20) or "text"
+        text = field("text", TEXT_CHARS) or ""
+        if kind in ("text", "quote") and not text.strip():
+            raise ValueError("A text message needs text")
+        name = field("user_name", 200)
+        return cls(
+            user=user,
+            text=text,
+            kind=kind,
+            message_id=field("message_id", 200),
+            name=name.strip()[:40] or None if name else None,
+            reply_address=field("reply_address", 1000),
+            quote=field("quote", TEXT_CHARS) if kind == "quote" else None,
+        )
+
+
+@dataclass
+class Due:
+    runs: list[str]
+    messages: list[str]
+    wake: datetime | None
+
+
+class Interaction:
+    def __init__(self, harness, service: ChatService | None = None, hub: Hub | None = None):
+        self.harness = harness
+        self.service = service or ChatService(harness)
+        self.hub = hub or Hub()
+        # Runs and messages the loop is working on, so that it takes each once.
+        self._busy: set[str] = set()
+        self._busy_lock = threading.Lock()
+        self.waker = None
+
+    def poke(self) -> None:
+        """Wakes the loop to look again, from any thread."""
+        if self.waker is not None:
+            self.waker()
+
+    def claim(self, item: str) -> bool:
+        with self._busy_lock:
+            if item in self._busy:
+                return False
+            self._busy.add(item)
+            return True
+
+    def release(self, item: str) -> None:
+        with self._busy_lock:
+            self._busy.discard(item)
+
+    # What the owner's rhythm says.
+
+    def rhythm(self, db: sqlite3.Connection, character_id: str) -> Rhythm:
+        return Rhythm.of(self.harness.libraries.active(db, character_id))
+
+    def generation_seconds(self, db: sqlite3.Connection, character_id: str) -> float:
+        """How long a reply takes to write: the average of the clone's latest ones."""
+        rows = db.execute(
+            "SELECT generation_started_at, generation_finished_at FROM reply_runs WHERE character_id=? "
+            "AND generation_finished_at IS NOT NULL AND error_code IS NULL "
+            "ORDER BY generation_started_at DESC LIMIT ?",
+            (character_id, TIMED_RUNS),
+        ).fetchall()
+        times = [(parse(r[1]) - parse(r[0])).total_seconds() for r in rows]
+        return sum(times) / len(times) if times else GENERATION_SECONDS
+
+    def strategy(self, db: sqlite3.Connection, channel_id: str | None) -> str:
+        """The run's channel's strategy; the owner's web user is answered at once."""
+        channel = registry.get(db, channel_id) if channel_id else None
+        if channel is None:
+            return "immediate"
+        return registry.strategy(channel, self.harness.args.interaction.strategy)
+
+    # Runs.
+
+    @staticmethod
+    def run(db: sqlite3.Connection, run_id: str) -> dict | None:
+        return row_dict(db.execute("SELECT * FROM reply_runs WHERE id=?", (run_id,)).fetchone())
+
+    @staticmethod
+    def paused(db: sqlite3.Connection, user_id: str, character_id: str) -> bool:
+        """Whether a reply the clone handed to the owner still waits for them."""
+        return bool(
+            db.execute(
+                "SELECT 1 FROM reply_runs WHERE user_id=? AND character_id=? AND status='pending_approval' "
+                "AND decision='hand_to_owner'",
+                (user_id, character_id),
+            ).fetchone()
+        )
+
+    @staticmethod
+    def owner_spoke_at(db: sqlite3.Connection, user_id: str, character_id: str) -> str | None:
+        """When the clone or the owner last said something to the contact."""
+        return db.execute(
+            "SELECT MAX(COALESCE(sent_at, created_at)) FROM messages WHERE user_id=? AND character_id=? "
+            f"AND author!='contact' AND status IN {history.SAID}",
+            (user_id, character_id),
+        ).fetchone()[0]
+
+    @staticmethod
+    def pending_ids(db: sqlite3.Connection, user_id: str, character_id: str) -> list[str]:
+        """The contact's messages not answered yet."""
+        return [
+            row["id"]
+            for row in db.execute(
+                "SELECT id FROM messages WHERE user_id=? AND character_id=? AND author='contact' "
+                "AND status='received' AND sequence_no>? ORDER BY sequence_no",
+                (user_id, character_id, history.answered_upto(db, user_id, character_id)),
+            )
+        ]
+
+    def new_run(
+        self,
+        db: sqlite3.Connection,
+        user_id: str,
+        character_id: str,
+        channel_id: str | None,
+        now: str,
+        *,
+        regenerations: int,
+    ) -> dict:
+        run_id = new_id()
+        state = characters.state(db, user_id, character_id, now)
+        db.execute(
+            "INSERT INTO reply_runs (id, user_id, character_id, channel_id, trigger, inbound_version, status, "
+            "regenerations, created_at, updated_at) VALUES (?, ?, ?, ?, 'inbound', ?, 'waiting', ?, ?, ?)",
+            (run_id, user_id, character_id, channel_id, state["inbound_version"], regenerations, now, now),
+        )
+        return self.run(db, run_id)
+
+    def plan(self, db: sqlite3.Connection, run: dict, now: str, *, chatting: bool | None = None) -> None:
+        """Sets when the run starts and when its first message is due, from `now`, the contact's last message or
+        the owner's word to go again: the first delay is drawn as while chatting when the clone or the owner spoke
+        within an episode gap before, else as a cold start."""
+        args = self.harness.args.interaction
+        strategy = self.strategy(db, run["channel_id"])
+        rhythm = self.rhythm(db, run["character_id"])
+        at = parse(now)
+        if strategy == "immediate" or args.latency == "fast":
+            delay = 0.0
+        else:
+            if chatting is None:
+                spoke = self.owner_spoke_at(db, run["user_id"], run["character_id"])
+                chatting = spoke is not None and (at - parse(spoke)).total_seconds() <= SESSION_GAP_SECONDS
+            delay = rhythm.first_delay(chatting, self.harness.random)
+        if strategy == "immediate":
+            wait = 0.0
+        elif run["regenerations"] < args.max_regenerations:
+            wait = args.wait_seconds
+        else:
+            wait = rhythm.contact_gap_p90()
+        reply_at = at + timedelta(seconds=delay)
+        start = max(
+            at + timedelta(seconds=wait),
+            reply_at - timedelta(seconds=self.generation_seconds(db, run["character_id"])),
+        )
+        state = characters.state(db, run["user_id"], run["character_id"], now)
+        db.execute(
+            "UPDATE reply_runs SET input_message_ids=?, inbound_version=?, delay_ms=?, reply_at=?, start_after=?, "
+            "updated_at=? WHERE id=?",
+            (
+                dumps(self.pending_ids(db, run["user_id"], run["character_id"])),
+                state["inbound_version"],
+                round(delay * 1000),
+                iso(reply_at),
+                iso(start),
+                now,
+                run["id"],
+            ),
+        )
+
+    def cancel(self, db: sqlite3.Connection, run: dict, reason: str, now: str) -> bool:
+        """Drops what has not gone out of the run; whether some of it had. Said is said: that run is done, once the
+        message still out is acked."""
+        db.execute(
+            "UPDATE messages SET status='cancelled' WHERE run_id=? AND status IN ('planned', 'pending_approval')",
+            (run["id"],),
+        )
+        out = {
+            row["status"]
+            for row in db.execute(
+                f"SELECT DISTINCT status FROM messages WHERE run_id=? AND status IN ({','.join('?' * len(OUT))})",
+                (run["id"], *OUT),
+            )
+        }
+        status = "sending" if "sending" in out else "done" if out else "cancelled"
+        db.execute(
+            "UPDATE reply_runs SET status=?, cancel_reason=?, updated_at=? WHERE id=?",
+            (status, reason, now, run["id"]),
+        )
+        return bool(out)
+
+    def settle(self, db: sqlite3.Connection, run_id: str, now: str) -> None:
+        """A run whose messages are all through is done; failed when none went out and one failed; cancelled when
+        none went out at all."""
+        run = self.run(db, run_id)
+        if run is None or run["status"] not in ("scheduled", "sending"):
+            return
+        counts = dict(
+            db.execute(
+                "SELECT status, COUNT(*) FROM messages WHERE run_id=? GROUP BY status", (run_id,)
+            ).fetchall()
+        )
+        if counts.get("planned") or counts.get("sending"):
+            if run["status"] == "sending" and not counts.get("sending"):
+                db.execute("UPDATE reply_runs SET status='scheduled', updated_at=? WHERE id=?", (now, run_id))
+            return
+        if any(counts.get(s) for s in ("sent", "unknown")):
+            status, error = "done", None
+        elif counts.get("failed"):
+            status, error = "failed", "send_failed"
+        else:
+            status, error = "cancelled", None
+        db.execute(
+            "UPDATE reply_runs SET status=?, error_code=COALESCE(?, error_code), "
+            "cancel_reason=CASE WHEN ?='cancelled' THEN COALESCE(cancel_reason, 'expired') ELSE cancel_reason END, "
+            "updated_at=? WHERE id=?",
+            (status, error, status, now, run_id),
+        )
+
+    def admit(
+        self, db: sqlite3.Connection, channel: dict, user_id: str, character_id: str, now: str
+    ) -> str | None:
+        """The run that answers the message just stored, planned again or new; None when a gate stops it."""
+        state = characters.state(db, user_id, character_id, now)
+        if state["reply_mode"] == "off" or self.paused(db, user_id, character_id):
+            return None
+        strategy = registry.strategy(channel, self.harness.args.interaction.strategy)
+        regenerations = 0
+        # A draft still waiting is out of date now: made again with this message.
+        for draft in db.execute(
+            "SELECT * FROM reply_runs WHERE user_id=? AND character_id=? AND status='pending_approval'",
+            (user_id, character_id),
+        ).fetchall():
+            if not self.cancel(db, dict(draft), "stale", now):
+                regenerations = max(regenerations, draft["regenerations"] + 1)
+        active = row_dict(
+            db.execute(
+                f"SELECT * FROM reply_runs WHERE user_id=? AND character_id=? AND status IN "
+                f"({','.join('?' * len(OPEN))}) ORDER BY created_at DESC LIMIT 1",
+                (user_id, character_id, *OPEN),
+            ).fetchone()
+        )
+        if active is not None and active["status"] == "waiting":
+            self.plan(db, active, now)
+            return active["id"]
+        if active is not None and strategy == "im":
+            if not self.cancel(db, active, "new_message", now):
+                regenerations = max(regenerations, active["regenerations"] + 1)
+        run = self.new_run(db, user_id, character_id, channel["id"], now, regenerations=regenerations)
+        self.plan(db, run, now)
+        return run["id"]
+
+    # A channel's messages coming in.
+
+    def hello(self, channel_id: str, platform: str, can_push: bool) -> dict | None:
+        with self.harness.store.connect() as db:
+            return registry.update(
+                db, channel_id, {"platform": platform, "can_push": int(can_push)}, self.harness.now_iso()
+            )
+
+    def disable(self, channel_id: str) -> None:
+        """Stops a channel: its token no longer connects, and what has not gone out through it, drafts included, is
+        dropped. Its chats stay."""
+        with self.harness.store.connect() as db:
+            now = self.harness.now_iso()
+            registry.disable(db, channel_id, now)
+            unfinished = (*OPEN, "pending_approval")
+            for run in db.execute(
+                f"SELECT * FROM reply_runs WHERE channel_id=? AND status IN ({','.join('?' * len(unfinished))})",
+                (channel_id, *unfinished),
+            ).fetchall():
+                self.cancel(db, dict(run), "channel_gone", now)
+        self.hub.drop(channel_id)
+        self.poke()
+
+    def user_of(self, db: sqlite3.Connection, channel: dict, event: Event, now: str) -> dict:
+        """The user the platform account is, made the first time it writes."""
+        external = registry.external_id(channel["platform"], event.user)
+        row = db.execute("SELECT * FROM users WHERE external_id=?", (external,)).fetchone()
+        if row is None:
+            return characters.create_user(db, now, nickname=event.name, external_id=external)
+        if event.name and row["nickname"] != event.name:
+            db.execute("UPDATE users SET nickname=?, updated_at=? WHERE id=?", (event.name, now, row["id"]))
+        return dict(row)
+
+    def receive(self, channel_id: str, event: Event) -> dict | None:
+        """Stores a contact's message once, however often it is sent up, and plans the run that answers it. None
+        when the channel is gone or has not said hello."""
+        with self.harness.store.connect() as db:
+            now = self.harness.now_iso()
+            channel = registry.get(db, channel_id)
+            if channel is None or not channel["platform"]:
+                return None
+            if event.message_id is not None:
+                found = db.execute(
+                    "SELECT id FROM messages WHERE channel_id=? AND platform_message_id=?",
+                    (channel_id, event.message_id),
+                ).fetchone()
+                if found is not None:
+                    return {"message_id": found["id"], "duplicate": True, "run_id": None}
+            user = self.user_of(db, channel, event, now)
+            characters.state(db, user["id"], channel["character_id"], now)
+            message = insert_message(
+                db,
+                user_id=user["id"],
+                character_id=channel["character_id"],
+                author="contact",
+                content=event.text,
+                status="received",
+                now=now,
+                channel_id=channel_id,
+                kind=event.kind,
+                platform_message_id=event.message_id,
+                reply_address=event.reply_address,
+                metadata={"quote": event.quote} if event.quote else None,
+            )
+            run_id = self.admit(db, channel, user["id"], channel["character_id"], now)
+        self.poke()
+        return {"message_id": message["id"], "duplicate": False, "run_id": run_id}
+
+    # What the loop does.
+
+    def due(self) -> Due:
+        """The runs to start and the messages to send now, and when something is next due. A run waits for the
+        pair's run still going; a message waits for the one before it in its run, and for its channel."""
+        with self.harness.store.connect(write=False) as db:
+            now = self.harness.now_iso()
+            runs = [
+                row["id"]
+                for row in db.execute(
+                    "SELECT r.id FROM reply_runs r WHERE r.status='waiting' AND r.start_after<=? AND NOT EXISTS "
+                    "(SELECT 1 FROM reply_runs o WHERE o.user_id=r.user_id AND o.character_id=r.character_id "
+                    f"AND o.status IN ({','.join('?' * len(BUSY))})) ORDER BY r.start_after",
+                    (now, *BUSY),
+                )
+            ]
+            messages = [
+                row["id"]
+                for row in db.execute(
+                    "SELECT m.id, m.channel_id FROM messages m WHERE m.status='planned' AND m.due_at<=? "
+                    "AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.run_id=m.run_id AND (o.status='sending' "
+                    "OR (o.status='planned' AND o.sequence_no<m.sequence_no))) ORDER BY m.due_at",
+                    (now,),
+                )
+                if row["channel_id"] is None or self.hub.connected(row["channel_id"])
+            ]
+            later = db.execute(
+                "SELECT MIN(t) FROM (SELECT MIN(start_after) AS t FROM reply_runs WHERE status='waiting' "
+                "AND start_after>? UNION ALL SELECT MIN(due_at) FROM messages WHERE status='planned' AND due_at>?)",
+                (now, now),
+            ).fetchone()[0]
+        return Due(runs, messages, parse(later) if later else None)
+
+    def stopped(self, db: sqlite3.Connection, run: dict, now: str) -> str | None:
+        """The gate that stops a run about to start, if one does."""
+        user_id, character_id = run["user_id"], run["character_id"]
+        if characters.state(db, user_id, character_id, now)["reply_mode"] == "off":
+            return "reply_off"
+        if self.paused(db, user_id, character_id):
+            return "paused"
+        cap = self.rhythm(db, character_id).hourly_cap(self.harness.args.interaction.hourly_runs_factor)
+        started = db.execute(
+            "SELECT COUNT(*) FROM reply_runs WHERE user_id=? AND character_id=? AND generation_started_at>=?",
+            (user_id, character_id, iso(parse(now) - HOUR)),
+        ).fetchone()[0]
+        if started >= cap:
+            logger.warning(f"一个联系人这一小时的回复已到上限 {cap} 次，先不回")
+            return "hourly_cap"
+        return None
+
+    def start(self, run_id: str):
+        """Operation 1 of a run: its gates, then the conversation it answers. None when it is not to go on."""
+        harness = self.harness
+        with harness.store.connect() as db:
+            now = harness.now_iso()
+            run = self.run(db, run_id)
+            if run is None or run["status"] != "waiting":
+                return None
+            if parse(run["start_after"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
+                self.cancel(db, run, "expired", now)
+                return None
+            user_id, character_id = run["user_id"], run["character_id"]
+            stopped = self.stopped(db, run, now) if run["channel_id"] is not None else None
+            if stopped is not None:
+                self.cancel(db, run, stopped, now)
+                return None
+            db.execute(
+                "UPDATE reply_runs SET status='generating', generation_started_at=?, updated_at=? WHERE id=?",
+                (now, now, run_id),
+            )
+            character, user = pair(db, character_id, user_id)
+            conversation = self.service.load(db, character, user, now)
+            channel = registry.get(db, run["channel_id"]) if run["channel_id"] else None
+        return conversation, (channel["platform"] if channel else None)
+
+    def generate(self, run_id: str) -> None:
+        """Makes a run's reply, one pair's runs one at a time, and stores it. A run that breaks down on the way is
+        failed, so that the pair's next one does not wait for it."""
+        harness = self.harness
+        with harness.store.connect(write=False) as db:
+            run = self.run(db, run_id)
+        if run is None or run["status"] != "waiting":
+            return
+        with harness.pair_lock(run["user_id"], run["character_id"]):
+            try:
+                started = self.start(run_id)
+                if started is None:
+                    return
+                conversation, platform = started
+                if not conversation.pending():
+                    with harness.store.connect() as db:
+                        self.cancel(db, run, "nothing_to_answer", harness.now_iso())
+                    return
+                made = self.service.make(
+                    conversation, platform=platform, cancelled=lambda: self.cancelled(run_id)
+                )
+                self.store(run_id, made)
+            except Exception:
+                with harness.store.connect() as db:
+                    db.execute(
+                        "UPDATE reply_runs SET status='failed', error_code='generation_failed', updated_at=? "
+                        "WHERE id=? AND status IN ('waiting', 'generating')",
+                        (harness.now_iso(), run_id),
+                    )
+                raise
+        self.poke()
+
+    @staticmethod
+    def mode(db: sqlite3.Connection, run: dict, now: str) -> str:
+        """The reply mode a run's messages go out under: the pair's, or auto for the owner's web user, who is the
+        owner trying the clone."""
+        if run["channel_id"] is None:
+            return "auto"
+        return characters.state(db, run["user_id"], run["character_id"], now)["reply_mode"]
+
+    def cancelled(self, run_id: str) -> bool:
+        """Whether the run stopped generating meanwhile, as when the contact wrote again."""
+        with self.harness.store.connect(write=False) as db:
+            run = self.run(db, run_id)
+        return run is None or run["status"] != "generating"
+
+    def times(self, db: sqlite3.Connection, run: dict, lines: list[str], first: datetime) -> list[str]:
+        """Due times of a run's messages: the first at `first`, each next one a gap drawn by its length later,
+        none for a run answered at once or under the fast latency."""
+        fast = (
+            self.strategy(db, run["channel_id"]) == "immediate"
+            or self.harness.args.interaction.latency == "fast"
+        )
+        rhythm = self.rhythm(db, run["character_id"])
+        found, at = [], first
+        for index, line in enumerate(lines):
+            if index and not fast:
+                at += timedelta(seconds=rhythm.gap(line, self.harness.random))
+            found.append(iso(at))
+        return found
+
+    def store(self, run_id: str, made: Made) -> None:
+        """Operation 2: the run with what it made, and its messages, planned or waiting for the owner. A run
+        cancelled while it was written keeps what it made, for the record, and sends nothing."""
+        harness = self.harness
+        with harness.store.connect() as db:
+            now = harness.now_iso()
+            run = self.run(db, run_id)
+            columns = {**made.columns(now), "regenerations": run["regenerations"] + made.regenerations}
+            if run["status"] == "generating":
+                mode = self.mode(db, run, now)
+                review, cancel = made.review, None
+                if made.decision is None:
+                    status = "failed"
+                elif review is not None:
+                    status = "pending_approval"
+                elif mode == "draft":
+                    status, review = "pending_approval", "draft"
+                elif mode == "off":
+                    status, cancel = "cancelled", "reply_off"
+                else:
+                    status = "scheduled"
+                columns.update(status=status, review_reason=review, cancel_reason=cancel)
+            assignments = ", ".join(f"{key}=?" for key in columns)
+            db.execute(
+                f"UPDATE reply_runs SET {assignments}, updated_at=? WHERE id=?",
+                (*columns.values(), now, run_id),
+            )
+            if run["status"] != "generating" or made.decision != "reply" or columns["status"] == "cancelled":
+                return
+            due = [None] * len(made.lines)
+            if columns["status"] == "scheduled":
+                due = self.times(db, run, made.lines, max(parse(run["reply_at"]), parse(now)))
+            for line, at in zip(made.lines, due):
+                insert_message(
+                    db,
+                    user_id=run["user_id"],
+                    character_id=run["character_id"],
+                    author="clone",
+                    content=line,
+                    status="planned" if at else "pending_approval",
+                    now=now,
+                    run_id=run_id,
+                    channel_id=run["channel_id"],
+                    due_at=at,
+                    model_name=made.result.model,
+                )
+
+    def take(self, message_id: str) -> dict | None:
+        """A due message, marked sending, as the send frame for its channel; None when it is not to go out now.
+        A message of the owner's web user has nowhere to go: it is sent once due. One too late is dropped. When the
+        owner has turned the pair's replies off since it was written, what is left of its run is dropped, and when
+        they have switched to drafts, it becomes one; what the owner approved goes out all the same."""
+        harness = self.harness
+        with harness.store.connect() as db:
+            now = harness.now_iso()
+            message = db.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone()
+            if message is None or message["status"] != "planned":
+                return None
+            run = self.run(db, message["run_id"])
+            if parse(message["due_at"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
+                db.execute("UPDATE messages SET status='cancelled' WHERE id=?", (message_id,))
+                db.execute(
+                    "UPDATE reply_runs SET cancel_reason=COALESCE(cancel_reason, 'expired'), updated_at=? WHERE id=?",
+                    (now, run["id"]),
+                )
+                self.settle(db, run["id"], now)
+                return None
+            if message["channel_id"] is None:
+                db.execute("UPDATE messages SET status='sent', sent_at=? WHERE id=?", (now, message_id))
+                self.settle(db, run["id"], now)
+                return None
+            mode = self.mode(db, run, now) if run["review_reason"] is None else "auto"
+            if mode == "off":
+                self.cancel(db, run, "reply_off", now)
+                return None
+            if mode == "draft":
+                db.execute(
+                    "UPDATE messages SET status='pending_approval', due_at=NULL WHERE run_id=? AND status='planned'",
+                    (run["id"],),
+                )
+                db.execute(
+                    "UPDATE reply_runs SET status='pending_approval', review_reason='draft', updated_at=? WHERE id=?",
+                    (now, run["id"]),
+                )
+                return None
+            channel = registry.get(db, message["channel_id"])
+            if channel is None or not self.hub.connected(channel["id"]):
+                return None
+            found = db.execute(
+                "SELECT reply_address FROM messages WHERE user_id=? AND character_id=? AND channel_id=? "
+                "AND author='contact' AND reply_address IS NOT NULL ORDER BY sequence_no DESC LIMIT 1",
+                (message["user_id"], message["character_id"], channel["id"]),
+            ).fetchone()
+            address = found["reply_address"] if found else None
+            frame = {"type": "send", "id": message_id, "reply_address": address, "text": message["content"]}
+            if registry.strategy(channel, harness.args.interaction.strategy) == "immediate":
+                ids = json.loads(run["input_message_ids"] or "[]")
+                answered = db.execute(
+                    f"SELECT platform_message_id FROM messages WHERE id IN ({','.join('?' * len(ids))}) "
+                    "AND platform_message_id IS NOT NULL ORDER BY sequence_no DESC LIMIT 1",
+                    ids,
+                ).fetchone()
+                frame["in_reply_to"] = answered[0] if answered else None
+            db.execute(
+                "UPDATE messages SET status='sending', reply_address=?, sent_at=? WHERE id=?",
+                (address, now, message_id),
+            )
+            db.execute(
+                "UPDATE reply_runs SET status='sending', updated_at=? WHERE id=? AND status='scheduled'",
+                (now, run["id"]),
+            )
+        return {**frame, "channel_id": channel["id"]}
+
+    def delivered(self, message_id: str, ack: dict | None) -> None:
+        """A sent message's ack: sent, failed, or unknown when none came."""
+        harness = self.harness
+        with harness.store.connect() as db:
+            now = harness.now_iso()
+            message = db.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone()
+            if message is None or message["status"] != "sending":
+                return
+            if ack is None:
+                db.execute("UPDATE messages SET status='unknown' WHERE id=?", (message_id,))
+            elif ack.get("ok"):
+                platform_id = ack.get("message_id")
+                platform_id = (
+                    str(platform_id) if isinstance(platform_id, (str, int)) and platform_id != "" else None
+                )
+                if (
+                    platform_id is not None
+                    and db.execute(
+                        "SELECT 1 FROM messages WHERE channel_id=? AND platform_message_id=?",
+                        (message["channel_id"], platform_id),
+                    ).fetchone()
+                ):
+                    platform_id = None
+                db.execute(
+                    "UPDATE messages SET status='sent', sent_at=?, platform_message_id=? WHERE id=?",
+                    (now, platform_id, message_id),
+                )
+            else:
+                error = ack.get("error")
+                metadata = {
+                    **json.loads(message["metadata"] or "{}"),
+                    "error": str(error)[:200] if error else None,
+                }
+                db.execute(
+                    "UPDATE messages SET status='failed', metadata=? WHERE id=?",
+                    (dumps(metadata), message_id),
+                )
+            self.settle(db, message["run_id"], now)
+        self.poke()
+
+    def recover(self) -> None:
+        """Run as the server starts: a message that was out has an unknown fate and is not sent again, and a run
+        that was being written is written again, unless it is by now too late."""
+        with self.harness.store.connect() as db:
+            now = self.harness.now_iso()
+            db.execute("UPDATE messages SET status='unknown' WHERE status='sending'")
+            db.execute(
+                "UPDATE reply_runs SET status='waiting', updated_at=? WHERE status='generating'", (now,)
+            )
+            for row in db.execute("SELECT id FROM reply_runs WHERE status='sending'").fetchall():
+                self.settle(db, row["id"], now)
+
+    # The owner's drafts.
+
+    def drafts(self, character_id: str) -> list[dict]:
+        """The replies waiting for the owner, newest first, each with what it answers."""
+        with self.harness.store.connect(write=False) as db:
+            runs = db.execute(
+                "SELECT r.*, u.nickname, u.contact_key FROM reply_runs r JOIN users u ON u.id = r.user_id "
+                "WHERE r.character_id=? AND r.status='pending_approval' ORDER BY r.created_at DESC",
+                (character_id,),
+            ).fetchall()
+            found = []
+            for run in runs:
+                ids = json.loads(run["input_message_ids"] or "[]")
+                asked = db.execute(
+                    f"SELECT * FROM messages WHERE id IN ({','.join('?' * len(ids))}) ORDER BY sequence_no",
+                    ids,
+                ).fetchall()
+                lines = db.execute(
+                    "SELECT content FROM messages WHERE run_id=? AND status='pending_approval' ORDER BY sequence_no",
+                    (run["id"],),
+                ).fetchall()
+                found.append(
+                    {
+                        "run_id": run["id"],
+                        "user_id": run["user_id"],
+                        "nickname": run["nickname"],
+                        "contact_key": run["contact_key"],
+                        "channel_id": run["channel_id"],
+                        "reason": run["review_reason"],
+                        "handoff_reason": run["handoff_reason"],
+                        "created_at": run["created_at"],
+                        "asked": [
+                            {
+                                "content": m["content"],
+                                "kind": m["kind"],
+                                "metadata": json.loads(m["metadata"] or "{}"),
+                                "at": m["created_at"],
+                            }
+                            for m in asked
+                        ],
+                        "lines": [line["content"] for line in lines],
+                    }
+                )
+        return found
+
+    def draft(self, db: sqlite3.Connection, run_id: str) -> dict:
+        run = self.run(db, run_id)
+        if run is None:
+            raise ApiError(404, "draft_not_found", "这条草稿不存在")
+        if run["status"] != "pending_approval":
+            raise ApiError(409, "draft_handled", "这条草稿已经处理过了")
+        return run
+
+    def take_in(self, db: sqlite3.Connection, run: dict) -> None:
+        """The contact may have gone on while a run handed to the owner waited: what the owner decides goes for all
+        of it."""
+        if run["decision"] == "hand_to_owner":
+            db.execute(
+                "UPDATE reply_runs SET input_message_ids=? WHERE id=?",
+                (dumps(self.pending_ids(db, run["user_id"], run["character_id"])), run["id"]),
+            )
+
+    def approve(self, run_id: str, text: str | None) -> dict:
+        """Sends a draft, as it is or as the owner rewrote it, or the owner's own reply to one handed to them.
+        Only the gaps between messages are drawn: the contact has waited already."""
+        with self.harness.store.connect() as db:
+            now = self.harness.now_iso()
+            run = self.draft(db, run_id)
+            lines = reply.split(text) if text is not None else None
+            if lines == [] or (lines is None and run["decision"] == "hand_to_owner"):
+                raise ApiError(422, "draft_text_required", "请写好要发的内容")
+            drafts = db.execute(
+                "SELECT * FROM messages WHERE run_id=? AND status='pending_approval' ORDER BY sequence_no",
+                (run_id,),
+            ).fetchall()
+            if lines is None or lines == [m["content"] for m in drafts]:
+                times = self.times(db, run, [m["content"] for m in drafts], parse(now))
+                for message, at in zip(drafts, times):
+                    db.execute(
+                        "UPDATE messages SET status='planned', due_at=? WHERE id=?", (at, message["id"])
+                    )
+            else:
+                db.execute(
+                    "UPDATE messages SET status='cancelled' WHERE run_id=? AND status='pending_approval'",
+                    (run_id,),
+                )
+                for line, at in zip(lines, self.times(db, run, lines, parse(now))):
+                    insert_message(
+                        db,
+                        user_id=run["user_id"],
+                        character_id=run["character_id"],
+                        author="owner",
+                        content=line,
+                        status="planned",
+                        now=now,
+                        run_id=run_id,
+                        channel_id=run["channel_id"],
+                        due_at=at,
+                    )
+            self.take_in(db, run)
+            db.execute("UPDATE reply_runs SET status='scheduled', updated_at=? WHERE id=?", (now, run_id))
+            found = self.run(db, run_id)
+        self.poke()
+        return found
+
+    def reject(self, run_id: str) -> dict:
+        """Drops a draft: what it was to answer counts as dealt with, and is not answered later. A pair paused by a
+        reply handed to the owner is answered again."""
+        with self.harness.store.connect() as db:
+            now = self.harness.now_iso()
+            run = self.draft(db, run_id)
+            self.take_in(db, run)
+            self.cancel(db, run, "rejected", now)
+            return self.run(db, run_id)
+
+    def regenerate(self, run_id: str) -> dict:
+        """Gives a draft back to the clone to write again, as after a cold start; a pair paused by a reply handed to
+        the owner is answered again."""
+        with self.harness.store.connect() as db:
+            now = self.harness.now_iso()
+            run = self.draft(db, run_id)
+            self.cancel(db, run, "regenerate", now)
+            new = self.new_run(
+                db, run["user_id"], run["character_id"], run["channel_id"], now, regenerations=0
+            )
+            self.plan(db, new, now, chatting=False)
+            found = self.run(db, new["id"])
+        self.poke()
+        return found

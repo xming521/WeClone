@@ -23,6 +23,7 @@ from weclone.data.agent.distill_style.stats import (
     length_bucket,
     nonspace_length,
 )
+from weclone.harness import history
 from weclone.prompts import harness as text
 from weclone.utils import secure_storage
 
@@ -111,11 +112,12 @@ def measure(lines: list[str]) -> dict:
 
 
 def taken(db: sqlite3.Connection, character_id: str, since: str) -> list[tuple[str, str]]:
-    """(group, bucket) of each reply the clone sent since `since`, oldest first: the group the reply was made in,
+    """(group, bucket) of each reply the clone said since `since`, oldest first: the group the reply was made in,
     whoever its user is bound to now, and the bucket of what was sent of it."""
     rows = db.execute(
         "SELECT m.run_id, json_extract(r.shape_actual, '$.group') AS grp, m.content FROM messages m "
-        "JOIN reply_runs r ON r.id = m.run_id WHERE m.character_id=? AND m.author='clone' AND m.status='sent' "
+        "JOIN reply_runs r ON r.id = m.run_id WHERE m.character_id=? AND m.author='clone' "
+        f"AND m.status IN {history.SAID} "
         "AND r.created_at>=? AND json_extract(r.shape_actual, '$.group') IS NOT NULL "
         "ORDER BY r.created_at, m.sequence_no",
         (character_id, since),

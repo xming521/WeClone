@@ -5,10 +5,10 @@ reasoning back with tool calls). Tool calls never reach the history: the next re
 """
 
 from dataclasses import dataclass, field
+from typing import Callable
 
 from weclone.core.inference.llm_client import INCOMPLETE, LLMRequest
 from weclone.harness.tools import Tools
-from weclone.prompts import harness as text
 
 USAGE_FIELDS = ("prompt_tokens", "completion_tokens", "total_tokens")
 # A reply that repeats this many characters of the rules in a row is reading them out.
@@ -20,8 +20,9 @@ class Reply:
     text: str | None = None
     handoff: str | None = None  # why the model handed the reply to the owner, when it did
     error: str | None = None
-    # The model client could not be made, as when the settings have no model service.
-    unavailable: bool = False
+    # Why the backend cannot reply at all, as an error code: model_unavailable when the settings have no model
+    # service, codex_unavailable when Codex is missing or its login cannot be read.
+    unavailable: str | None = None
     model: str | None = None
     # The tool rounds after the prompt: the model's calls and what they returned.
     rounds: list[dict] = field(default_factory=list)
@@ -38,18 +39,30 @@ class Reply:
         self.usage["calls"] += 1
 
 
-def generate(client, messages: list[dict], tools: Tools, *, max_rounds: int, model_config: dict) -> Reply:
+def generate(
+    client,
+    messages: list[dict],
+    tools: Tools,
+    *,
+    max_rounds: int,
+    model_config: dict,
+    cancelled: Callable[[], bool] | None = None,
+) -> Reply:
     """Asks for the reply, running the tools the model calls for at most `max_rounds` rounds; after that the model
-    has to answer. A reply handed to the owner ends once its round of calls has run."""
+    has to answer. A reply handed to the owner ends once its round of calls has run. Once `cancelled` turns true, as
+    when the contact writes again meanwhile, no more requests go out."""
     reply = Reply()
     rounds = 0
     while True:
+        if cancelled is not None and cancelled():
+            reply.error = "cancelled: the contact wrote again"
+            return reply
         request = LLMRequest(
             messages=[*messages, *reply.rounds],
             max_tokens=None,
             model=model_config.get("model"),
             temperature=model_config.get("temperature"),
-            tools=text.TOOLS,
+            tools=tools.specs,
             tool_choice="auto" if rounds < max_rounds else "none",
         )
         response = client.generate(request)

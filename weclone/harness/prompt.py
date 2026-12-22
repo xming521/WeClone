@@ -24,12 +24,18 @@ CONTACT_FACTS = 20
 
 @dataclass
 class Prompt:
+    """The api backend sends `messages`, block 7 joined to the last turn of block 6 when that is the contact's. The
+    codex backend keeps blocks 1-6 in a thread and sends block 7 alone, so it takes them apart."""
+
     messages: list[dict]
     blocks: dict[str, int] = field(default_factory=dict)
     # Keys of the items blocks 4 and 5 already hold, which the tools then leave out.
     shown: set[str] = field(default_factory=set)
     # Blocks 1 and 3, which a reply must not repeat: the other blocks hold only what the contact may know.
     guarded: tuple[str, ...] = ()
+    system: str = ""  # blocks 1-5
+    history: list[dict] = field(default_factory=list)  # block 6
+    turn: str = ""  # block 7
 
     @property
     def chars(self) -> int:
@@ -262,9 +268,14 @@ def build(
     *,
     platform: str | None = None,
     style: str = "",
+    rules: dict[str, str] | None = None,
     turn_lines: list[str] | None = None,
 ) -> Prompt:
-    rules = text.RULES.format(name=conversation.character["name"], platform=platform or text.DEFAULT_PLATFORM)
+    """`rules` are block 1's lines as the plugins left them, the core's by default; `turn_lines` what the plugins
+    and the frequency control add to block 7."""
+    rules = "".join((rules or text.RULES).values()).format(
+        name=conversation.character["name"], platform=platform or text.DEFAULT_PLATFORM
+    )
     owner_rules = conversation.character["owner_rules"].strip()
     if owner_rules:
         owner_rules = f"{text.OWNER_RULES_HEADING}\n{owner_rules[: args.owner_rules_chars]}"
@@ -299,4 +310,12 @@ def build(
         "6": sum(len(m["content"]) for m in recent),
         "7": len(block7),
     }
-    return Prompt(messages, blocks, set(keys4) | set(keys5), (rules[: args.rules_chars], owner_rules))
+    return Prompt(
+        messages,
+        blocks,
+        set(keys4) | set(keys5),
+        (rules[: args.rules_chars], owner_rules),
+        system=system,
+        history=recent,
+        turn=block7,
+    )

@@ -14,8 +14,8 @@ At a point the clone answers what the contact said since the owner last spoke, a
 the owner's real reply goes into the history instead, so what comes after answers what the owner said. The frequency
 control counts only the clone's answers of this run, which are in the run's records, not in the database.
 
-The model's answers are kept by request (CachedClient), so a rerun whose prompts did not change asks nothing again
-and records the same bytes. A run writes its directory: manifest.json and points.json, through secure_storage.
+The model's answers are kept by request (CachedClient), or with the codex backend by reply (CachedCodex), so a rerun
+whose prompts did not change asks nothing again and records the same bytes. A run writes its directory: manifest.json and points.json, through secure_storage.
 """
 
 import random
@@ -35,13 +35,16 @@ from weclone.data.agent.llm_cache import LLMCache, cache_key
 from weclone.harness import characters, config, knowledge, tasks
 from weclone.harness.chat import ChatService, insert_message
 from weclone.harness.clock import SimulatedClock, owner_zone, parse
+from weclone.harness.codex import CodexReplier
 from weclone.harness.db import HarnessStore, dumps, seeded_ids
 from weclone.harness.replay import sets
 from weclone.harness.replay.store import MemoryStore
+from weclone.harness.reply import Reply
 from weclone.harness.runtime import DREAM_WORKERS, REPLY_WORKERS, Harness
+from weclone.harness.tools import Tools
 from weclone.prompts import harness as text
 from weclone.utils import secure_storage
-from weclone.utils.config_models import HarnessArgs
+from weclone.utils.config_models import HarnessArgs, HarnessCodexArgs
 
 FORMAT = 1
 CHARACTER_ID = "replay"
@@ -118,6 +121,76 @@ class CachedClient:
         return response
 
 
+class CachedCodex:
+    """The codex backend with its replies kept whole, since Codex makes the requests of a reply itself: by what the
+    reply was built from, blocks 1-7, and the tools and settings. The tool calls of a kept reply are run again in
+    order; when one returns other than it did, as when the night's tidy-up changed what it reads, the reply is asked
+    again."""
+
+    def __init__(self, replier, cache: LLMCache, args: HarnessCodexArgs):
+        self.replier = replier
+        self.cache = cache
+        self.args = args
+        self.hits = self.misses = 0
+        self._lock = threading.Lock()
+        self._sent: Counter = Counter()
+
+    def begin(self) -> None:
+        """Starts the replies of one point."""
+        with self._lock:
+            self._sent.clear()
+
+    def generate(self, key, built, tools: Tools, *, max_rounds: int, cancelled=None) -> Reply:
+        base = cache_key(
+            "harness_reply_codex",
+            self.args.model,
+            self.args.effort,
+            built.system,
+            built.history,
+            built.turn,
+            tools.specs,
+            max_rounds,
+        )
+        with self._lock:
+            self._sent[base] += 1
+            entry = cache_key(base, self._sent[base])
+        found = self.cache.get_many([entry]).get(entry)
+        if found is not None and self.holds(found["rounds"], tools):
+            with self._lock:
+                self.hits += 1
+            return Reply(**found)
+        reply = self.replier.generate(key, built, tools, max_rounds=max_rounds, cancelled=cancelled)
+        with self._lock:
+            self.misses += 1
+        if reply.error is None:
+            kept = {
+                "text": reply.text,
+                "handoff": reply.handoff,
+                "model": reply.model,
+                "rounds": reply.rounds,
+                "usage": reply.usage,
+            }
+            self.cache.put_many([(entry, "harness_reply_codex", kept, reply.model or "")])
+        return reply
+
+    @staticmethod
+    def holds(rounds: list[dict], tools: Tools) -> bool:
+        """Whether the kept calls return now what they did; if so `tools` has run them."""
+        probe = Tools(tools.conversation, tools.args, set(tools.shown), tools.budget, tools.plugins)
+        for asked, answered in zip(rounds[::2], rounds[1::2]):
+            # A call past the limit was not run.
+            if answered["content"] == text.NO_MORE_TOOLS:
+                continue
+            call = asked["tool_calls"][0]["function"]
+            if probe.run(call["name"], call["arguments"]) != answered["content"]:
+                return False
+        vars(tools).update(vars(probe))
+        return True
+
+    def close(self) -> None:
+        self.replier.close()
+
+
 def code_version() -> dict:
     """The WeClone version and, in a checkout, its commit and whether it had changes."""
     found: dict = {}
@@ -162,11 +235,12 @@ class Replay:
         limit: int | None = None,
         reply_client=None,
         dream_client=None,
+        codex=None,
         cache_path: Path | None = None,
         registry_path: Path = DEFAULT_REGISTRY_PATH,
     ):
         """`character` is the clone's name, owner_rules and model_config. `reply_client` and `dream_client` replace
-        the clients of the settings' model service."""
+        the clients of the settings' model service, `codex` the codex backend."""
         self.set_path = Path(set_path)
         self.replay_set = sets.load(self.set_path)
         self.args = (args or config.load(config_path)).model_copy(deep=True)
@@ -187,12 +261,25 @@ class Replay:
         root = default_dir(self.args)
         cache = LLMCache(cache_path or root / "llm_cache.sqlite")
         self._own_clients = []
-        if reply_client is None:
-            reply_client = build_llm_client(
-                "api", config_path=config_path or config.settings_path(), max_workers=REPLY_WORKERS
-            )
-            self._own_clients.append(reply_client)
-        self.reply_client = CachedClient(reply_client, cache, "harness_reply")
+        self.reply_client = self.codex = None
+        if self.args.backend == "codex":
+            if not self.args.codex.model:
+                # Codex's own default changes with its versions, unseen by the cache's keys and the manifest.
+                raise ReplayError("回放需要在 harness_args.codex.model 里写明模型")
+            if codex is None:
+                codex = CodexReplier(config.codex_command(config_path), self.args.codex)
+                self._own_clients.append(codex)
+            self.codex = CachedCodex(codex, cache, self.args.codex)
+            self.model = self.args.codex.model
+        else:
+            if reply_client is None:
+                reply_client = build_llm_client(
+                    "api", config_path=config_path or config.settings_path(), max_workers=REPLY_WORKERS
+                )
+                self._own_clients.append(reply_client)
+            self.reply_client = CachedClient(reply_client, cache, "harness_reply")
+            self.model = getattr(reply_client, "model", None)
+        self.replies = self.codex or self.reply_client
         self.dream_client = None
         if online_memory:
             if dream_client is None:
@@ -201,7 +288,6 @@ class Replay:
                 )
                 self._own_clients.append(dream_client)
             self.dream_client = CachedClient(dream_client, cache, "harness_online_memory")
-        self.model = getattr(reply_client, "model", None)
 
         snapshot_id, data, report = knowledge.build_library(
             Path(self.replay_set["run"]), CHARACTER_ID, self.zone, registry_path
@@ -220,7 +306,9 @@ class Replay:
             clock=self.clock,
             reply_client=self.reply_client,
             dream_client=self.dream_client,
+            codex=self.codex,
             store=self.store,
+            replay=True,
         )
         self.harness.libraries.owner_conclusions = False
         self.harness.libraries.put(CHARACTER_ID, self.library)
@@ -325,7 +413,7 @@ class Replay:
             "reply_model": {"backend": self.args.backend, "model": self.model},
             "prompt_version": text.PROMPT_VERSION,
             "extraction_version": text.EXTRACTION_VERSION if self.online_memory else None,
-            "plugins": {},
+            "plugins": self.harness.plugins.versions,
             "code": code_version(),
             "seed": self.seed,
             "disclosure_tier": self.tier,
@@ -338,7 +426,7 @@ class Replay:
             "started_at": started,
             "finished_at": finished,
             "points_done": len(self.records),
-            "cache": {"hits": self.reply_client.hits, "misses": self.reply_client.misses},
+            "cache": {"hits": self.replies.hits, "misses": self.replies.misses},
         }
 
     def save(self, started: str, finished: str | None = None) -> None:
@@ -371,7 +459,7 @@ class Replay:
                     point = by_last.get(index)
                     if point is None:
                         continue
-                    self.reply_client.begin()
+                    self.replies.begin()
                     self.records.append(self.answer(point))
                     logger.info(f"回放：{len(self.records)}/{len(by_last)} 个点")
                     if len(self.records) % CHECKPOINT == 0:
@@ -382,7 +470,10 @@ class Replay:
             raise
         finally:
             for client in self._own_clients:
-                client.close(wait=False, cancel_futures=True)
+                if isinstance(client, CodexReplier):
+                    client.close()
+                else:
+                    client.close(wait=False, cancel_futures=True)
         return self.output
 
     def tick(self, body: tasks.BodyClock) -> datetime:

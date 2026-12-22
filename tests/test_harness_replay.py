@@ -1,19 +1,24 @@
 import json
 import random
 from datetime import date, datetime
+from functools import partial
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
+from click.testing import CliRunner
 
 from tests.harness_data import KEYS, write_run
 from tests.test_harness_chat import said
+from weclone.cli import replay as replay_commands
 from weclone.core.inference.llm_client import LLMRequest
 from weclone.data import sources
 from weclone.harness import characters, tasks
 from weclone.harness.db import HarnessStore
 from weclone.harness.replay import metrics, runner, sets
 from weclone.harness.replay.store import MemoryStore
+from weclone.harness.reply import Reply
+from weclone.harness.tools import Tools
 from weclone.utils import secure_storage
 from weclone.utils.config_models import HarnessArgs
 
@@ -322,3 +327,80 @@ def test_the_skeleton_keeps_only_style_and_the_classifier_test_reads_it():
     assert metrics.c2st(same, same, groups) == 0.5
     assert metrics.c2st([["□", "！"]] * 30, [["□", "。"]] * 30, groups) == 1.0
     assert metrics.chrf("明天去爬山", "明天去爬山") == pytest.approx(100)
+
+
+class FakeCodex:
+    """The codex backend's part of a reply, with no Codex: the first reply calls recall once."""
+
+    def __init__(self, log):
+        self.log = log
+
+    def generate(self, key, built, tools, *, max_rounds, cancelled=None):
+        self.log.append(built)
+        reply = Reply(text=f"分身回答{len(self.log)}", model="fake-codex")
+        if len(self.log) == 1:
+            arguments = json.dumps({"keywords": ["爬山"]}, ensure_ascii=False)
+            call = {"id": "c1", "type": "function", "function": {"name": "recall", "arguments": arguments}}
+            reply.rounds = [
+                {"role": "assistant", "content": None, "tool_calls": [call]},
+                {"role": "tool", "tool_call_id": "c1", "content": tools.run("recall", arguments)},
+            ]
+        return reply
+
+    def close(self):
+        pass
+
+
+def test_codex_replies_are_kept_whole_while_their_tool_calls_return_the_same(
+    tmp_path, replay_set, monkeypatch
+):
+    set_path, registry = replay_set
+    args = HarnessArgs(
+        data_dir=str(tmp_path / "harness"),
+        timezone="Asia/Shanghai",
+        backend="codex",
+        codex={"model": "fake-codex"},
+    )
+    options = {"character": {"name": "小明"}, "args": args, "registry_path": registry, "points": "all"}
+    options["cache_path"] = tmp_path / "cache.sqlite"
+    first = []
+    runner.Replay(set_path, output=tmp_path / "first", codex=FakeCodex(first), **options).run()
+    records = secure_storage.read_json(tmp_path / "first" / runner.POINTS)
+    assert records[0]["tools"][0]["name"] == "recall" and records[0]["messages"] == ["分身回答1"]
+
+    again = runner.Replay(set_path, output=tmp_path / "second", codex=FakeCodex([None]), **options)
+    again.run()
+    assert again.codex.misses == 0 and again.codex.hits == len(first)
+    second = secure_storage.read_bytes(tmp_path / "second" / runner.POINTS)
+    assert second == secure_storage.read_bytes(tmp_path / "first" / runner.POINTS)
+
+    # What recall finds changed: the reply that called it is asked again, the others are kept.
+    run = Tools.run
+    monkeypatch.setattr(Tools, "run", lambda self, name, arguments: run(self, name, arguments) + "（变了）")
+    asked = []
+    changed = runner.Replay(set_path, output=tmp_path / "third", codex=FakeCodex(asked), **options)
+    changed.run()
+    assert changed.codex.misses == 1 and len(asked) == 1
+
+
+def test_a_codex_replay_from_the_command_line_names_its_model(tmp_path, replay_set, storage, monkeypatch):
+    set_path, registry = replay_set
+    codex = {}
+    harness = {"data_dir": str(tmp_path / "harness"), "timezone": "Asia/Shanghai", "backend": "codex"}
+    storage(extra={"harness_args": {**harness, "codex": codex}})
+
+    class Codex(FakeCodex):
+        def __init__(self, command, args):
+            super().__init__([])
+
+    monkeypatch.setattr(runner, "CodexReplier", Codex)
+    monkeypatch.setattr(runner, "Replay", partial(runner.Replay, registry_path=registry))
+    command = ["run", str(set_path), "--points", "all", "--name", "小明"]
+    # Codex's default model changes with its versions, which would mix in the replies kept from another one.
+    unnamed = CliRunner().invoke(replay_commands, command)
+    assert unnamed.exit_code == 1 and "harness_args.codex.model" in unnamed.output
+
+    codex["model"] = "fake-codex"
+    storage(extra={"harness_args": {**harness, "codex": codex}})
+    done = CliRunner().invoke(replay_commands, command)
+    assert done.exit_code == 0 and "4 个点，模型请求 4 次" in done.output

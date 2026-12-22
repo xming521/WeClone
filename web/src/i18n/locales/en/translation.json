@@ -82,7 +82,21 @@
     "probe_running": "A cost trial is already running",
     "probe_failed": "The trial failed: the model service returned an error. Check the model settings and try again",
     "estimate_failed": "Couldn't estimate. Check your chats and model settings, then try again",
-    "usage_limit": "Your model service's usage limit is used up. Try again after it resets"
+    "usage_limit": "Your model service's usage limit is used up. Try again after it resets",
+    "character_not_found": "This clone doesn't exist",
+    "user_not_found": "This contact doesn't exist",
+    "contact_not_found": "Your portrait has no such contact",
+    "channel_not_found": "This channel doesn't exist",
+    "channel_name_required": "Enter a channel name",
+    "draft_not_found": "This reply doesn't exist",
+    "draft_handled": "This reply has already been handled",
+    "draft_text_required": "Write what to send",
+    "owner_rules_too_long": "Rules can be at most {{limit}} characters",
+    "model_unavailable": "The model service isn't set up yet. Set it up in Settings first",
+    "codex_unavailable": "Codex can't be used. Install Codex and sign in on the computer that runs WeClone",
+    "reply_failed": "Your clone couldn't reply this time. Try again later",
+    "memory_not_found": "This memory doesn't exist",
+    "profile_import_failed": "The portrait couldn't be imported, so your clone keeps the one it had: {{reason}}"
   },
   "app": {
     "title": "My portrait · WeClone",
@@ -107,7 +121,8 @@
     "style": "Style",
     "summary": "Portrait summary",
     "assistant": "Assistants",
-    "bots": "Bots"
+    "bots": "Bots",
+    "clone": "AI clone"
   },
   "auth": {
     "logout": "Log out",
@@ -762,6 +777,156 @@
       "send": "Send",
       "stop": "Stop",
       "typing": "Typing…"
+    }
+  },
+  "clone": {
+    "loading": "Reading your AI clone",
+    "loadFailed": "The AI clone page can't be opened right now",
+    "intro": "Your clone replies to messages for you on chat apps, with your portrait and your way of talking.",
+    "which": "Clone",
+    "off": {
+      "title": "The AI clone isn't running",
+      "hint": "Start the server with the command below on the computer that runs WeClone, then manage your clone here.",
+      "command": "Start command"
+    },
+    "create": {
+      "title": "Create your AI clone",
+      "name": "Name",
+      "nameHint": "Who your clone chats as: usually your name or the nickname you go by.",
+      "submit": "Create clone",
+      "busy": "Importing your portrait…",
+      "noProfile": "Your clone needs your portrait. <a>Build your portrait</a> first."
+    },
+    "tabs": {
+      "drafts": "To do",
+      "chats": "Chats",
+      "channels": "Channels",
+      "settings": "Settings"
+    },
+    "drafts": {
+      "empty": "Nothing to do. For contacts set to “Show me first”, the clone's replies wait here for you.",
+      "reason": {
+        "draft": "Draft",
+        "leak": "Check first",
+        "handoff": "Handed to you"
+      },
+      "leakHint": "This reply quotes the rules you wrote for your clone. Check it before it goes.",
+      "handoffReason": "Reason: {{reason}}.",
+      "paused": "Until you handle it, the clone won't reply to this contact.",
+      "reply": "Reply",
+      "lineHint": "Each line goes as one message.",
+      "placeholder": "Write what to send",
+      "send": "Send",
+      "rewrite": "Have the clone rewrite it",
+      "skip": "Don't reply"
+    },
+    "chats": {
+      "unnamed": "Unnamed",
+      "newTrial": "New trial chat",
+      "trial": "Trial chat",
+      "trialForm": {
+        "hint": "Chat with your clone as this person to see how it replies.",
+        "name": "Name",
+        "submit": "Start trial chat"
+      },
+      "empty": "No chats yet. Once you <a>add a channel</a>, messages from your contacts show up here. You can also start a trial chat.",
+      "select": "Pick a chat to view.",
+      "replyMode": "Replies",
+      "modes": {
+        "auto": "Reply on its own",
+        "draft": "Show me first",
+        "off": "Don't reply"
+      },
+      "tier": "Relationship",
+      "tiers": {
+        "stranger": "Stranger",
+        "acquaintance": "Someone you know",
+        "close": "Someone close",
+        "self": "Myself"
+      },
+      "tierHint": "What your clone may tell them: {{levels}}",
+      "contact": "Contact in your chat history",
+      "contactHint": "Your clone draws on your past chats with them.",
+      "noContact": "None",
+      "contactOption": "{{name}} ({{relation}})",
+      "suggest": "Might be “{{name}}” from your chat history",
+      "confirmSuggest": "Set as this contact",
+      "paused": "Your clone handed a message to you and won't reply to them until you <a>handle it</a>.",
+      "noMessages": "No messages yet",
+      "status": {
+        "planned": "Goes out at {{time}}",
+        "pending_approval": "Waiting for you",
+        "sending": "Sending",
+        "unknown": "May not have gone out",
+        "failed": "Couldn't send"
+      },
+      "byYou": "Written by you",
+      "kinds": {
+        "sticker": "[Sticker]",
+        "image": "[Picture]",
+        "voice": "[Voice]",
+        "video": "[Video]",
+        "file": "[File]",
+        "other": "[Message]"
+      },
+      "failedRun": "No reply this time: {{reason}}",
+      "runErrors": {
+        "model_unavailable": "the model service isn't set up",
+        "codex_unavailable": "Codex can't be used. Install Codex and sign in on the computer that runs WeClone",
+        "generation_failed": "the model call failed",
+        "empty_reply": "the model returned nothing",
+        "send_failed": "the message couldn't be sent",
+        "other": "error code {{code}}"
+      },
+      "modelSettings": "Set up the model service",
+      "trialPlaceholder": "Write as {{name}}. Enter to send, Shift+Enter for a new line",
+      "send": "Send",
+      "typing": "Your clone is replying…"
+    },
+    "memory": {
+      "title": "What your clone remembers",
+      "empty": "Each night your clone goes over the day's chats. What it notes down shows up here.",
+      "confirmTitle": "Delete this memory?"
+    },
+    "channels": {
+      "intro": "A channel is a chat account your clone sends and receives messages on. A plugin on your bot platform connects to it with the channel's address and token.",
+      "connected": "Connected",
+      "disconnected": "Not connected",
+      "never": "No plugin has connected to this channel yet.",
+      "setup": {
+        "once": "The token is shown only once. In the plugin, enter the address:",
+        "address": "Address",
+        "token": "and the token:"
+      },
+      "strategy": "Reply pace",
+      "strategyDefault": "Default ({{strategy}})",
+      "strategies": {
+        "im": "Like you, after a little while",
+        "immediate": "Right away"
+      },
+      "strategyHint": "“Like you” replies as fast as you usually do and answers several messages in a row together.",
+      "cannotPush": "This platform can only reply right when a message arrives.",
+      "reissue": "Regenerate token",
+      "remove": "Turn off channel",
+      "confirmRemoveTitle": "Turn off “{{name}}”?",
+      "confirmRemove": "The plugin can no longer connect, and unsent replies and drafts are cancelled. Its chats are kept.",
+      "confirmReissueTitle": "Regenerate the token?",
+      "confirmReissue": "The old token stops working right away, and the plugin has to use the new one.",
+      "name": "Channel name",
+      "namePlaceholder": "For example: my second QQ account",
+      "add": "Add channel"
+    },
+    "settings": {
+      "saved": "Saved",
+      "rules": "Rules for your clone",
+      "rulesPlaceholder": "For example: when someone asks to borrow money, say you'll think about it",
+      "rulesHint": "Used in chats with every contact. Don't put anything here you want to keep from some people.",
+      "profile": "Portrait",
+      "importedAt": "Current portrait imported {{time}}.",
+      "noProfile": "No portrait imported yet.",
+      "updateHint": "From its next reply, your clone uses the portrait the Portrait page shows now.",
+      "update": "Update portrait",
+      "updated": "Portrait updated"
     }
   },
   "toast": {

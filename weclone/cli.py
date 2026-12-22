@@ -712,7 +712,7 @@ def replay_run(
         result = replay_run.run()
     except (sets.ReplaySetError, runner.ReplayError, knowledge.LibraryError) as exc:
         raise click.ClickException(str(exc)) from None
-    cache = replay_run.reply_client
+    cache = replay_run.replies
     click.echo(
         f"回放完成：{result}（{len(replay_run.records)} 个点，模型请求 {cache.misses} 次，缓存命中 {cache.hits} 次）"
     )

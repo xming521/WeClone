@@ -42,8 +42,10 @@
         "max_content_chars": 400
     },
     "harness_args": {
-        // AI 分身运行时（weclone-cli server --harness）。回复模型用上面 api 后端的模型服务
+        // AI 分身运行时（weclone-cli server --harness）
         "data_dir": "dataset/harness", // 业务库和导入的画像库
+        // "backend": "codex", // 回复模型：api（默认，上面 api 后端的模型服务）或 codex（本人的 Codex 订阅，需在 auth.json 里登录）
+        // "codex": {"model": "gpt-6.2-sol", "effort": "low"}, // codex 后端的模型，不填用 Codex 的默认模型，回放时必填
         // "timezone": "Asia/Shanghai", // 本人所在时区，不填取本机时区
         "interaction": {
             "dream_hour_share": 0.005 // 本人消息占比低于它的钟点算睡觉时间，分身在这段开头整理当天的记忆

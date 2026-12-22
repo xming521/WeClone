@@ -1,4 +1,4 @@
-"""The reply model's tools: recall, search_chat, open_episode and hand_to_owner.
+"""The reply model's tools: recall, search_chat, open_episode and hand_to_owner, and the plugins' tools.
 
 Who is talking, what they may see and the time are bound to the tools of one reply, never taken from the arguments, so
 the model cannot look up another contact. Everything returned has passed the visibility function, and what is hidden
@@ -18,6 +18,7 @@ from loguru import logger
 from weclone.harness import knowledge
 from weclone.harness.clock import iso, parse
 from weclone.harness.context import Conversation
+from weclone.harness.plugins import PluginTool, shown
 from weclone.harness.prompt import dated, episode_text, excerpt, fact_line
 from weclone.prompts import harness as text
 from weclone.utils.config_models import HarnessToolsArgs
@@ -66,12 +67,22 @@ def moment(value, zone, *, end: bool = False) -> str | None:
 
 
 class Tools:
-    def __init__(self, conversation: Conversation, args: HarnessToolsArgs, shown: set[str], budget: int):
-        """`budget` is how many characters the results of this reply may take in all."""
+    def __init__(
+        self,
+        conversation: Conversation,
+        args: HarnessToolsArgs,
+        shown: set[str],
+        budget: int,
+        plugins: dict[str, PluginTool] | None = None,
+    ):
+        """`budget` is how many characters the results of this reply may take in all; `plugins` are the plugins'
+        tools, by name."""
         self.conversation = conversation
         self.args = args
         self.shown = shown
         self.budget = budget
+        self.plugins = plugins or {}
+        self.specs = [*text.TOOLS, *(tool.spec for tool in self.plugins.values())]
         self.handles: dict[str, tuple[str, str]] = {}
         self.calls: list[dict] = []
         # What each call returned, as (key, text) items: kept for a replay's record, never stored with the run.
@@ -93,6 +104,8 @@ class Tools:
             "open_episode": self.open_episode,
             "hand_to_owner": self.hand_to_owner,
         }.get(name)
+        if handler is None and name in self.plugins:
+            handler = self.plugin(self.plugins[name])
         error = None
         try:
             sections: list[tuple[str, str, str]] = handler(params) if handler else []
@@ -127,6 +140,16 @@ class Tools:
         result = "\n".join(s[2] for s in sections)
         self.budget -= len(result)
         return result, [(s[1], s[2]) for s in sections]
+
+    def plugin(self, tool: PluginTool):
+        """A plugin's tool, run for this conversation; what the contact may not see is left out."""
+
+        def run(params: dict) -> list[tuple[str, str, str]]:
+            return [
+                ("other", "", line) for line in shown(tool.run(self.conversation, params), self.conversation)
+            ]
+
+        return run
 
     def handle(self, episode: tuple[str, str]) -> str:
         for name, found in self.handles.items():

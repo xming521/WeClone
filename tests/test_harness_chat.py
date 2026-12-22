@@ -303,6 +303,31 @@ def test_without_a_model_service_the_turn_is_kept_as_failed(clone, tmp_path):
     runs, _ = run_rows(runtime)
     assert [(r["status"], r["error_code"]) for r in runs] == [("failed", "model_unavailable")]
 
+    # On the codex backend, with no Codex login to read: the owner is told to sign in to Codex instead.
+    runtime.args.backend = "codex"
+    with pytest.raises(ApiError) as raised:
+        ChatService(runtime).chat(user(runtime, "P1"), "c1", "在吗")
+    assert raised.value.code == "codex_unavailable"
+
+
+def test_a_model_service_changed_in_the_settings_is_used_from_the_next_reply(clone, tmp_path):
+    runtime, given, _ = clone
+    assert runtime.client("reply") is given
+    runtime.config_path = tmp_path / "service.jsonc"
+    runtime._clients["reply"] = None
+
+    def service(key):
+        args = {"llm_api_key": key, "base_url": "https://api.example.com/v1", "model_name": "m"}
+        runtime.config_path.write_text(json.dumps({"make_dataset_args": args}))
+
+    service("old")
+    first = runtime.client("reply")
+    assert runtime.client("reply") is first and first.api_key == "old"
+    service("new")
+    assert runtime.client("reply").api_key == "new"
+    # A reply under way goes on with the client it has.
+    assert not first._closed
+
 
 def test_an_episode_too_long_for_the_recent_raw_chat_leaves_its_start_to_search_chat(clone):
     runtime, client, script = clone

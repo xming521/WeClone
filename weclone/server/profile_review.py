@@ -600,7 +600,8 @@ def create_app(
     auth = AuthStore(secure.configure()["state_dir"] / AUTH_FILE)
     install_auth(app, auth, demo_password)
     install_bots(app, inference=inference_router is not None)
-    runs = Runs(auth, run)
+    # The clone's routes import the profile shown.
+    runs = app.state.runs = Runs(auth, run)
     builds = install_build(app, runs, script=build_script)
     install_upload(app, builds)
     install_model_settings(app)
@@ -629,7 +630,7 @@ def create_app(
             info = runs.store().run_info()
         except FileNotFoundError:
             info = {"name": None, "path": None, "generated_at": None, "reviewed_at": None, "style": False}
-        return {**info, "version": weclone_version()}
+        return {**info, "version": weclone_version(), "harness": harness_router is not None}
 
     @app.get("/api/profile/intro")
     def intro():

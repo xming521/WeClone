@@ -19,7 +19,9 @@ from weclone.data.agent.chat_snapshot import session_starts
 from weclone.harness.knowledge import Library
 from weclone.prompts import harness as text
 
-SAID = ("received", "sent")
+# The statuses of a message that was said, as SQL. One handed to its channel but never acked, unknown, most likely
+# arrived: it counts as said, so that it is not said again.
+SAID = "('received', 'sent', 'unknown')"
 
 
 @dataclass
@@ -62,17 +64,56 @@ def said_at(row) -> str:
     return row["sent_at"] or row["created_at"]
 
 
+def shown(message: dict) -> str:
+    """A message as the clone reads it: its text, a mark for what is not text, such as [图片], and a quote with what
+    it quotes."""
+    if message["kind"] == "text":
+        return message["content"]
+    if message["kind"] == "quote":
+        quoted = json.loads(message["metadata"] or "{}").get("quote") or ""
+        if len(quoted) > text.QUOTE_CHARS:
+            quoted = quoted[: text.QUOTE_CHARS] + text.ELIDED
+        return text.QUOTED.format(quote=quoted, text=message["content"]) if quoted else message["content"]
+    return text.MESSAGE_KINDS.get(message["kind"], text.OTHER_KIND)
+
+
 def said_messages(db: sqlite3.Connection, user_id: str, character_id: str) -> list[dict]:
-    """The pair's messages that were said, in the order said."""
+    """The pair's messages that were said, in the order said, their content as the clone reads it."""
     messages = [
-        dict(row)
+        {**dict(row), "content": shown(row)}
         for row in db.execute(
-            "SELECT * FROM messages WHERE user_id=? AND character_id=? AND status IN (?, ?)",
-            (user_id, character_id, *SAID),
+            f"SELECT * FROM messages WHERE user_id=? AND character_id=? AND status IN {SAID}",
+            (user_id, character_id),
         )
     ]
     messages.sort(key=lambda m: (said_at(m), m["sequence_no"]))
     return messages
+
+
+def answered_upto(db: sqlite3.Connection, user_id: str, character_id: str) -> int:
+    """The sequence number up to which the contact's messages are dealt with: that of the last one the latest reply
+    was written to, which may be earlier than others that came before it went out, or of the last one the owner chose
+    not to answer. A message with no run behind it, as in a replay, answers everything before it."""
+    dropped = db.execute(
+        "SELECT MAX(m.sequence_no) FROM reply_runs r JOIN json_each(r.input_message_ids) i "
+        "JOIN messages m ON m.id=i.value WHERE r.user_id=? AND r.character_id=? AND r.cancel_reason='rejected'",
+        (user_id, character_id),
+    ).fetchone()[0]
+    last = db.execute(
+        "SELECT m.sequence_no, r.input_message_ids FROM messages m LEFT JOIN reply_runs r ON r.id=m.run_id "
+        f"WHERE m.user_id=? AND m.character_id=? AND m.author!='contact' AND m.status IN {SAID} "
+        "ORDER BY m.sequence_no DESC LIMIT 1",
+        (user_id, character_id),
+    ).fetchone()
+    if last is None:
+        return dropped or 0
+    answered = last["sequence_no"]
+    ids = json.loads(last["input_message_ids"] or "[]")
+    if ids:
+        answered = db.execute(
+            f"SELECT MAX(sequence_no) FROM messages WHERE id IN ({','.join('?' * len(ids))})", ids
+        ).fetchone()[0]
+    return max(answered, dropped or 0)
 
 
 def offline(library: Library | None, contact_key: str | None, before: str) -> list[Episode]:

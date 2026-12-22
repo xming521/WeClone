@@ -1,0 +1,298 @@
+/* The AI clone page: tabs under the intro, then drafts, the chat list beside the open chat, channels, settings. */
+.clone-main {
+  max-width: 1080px;
+}
+.clone-intro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.clone-tabs {
+  margin: var(--space-5) 0 var(--space-4);
+}
+.clone-tabs .wc-count {
+  margin-left: 2px;
+}
+.clone-command {
+  width: min(520px, 100%);
+}
+.clone-create {
+  max-width: 520px;
+}
+.clone-empty {
+  margin: var(--space-6) 0;
+  color: var(--ink-3);
+  font: var(--text-body);
+}
+.clone-lead {
+  margin: 0;
+}
+.clone-meta {
+  margin-left: var(--space-2);
+  color: var(--ink-3);
+  font: var(--text-caption);
+  font-weight: 400;
+}
+/* A link that acts on the page rather than leaving it. */
+.clone-inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.wc-input.clone-textarea {
+  height: auto;
+}
+.clone-textarea textarea {
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font: var(--text-body);
+  resize: vertical;
+  outline: none;
+}
+
+/* Drafts */
+.clone-drafts {
+  display: grid;
+  gap: var(--space-4);
+}
+.clone-drafts .assistant-card {
+  margin-top: 0;
+}
+.clone-name-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.clone-name-link:hover {
+  color: var(--you-ink);
+}
+.clone-asked {
+  margin-top: var(--space-3);
+}
+.clone-reply {
+  margin-top: var(--space-3);
+}
+
+/* Chats: the list, then the open chat. */
+.clone-chats {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.clone-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.clone-new {
+  justify-self: start;
+}
+.clone-list ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clone-list-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-1);
+  text-align: left;
+  cursor: pointer;
+}
+.clone-list-item:hover {
+  background: var(--sunken);
+}
+.clone-list-item[aria-current='true'] {
+  background: var(--you-tint);
+}
+.clone-list-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--text-body);
+}
+.clone-list-head .clone-meta {
+  margin-left: auto;
+}
+.clone-list-sub,
+.clone-list-last {
+  overflow: hidden;
+  color: var(--ink-3);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clone-list-last {
+  color: var(--ink-2);
+}
+.clone-trial {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+.clone-trial .wc-btn {
+  justify-self: start;
+}
+.clone-pick {
+  margin-top: var(--space-2);
+}
+.clone-detail {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.clone-detail-head {
+  display: flex;
+  align-items: baseline;
+}
+.clone-detail-head h2 {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--text-subtitle);
+}
+.clone-detail .assistant-strip {
+  margin: 0;
+}
+.clone-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--you-tint);
+  color: var(--you-ink);
+  font: var(--text-caption);
+}
+.clone-settings-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+.clone-settings-row .wc-field {
+  align-content: start;
+  min-width: 0;
+}
+.clone-thread {
+  min-height: 200px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.clone-time {
+  align-self: center;
+  margin: var(--space-2) 0 0;
+  color: var(--ink-3);
+  font: var(--text-meta);
+}
+/* Under a bubble: who wrote it when not the clone, and how far it got when not sent yet. */
+.clone-note {
+  margin: -2px 0 2px;
+  color: var(--ink-3);
+  font: var(--text-caption);
+}
+.clone-note.ours {
+  align-self: flex-end;
+}
+.clone-note[data-tone='danger'] {
+  color: var(--danger);
+}
+.wc-bubble.clone-waiting {
+  opacity: 0.62;
+}
+.clone-quote {
+  display: block;
+  margin-bottom: 4px;
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--line-2);
+  color: var(--ink-3);
+  font: var(--text-caption);
+}
+.clone-kind {
+  color: var(--ink-3);
+}
+.clone-memory summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font: var(--text-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+.clone-memory ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.clone-memory li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-1);
+}
+.clone-memory-text {
+  flex: 1;
+  color: var(--ink-1);
+  font: var(--text-body);
+}
+
+/* Channels and settings */
+.clone-channels,
+.clone-settings {
+  display: grid;
+  gap: var(--space-4);
+}
+.clone-channels .assistant-card,
+.clone-settings .assistant-card {
+  margin-top: 0;
+}
+.clone-settings form {
+  display: grid;
+  gap: var(--space-4);
+}
+.clone-settings form .assistant-actions,
+.clone-add .assistant-actions {
+  margin-top: 0;
+}
+.clone-strategy {
+  max-width: 360px;
+  margin-top: var(--space-3);
+}
+.clone-add {
+  display: grid;
+  gap: var(--space-3);
+}
+.clone-add-button {
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .clone-chats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

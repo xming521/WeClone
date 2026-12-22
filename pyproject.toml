@@ -25,6 +25,8 @@ dependencies = [
   "httpx[socks]>=0.28",
   "fastapi",
   "uvicorn",
+  # What uvicorn serves WebSockets with, for the clone's channels.
+  "websockets",
   "tiktoken",
   "tokenizers",
   "pip",

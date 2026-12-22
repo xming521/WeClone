@@ -348,7 +348,9 @@ class HarnessInteractionArgs(BaseModel):
     model_config = {"extra": "forbid"}
 
     strategy: Literal["immediate", "im"] = "im"
-    latency: Literal["natural", "fast"] = "natural"
+    latency: Literal["natural", "fast"] = Field(
+        "natural", description="fast draws no delay; the quiet time still applies"
+    )
     wait_seconds: float = Field(8.0, ge=0, description="Quiet time after the other side's last message")
     max_regenerations: int = Field(3, ge=0)
     hourly_runs_factor: float = Field(
@@ -407,13 +409,29 @@ class HarnessMemoryArgs(BaseModel):
     online_extraction: bool = True
 
 
+class HarnessCodexArgs(BaseModel):
+    """The reply model of the codex backend, run on the owner's Codex subscription. The command is
+    codex_exec_args.command."""
+
+    model_config = {"extra": "forbid"}
+
+    model: Optional[str] = Field(None, description="Codex's own default when empty")
+    effort: str = "low"
+    turn_timeout_seconds: float = Field(
+        120, gt=0, description="Longest a reply may take, tool calls included"
+    )
+
+
 class HarnessArgs(BaseModel):
     """The clone runtime that `weclone-cli server --harness` serves."""
 
     model_config = {"extra": "forbid"}
 
     data_dir: str = Field("dataset/harness", description="Business database and imported profiles")
-    backend: Literal["api"] = "api"
+    backend: Literal["api", "codex"] = Field(
+        "api", description="The reply model: the api model service, or the owner's Codex subscription"
+    )
+    codex: HarnessCodexArgs = Field(default_factory=HarnessCodexArgs)
     timezone: Optional[str] = Field(
         None, description="The owner's time zone, such as Asia/Shanghai; local by default"
     )
@@ -421,6 +439,9 @@ class HarnessArgs(BaseModel):
     prompt: HarnessPromptArgs = Field(default_factory=HarnessPromptArgs)
     tools: HarnessToolsArgs = Field(default_factory=HarnessToolsArgs)
     memory: HarnessMemoryArgs = Field(default_factory=HarnessMemoryArgs)
+    plugins: dict[str, dict] = Field(
+        default_factory=dict, description="The plugins turned on, by name, each with its own settings"
+    )
 
 
 class WcConfig(BaseModel):

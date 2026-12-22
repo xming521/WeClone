@@ -28,6 +28,7 @@ class Conversation:
     messages: list[dict]  # what was said between them online, oldest first
     memory: list[dict]  # online facts about the contact that may be used now
     summaries: list[dict]  # online episodes summarized, that may be used now
+    answered: int  # the sequence number up to which the contact's messages are answered
     # (shape table group, length bucket) of each reply the clone sent since the style was imported, for the shuffle
     # bag.
     taken: list = field(default_factory=list)
@@ -59,13 +60,8 @@ class Conversation:
         )
 
     def pending(self) -> list[dict]:
-        """The contact's messages since the clone or the owner last spoke: what this reply answers."""
-        found = []
-        for message in reversed(self.messages):
-            if message["author"] != "contact":
-                break
-            found.append(message)
-        return found[::-1]
+        """The contact's messages not answered yet: what this reply answers."""
+        return [m for m in self.messages if m["author"] == "contact" and m["sequence_no"] > self.answered]
 
     @cached_property
     def offline(self) -> list[Episode]:
@@ -103,7 +99,17 @@ def load(
     state = characters.state(db, user["id"], character["id"], now)
     messages = history.said_messages(db, user["id"], character["id"])
     conversation = Conversation(
-        character, user, state, now, zone, libraries.active(db, character["id"]), [], messages, [], []
+        character,
+        user,
+        state,
+        now,
+        zone,
+        libraries.active(db, character["id"]),
+        facts=[],
+        messages=messages,
+        memory=[],
+        summaries=[],
+        answered=history.answered_upto(db, user["id"], character["id"]),
     )
     if "recent_from" not in state["state"]:
         start = history.recent_start(
