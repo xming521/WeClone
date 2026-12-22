@@ -124,14 +124,30 @@ def cli(ctx, config_path):
 
 
 @cli.command("make-dataset", help="Process chat history CSV files to generate Q&A pair datasets.")
+@click.option(
+    "--preview",
+    "--dry-run",
+    "preview",
+    is_flag=True,
+    help="Check consent and personal-information filtering, write no dataset and call no model.",
+)
+@click.option(
+    "--yes",
+    is_flag=True,
+    help="Confirm that the people in the chats consented, for an unattended run.",
+)
 @with_community_info
 @apply_common_decorators()
-def qa_generator():
+def qa_generator(preview: bool, yes: bool):
     """Process chat history CSV files to generate Q&A pair datasets."""
+    from weclone.data.privacy import ConsentRequired
     from weclone.data.qa_generator import DataProcessor
 
-    processor = DataProcessor()
-    processor.main()
+    processor = DataProcessor(preview=preview, assume_yes=yes)
+    try:
+        processor.main()
+    except ConsentRequired as exc:
+        raise click.ClickException(str(exc)) from None
 
 
 @cli.command(
