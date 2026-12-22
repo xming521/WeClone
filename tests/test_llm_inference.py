@@ -556,7 +556,7 @@ def test_codex_minimal_context_defaults_and_explicit_web_search(codex, monkeypat
 def test_codex_runs_in_a_private_home_with_the_login_and_provider_only(codex, codex_home):
     seen = json.loads(codex.chat("whoami").text)
     home = Path(seen["home"])
-    assert home.parent == codex.homes_dir and seen["login"] == '{"tokens": "first"}'
+    assert home.parent == codex.home.homes_dir and seen["login"] == '{"tokens": "first"}'
     assert not seen["mcp_disabled"]
     config = tomllib.loads((home / "config.toml").read_text())
     assert config["model_provider"] == "relay"
@@ -579,7 +579,7 @@ def test_codex_trims_the_tools_from_its_model_catalog(codex):
 
 
 def test_codex_keeps_its_catalog_when_it_rejects_the_trimmed_one(codex, monkeypatch):
-    monkeypatch.setitem(codex._env, "FAKE_CODEX_REJECTS_CATALOG", "1")
+    monkeypatch.setitem(codex.home.env, "FAKE_CODEX_REJECTS_CATALOG", "1")
     result = codex.chat("whoami")
     assert result.ok and json.loads(result.text)["catalog"] is None
 
@@ -599,8 +599,8 @@ def test_codex_keyring_login_stays_in_the_user_home(codex, codex_home):
 
 
 def test_codex_removes_homes_left_by_killed_runs(codex):
-    codex.homes_dir.mkdir(parents=True)
-    dead, live = codex.homes_dir / "999999999-left", codex.homes_dir / f"{os.getpid()}-running"
+    codex.home.homes_dir.mkdir(parents=True)
+    dead, live = codex.home.homes_dir / "999999999-left", codex.home.homes_dir / f"{os.getpid()}-running"
     dead.mkdir()
     live.mkdir()
     assert codex.chat("score").ok
@@ -684,7 +684,7 @@ def test_codex_does_not_throttle_on_normal_answer_text(codex, monkeypatch):
 def test_codex_can_cancel_during_launch_cooldown(codex, monkeypatch):
     from weclone.core.inference import llm_client
 
-    codex._prepare_home()
+    codex.home.prepare()
     popen = Mock()
     monkeypatch.setattr(llm_client.subprocess, "Popen", popen)
     codex._next_launch_at = time.monotonic() + 60
@@ -991,12 +991,18 @@ def test_tool_calls_and_the_message_to_send_back(api):
         None,
         finish="tool_calls",
         tool_calls=[
-            {"id": "c1", "type": "function", "function": {"name": "recall", "arguments": '{"keywords":["爬山"]}'}}
+            {
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "recall", "arguments": '{"keywords":["爬山"]}'},
+            }
         ],
         reasoning_content="想想",
     )
     tools = [{"type": "function", "function": {"name": "recall", "parameters": {"type": "object"}}}]
     result = client.generate(LLMRequest.from_prompt("周末去哪", tools=tools, tool_choice="auto"))
-    assert result.ok and result.tool_calls == [{"id": "c1", "name": "recall", "arguments": '{"keywords":["爬山"]}'}]
+    assert result.ok and result.tool_calls == [
+        {"id": "c1", "name": "recall", "arguments": '{"keywords":["爬山"]}'}
+    ]
     assert result.message["reasoning_content"] == "想想" and result.message["tool_calls"][0]["id"] == "c1"
     assert create.call_args.kwargs["tools"] == tools and create.call_args.kwargs["tool_choice"] == "auto"

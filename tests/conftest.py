@@ -28,10 +28,12 @@ def isolated_runs(tmp_path_factory, monkeypatch):
 def isolated_codex_home(tmp_path_factory, monkeypatch):
     """Codex clients read an empty Codex home of the test's own instead of the developer's login, and make their
     private homes outside the project's logs."""
-    from weclone.core.inference import llm_client
+    from weclone.core.inference import codex_home, llm_client
 
     monkeypatch.setenv("CODEX_HOME", str(tmp_path_factory.mktemp("codex-home")))
-    monkeypatch.setattr(llm_client, "CODEX_EXEC_RUN_DIR", tmp_path_factory.mktemp("codex_exec"))
+    runs = tmp_path_factory.mktemp("codex_exec")
+    monkeypatch.setattr(llm_client, "CODEX_EXEC_RUN_DIR", runs)
+    monkeypatch.setattr(codex_home, "CODEX_EXEC_RUN_DIR", runs)
 
 
 @pytest.fixture(autouse=True)
