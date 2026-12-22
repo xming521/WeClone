@@ -120,6 +120,8 @@ exclude = ["*tests*", "*archive*", "weclone-cloud*"]
 "weclone.data.chat_parsers.whatsapp" = ["day_periods.json"]
 "weclone.data.agent.distill_style" = ["traits.json"]
 "weclone.harness.db" = ["migrations/*.sql"]
+# Not a package of WeClone's: the plugin AstrBot runs, handed out as a zip.
+"weclone.harness.channels" = ["astrbot_plugin_weclone/*", "astrbot_plugin_weclone/.astrbot-plugin/i18n/*"]
 
 [tool.pyright]
 typeCheckingMode = "basic"

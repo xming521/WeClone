@@ -87,7 +87,7 @@ Each night during the hours you usually sleep, your clone goes over the day's ch
 A channel is a chat account your clone sends and receives messages on. A plugin on your bot platform connects to it with the channel's **Address** and **Token**. On the **Channels** tab, click **Add channel** to get a token, which is shown only once, pick a **Reply pace** (**Like you, after a little while** or **Right away**), and **Regenerate token** or **Turn off channel** at any time. Turning off a channel cancels unsent replies and drafts while keeping existing chats.
 
 > [!NOTE]
-> No chat app plugins are available yet, so for now you can only try your clone in trial chats on the web UI.
+> Chat apps connect through AstrBot for now. See [Connect the AI clone](chatbot.md#connect-the-ai-clone) for the steps.
 
 ## Privacy and storage
 

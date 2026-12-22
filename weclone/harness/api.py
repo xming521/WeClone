@@ -9,11 +9,14 @@ the channel's own token, and turns away browsers as /v1 does.
 
 import asyncio
 import contextlib
+import io
 import json
 import random
+import zipfile
+from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
 from weclone.data.agent.visibility import LEVELS
@@ -30,6 +33,7 @@ from weclone.server.client_access import bearer
 from weclone.server.errors import ApiError
 
 PAGE = 50
+ASTRBOT_PLUGIN = Path(channel_hub.__file__).parent / "astrbot_plugin_weclone"
 
 
 class NewCharacter(BaseModel):
@@ -332,6 +336,20 @@ def create_router(harness: Harness) -> APIRouter:
             channel, token = registry.create(db, body.character_id, body.name.strip(), harness.now_iso())
         return {**channel_shown(channel), "token": token}
 
+    @router.get("/channels/astrbot-plugin.zip")
+    def astrbot_plugin():
+        """The AstrBot plugin that connects a bot to a channel, as the file AstrBot installs a plugin from."""
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(ASTRBOT_PLUGIN.rglob("*")):
+                if path.is_file() and "__pycache__" not in path.parts:
+                    archive.write(path, path.relative_to(ASTRBOT_PLUGIN.parent))
+        return Response(
+            packed.getvalue(),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{ASTRBOT_PLUGIN.name}.zip"'},
+        )
+
     @router.patch("/channels/{channel_id}")
     def edit_channel(channel_id: str, body: ChannelEdit):
         changes = body.model_dump(exclude_unset=True)
@@ -380,7 +398,14 @@ def create_router(harness: Harness) -> APIRouter:
             await old.close(channel_hub.REPLACED)
 
         async def refuse(reason: str, frame: dict) -> None:
-            await websocket.send_json({"type": "error", "error": reason, "frame_type": frame.get("type")})
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "error": reason,
+                    "frame_type": frame.get("type"),
+                    "message_id": frame.get("message_id"),
+                }
+            )
 
         try:
             while True:
@@ -413,8 +438,16 @@ def create_router(harness: Harness) -> APIRouter:
                     except ValueError as exc:
                         await refuse(str(exc), frame)
                         continue
-                    if await asyncio.to_thread(interaction.receive, channel_id, event) is None:
+                    stored = await asyncio.to_thread(interaction.receive, channel_id, event)
+                    if stored is None:
                         break
+                    await websocket.send_json(
+                        {
+                            "type": "received",
+                            "message_id": event.message_id,
+                            "answering": stored["run_id"] is not None,
+                        }
+                    )
                 elif kind == "ack":
                     connection.acked(frame)
                 else:

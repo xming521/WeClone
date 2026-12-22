@@ -889,14 +889,15 @@
       "confirmTitle": "Delete this memory?"
     },
     "channels": {
-      "intro": "A channel is a chat account your clone sends and receives messages on. A plugin on your bot platform connects to it with the channel's address and token.",
+      "intro": "A channel is a chat account your clone sends and receives messages on. To connect one, install the WeClone plugin in AstrBot and enter the channel's address and token. See the <a>docs</a>.",
       "connected": "Connected",
       "disconnected": "Not connected",
       "never": "No plugin has connected to this channel yet.",
       "setup": {
-        "once": "The token is shown only once. In the plugin, enter the address:",
+        "once": "The token is shown only once. In the plugin's settings in AstrBot, enter the address:",
         "address": "Address",
-        "token": "and the token:"
+        "token": "and the token:",
+        "docker": "If AstrBot runs in Docker, it needs a different address. See the <a>docs</a>."
       },
       "strategy": "Reply pace",
       "strategyDefault": "Default ({{strategy}})",
@@ -914,6 +915,7 @@
       "confirmReissue": "The old token stops working right away, and the plugin has to use the new one.",
       "name": "Channel name",
       "namePlaceholder": "For example: my second QQ account",
+      "plugin": "Download the AstrBot plugin",
       "add": "Add channel"
     },
     "settings": {
@@ -1372,6 +1374,7 @@
   },
   "docs": {
     "styleDeps": "https://docs.weclone.love/en/docs/deploy/environment#speaking-style-dependencies",
-    "botServer": "https://docs.weclone.love/en/docs/chatbot/bot-token#start-the-server"
+    "botServer": "https://docs.weclone.love/en/docs/chatbot/bot-token#start-the-server",
+    "cloneChannel": "https://github.com/xming521/WeClone/blob/master/docs/en/chatbot.md#connect-the-ai-clone"
   }
 }

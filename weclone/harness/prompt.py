@@ -237,7 +237,7 @@ def turn(conversation: Conversation, args: HarnessPromptArgs, extra: list[str]) 
         ),
     ]
     pending = conversation.pending()
-    first_new = pending[0]["created_at"] if pending else conversation.now
+    first_new = history.said_at(pending[0]) if pending else conversation.now
     ids = {m["id"] for m in pending}
     times = [history.said_at(m) for m in conversation.messages if m["id"] not in ids]
     last = max((t for t in times + [e.end_at for e in conversation.offline] if t <= first_new), default=None)
@@ -249,7 +249,7 @@ def turn(conversation: Conversation, args: HarnessPromptArgs, extra: list[str]) 
         lines.append(text.NEW_MESSAGES)
         shown = []
         for message in pending:
-            moment = local(message["created_at"], zone)
+            moment = local(history.said_at(message), zone)
             stamp = (
                 moment.strftime("%H:%M") if moment.date() == now.date() else moment.strftime("%Y-%m-%d %H:%M")
             )

@@ -91,8 +91,9 @@ class BodyClock:
                 "SELECT s.user_id, MAX(COALESCE(m.sent_at, m.created_at)) AS latest FROM user_character_states s "
                 "JOIN messages m ON m.user_id = s.user_id AND m.character_id = s.character_id "
                 f"AND m.status IN {history.SAID} WHERE s.character_id=? AND (s.last_dream_at IS NULL OR s.last_dream_at<?) "
-                "GROUP BY s.user_id HAVING MAX(CASE WHEN COALESCE(m.sent_at, m.created_at) < ? "
-                "AND COALESCE(m.sent_at, m.created_at) >= COALESCE(s.last_dream_at, '') THEN 1 ELSE 0 END) = 1",
+                "GROUP BY s.user_id HAVING "
+                f"MAX(CASE WHEN {history.TIDIED_AT} < ? AND {history.TIDIED_AT} >= COALESCE(s.last_dream_at, '') "
+                "THEN 1 ELSE 0 END) = 1",
                 (self.character_id, iso(last), iso(last)),
             ).fetchall()
         wakes = [upcoming]
@@ -116,7 +117,7 @@ class BodyClock:
                 db,
                 user_id,
                 self.character_id,
-                [m for m in said if since <= history.said_at(m) < now],
+                [m for m in said if since <= history.tidied_at(m) < now],
                 now,
                 extract=args.memory.online_extraction,
             )

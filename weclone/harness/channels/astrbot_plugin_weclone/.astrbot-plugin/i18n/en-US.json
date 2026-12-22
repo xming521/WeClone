@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "display_name": "WeClone AI Clone",
+    "short_desc": "Lets your WeClone AI clone chat through a bot in AstrBot.",
+    "desc": "Connects a bot in AstrBot to your WeClone AI clone: private messages go to the clone, and the bot sends its replies."
+  },
+  "config": {
+    "channels": {
+      "description": "Channels",
+      "hint": "Each bot goes with one channel on WeClone's AI clone page. Once connected, only the clone answers the bot's private chats.",
+      "templates": {
+        "channel": {
+          "name": "Channel",
+          "address": {
+            "description": "Address",
+            "hint": "Copy it from the Channels tab in WeClone."
+          },
+          "token": {
+            "description": "Token",
+            "hint": "Shown when you add the channel. You can regenerate it on the Channels tab."
+          },
+          "bot": {
+            "description": "Bot ID",
+            "hint": "The ID on AstrBot's bots page. Leave it empty if you have only one bot."
+          }
+        }
+      }
+    }
+  }
+}

@@ -60,8 +60,19 @@ def stamp(moment: str, zone: tzinfo) -> str:
 
 
 def said_at(row) -> str:
-    """When a message was said: a contact's when it came, the clone's or the owner's when it went out."""
+    """When a message was said: a contact's when it came, or was sent if it came late, the clone's or the owner's
+    when it went out."""
     return row["sent_at"] or row["created_at"]
+
+
+def tidied_at(row) -> str:
+    """The time a tidy-up goes by: when a message was said, but for a contact's when it came, so that one said
+    before the last tidy-up and come after it is not passed over."""
+    return row["created_at"] if row["author"] == "contact" else said_at(row)
+
+
+# The same for a row of messages m, in SQL.
+TIDIED_AT = "CASE WHEN m.author='contact' THEN m.created_at ELSE COALESCE(m.sent_at, m.created_at) END"
 
 
 def shown(message: dict) -> str:

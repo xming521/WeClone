@@ -4,14 +4,17 @@ Frames are JSON objects with a `type`:
 
     adapter -> harness  hello  the platform's name (the prompt says it) and whether the platform lets it push
     adapter -> harness  event  a message from a contact: platform message id, sender id and name, reply address,
-                               kind, text, and the quoted text of a quote
+                               kind, text, the quoted text of a quote, and how many seconds ago it was sent
+    harness -> adapter  received  an event is stored: its platform message id, and whether a reply will be made
     harness -> adapter  send   a message of the clone that is due: its id, the reply address, the text, and for a
-                               channel that answers at once the platform id of the message it answers
+                               channel that answers at once the platform id of the message it answers and whether
+                               more of the reply follows
     adapter -> harness  ack    a send's result: sent, with the platform's message id, or failed
-    harness -> adapter  error  a frame that could not be taken
+    harness -> adapter  error  a frame that could not be taken, with an event's platform message id
 
-Each message is sent once: one whose ack does not come in time, or whose connection goes before it does, is left
-unknown and not sent again.
+An event is stored once, however often it comes: an adapter keeps each until it is received or refused, and sends
+what is left again after a reconnect. Each message of the clone is sent once: one whose ack does not come in time,
+or whose connection goes before it does, is left unknown and not sent again.
 """
 
 import asyncio

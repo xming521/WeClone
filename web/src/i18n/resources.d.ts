@@ -483,15 +483,17 @@ export default interface Resources {
         "confirmRemoveTitle": "停用「{{name}}」？",
         "connected": "已连接",
         "disconnected": "未连接",
-        "intro": "渠道是分身收发消息的聊天账号，由机器人平台上的插件填入地址和令牌连接。",
+        "intro": "渠道是分身收发消息的聊天账号。在 AstrBot 中安装 WeClone 插件，填入渠道的地址和令牌即可连接，见<a>文档</a>。",
         "name": "渠道名称",
         "namePlaceholder": "例如：我的 QQ 小号",
         "never": "还没有插件连接过这个渠道。",
+        "plugin": "下载 AstrBot 插件",
         "reissue": "重新生成令牌",
         "remove": "停用渠道",
         "setup": {
           "address": "连接地址",
-          "once": "令牌仅显示一次。在插件里填写连接地址：",
+          "docker": "AstrBot 运行在 Docker 中时需要更换地址，见<a>文档</a>。",
+          "once": "令牌仅显示一次。在 AstrBot 的插件设置里填写连接地址：",
           "token": "和令牌："
         },
         "strategies": {
@@ -646,6 +648,7 @@ export default interface Resources {
     },
     "docs": {
       "botServer": "https://docs.weclone.love/zh/docs/chatbot/bot-token#启动服务",
+      "cloneChannel": "https://github.com/xming521/WeClone/blob/master/docs/zh/chatbot.md#接入-ai-分身",
       "styleDeps": "https://docs.weclone.love/zh/docs/deploy/environment#语言风格依赖"
     },
     "editor": {

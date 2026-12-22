@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { Download, Plus, RefreshCw } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { CopyField } from '../assistant/accessParts';
 import { SelectInput } from '../Dropdown';
@@ -14,6 +14,9 @@ function socketUrl(channelId: string) {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
   return `${scheme}://${window.location.host}/api/v1/channels/${channelId}/ws`;
 }
+
+/** Whether this page is open at an address that means another machine inside a container. */
+const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
 /** The chat accounts the clone is reached on. Each one's adapter connects with the channel's own token. */
 export function Channels({
@@ -93,9 +96,12 @@ export function Channels({
     );
 
   if (!channels) return null;
+  const docs = <a className="wc-link" href={t(($) => $.docs.cloneChannel)} target="_blank" rel="noreferrer" />;
   return (
     <div className="clone-channels">
-      <p className="summary-hint clone-lead">{t(($) => $.clone.channels.intro)}</p>
+      <p className="summary-hint clone-lead">
+        <Trans i18nKey={($) => $.clone.channels.intro} components={{ a: docs }} />
+      </p>
       {error && (
         <p className="wc-field__hint" data-tone="danger" role="alert">
           {error}
@@ -125,6 +131,11 @@ export function Channels({
                 <CopyField label={t(($) => $.clone.channels.setup.address)} text={socketUrl(channel.id)} />
                 <p className="summary-hint">{t(($) => $.clone.channels.setup.token)}</p>
                 <CopyField label={t(($) => $.access.token.title)} text={created.token} />
+                {loopback && (
+                  <p className="summary-hint">
+                    <Trans i18nKey={($) => $.clone.channels.setup.docker} components={{ a: docs }} />
+                  </p>
+                )}
                 <button className="wc-btn assistant-done" type="button" onClick={() => setCreated(null)}>
                   {t(($) => $.assistant.setup.done)}
                 </button>
@@ -173,7 +184,7 @@ export function Channels({
           </section>
         );
       })}
-      {adding ? (
+      {adding && (
         <form className="assistant-card clone-add" onSubmit={add}>
           <div className="wc-field">
             <label className="wc-field__label" htmlFor="channel-name">
@@ -198,16 +209,23 @@ export function Channels({
             </button>
           </div>
         </form>
-      ) : (
-        <button
-          className={`wc-btn clone-add-button${channels.length ? '' : ' wc-btn--primary'}`}
-          type="button"
-          onClick={() => setAdding(true)}
-        >
-          <Plus size={14} strokeWidth={1.8} aria-hidden="true" />
-          {t(($) => $.clone.channels.add)}
-        </button>
       )}
+      <div className="clone-channel-actions">
+        {!adding && (
+          <button
+            className={`wc-btn${channels.length ? '' : ' wc-btn--primary'}`}
+            type="button"
+            onClick={() => setAdding(true)}
+          >
+            <Plus size={14} strokeWidth={1.8} aria-hidden="true" />
+            {t(($) => $.clone.channels.add)}
+          </button>
+        )}
+        <a className="wc-btn wc-btn--ghost" href="/api/v1/channels/astrbot-plugin.zip" download>
+          <Download size={14} strokeWidth={1.8} aria-hidden="true" />
+          {t(($) => $.clone.channels.plugin)}
+        </a>
+      </div>
     </div>
   );
 }

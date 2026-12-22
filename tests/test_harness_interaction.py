@@ -585,6 +585,20 @@ def runs_of(http):
     return http.get("/api/v1/runs", params={"character_id": "c1"}).json()
 
 
+def test_a_message_that_comes_late_keeps_the_time_it_was_sent(clone):
+    """What a contact wrote while WeClone was away: answered from now, read with its own time."""
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime)
+    run_id = interaction.receive(channel_id, event("睡了吗", "m1", seconds_ago=9 * 3600))["run_id"]
+    assert parse(run_row(runtime, run_id)["start_after"]) > runtime.now()
+    script.append(said("昨晚睡早了"))
+    go(runtime, interaction, run_id)
+    assert "[11:00] 睡了吗" in client.sent[-1].messages[-1]["content"]
+    for wrong in ("昨天", -5, True):
+        with pytest.raises(ValueError, match="seconds_ago"):
+            event("在吗", "m2", seconds_ago=wrong)
+
+
 def test_an_adapter_connects_and_the_clone_answers_through_it(clone):
     runtime, _, _, client, script = clone
     runtime.args.interaction.latency = "fast"
@@ -628,8 +642,13 @@ def test_an_adapter_connects_and_the_clone_answers_through_it(clone):
                     "message_id": "m1",
                 }
             )
-            users = wait_for(lambda: http.get("/api/v1/users", params={"character_id": "c1"}).json())
+            assert ws.receive_json() == {"type": "received", "message_id": "m1", "answering": False}
+            users = http.get("/api/v1/users", params={"character_id": "c1"}).json()
             assert users[0]["nickname"] == "阿明" and users[0]["reply_mode"] == "off"
+            # Refused, with its id, so that the adapter does not send it again.
+            ws.send_json({"type": "event", "user_id": "wxid_p1", "text": "", "message_id": "m0"})
+            refused = ws.receive_json()
+            assert (refused["type"], refused["frame_type"], refused["message_id"]) == ("error", "event", "m0")
             contacts = http.get("/api/v1/contacts", params={"character_id": "c1"}).json()
             p1 = next(c for c in contacts if c["contact_id"] == "P1")
             assert p1["suggested_user_ids"] == [users[0]["id"]]
@@ -648,24 +667,30 @@ def test_an_adapter_connects_and_the_clone_answers_through_it(clone):
                     "reply_address": "umo",
                 }
             )
-            sent = ws.receive_json()
+            frames = {frame["type"]: frame for frame in (ws.receive_json(), ws.receive_json())}
+            assert frames["received"] == {"type": "received", "message_id": "m2", "answering": True}
+            sent = frames["send"]
             assert sent["text"] == "在呢" and sent["reply_address"] == "umo" and sent["in_reply_to"] == "m2"
+            assert sent["more"] is True
             ws.send_json({"type": "ack", "id": sent["id"], "ok": True, "message_id": "p1"})
-            assert ws.receive_json()["text"] == "咋了"
+            last = ws.receive_json()
+            assert last["text"] == "咋了" and last["more"] is False
             # A new token closes the old connection.
             http.post(f"/api/v1/channels/{made['id']}/token")
             with pytest.raises(WebSocketDisconnect) as closed:
                 ws.receive_json()
             assert closed.value.code == 4001
         page = wait_for(
-            lambda: [
-                (m["author"], m["status"])
-                for m in http.get(
-                    "/api/v1/chat/messages", params={"user_id": users[0]["id"], "character_id": "c1"}
-                ).json()
-            ]
-            if run_row(runtime, runs_of(http)[0]["id"])["status"] == "done"
-            else None
+            lambda: (
+                [
+                    (m["author"], m["status"])
+                    for m in http.get(
+                        "/api/v1/chat/messages", params={"user_id": users[0]["id"], "character_id": "c1"}
+                    ).json()
+                ]
+                if run_row(runtime, runs_of(http)[0]["id"])["status"] == "done"
+                else None
+            )
         )
         assert page == [
             ("contact", "received"),

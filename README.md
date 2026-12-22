@@ -46,7 +46,7 @@ Your life portrait organizes your background, goals, preferences, and recent upd
 - 🗺️ **Interactive life portrait**: your portrait is organized by domain and topic. Every fact traces back to its source and can be reviewed and edited. Extraction runs through Codex or any OpenAI-compatible API.
 - 🧠 **Connect personal assistants**: Claude Code, Codex, dots, Muse, Grok Bot and other personal assistants use your portrait through MCP or their memory. You choose which domains and privacy levels they get.
 - 🗣️ **Speaking style analysis**: 179 style features in ten categories, covering vocabulary, syntax, tone, emotion, rhetoric and conversational rhythm.
-- 🤖 **AI clone**: no training required. A large model replies from your portrait, memories and speaking style, with trial chats, per-contact relationship and reply settings, and rules in the web UI. Chat app plugins are not available yet.
+- 🤖 **AI clone**: no training required. A large model replies from your portrait, memories and speaking style, with trial chats, per-contact relationship and reply settings, and rules in the web UI. It connects to chat apps through AstrBot.
 - 🔒 **Privacy first**: encrypted local storage by default, a privacy level on every fact, and full control over what is exported and shared.
 
 <a href="https://docs.weclone.love/img/architecture/overview-light-en.webp">
@@ -63,7 +63,7 @@ Your life portrait organizes your background, goals, preferences, and recent upd
 
 ## 📰 Recent Updates
 
-- [26/12/22] AI clone: replies with a large model API, your portrait and your speaking style, with trial chats, per-contact relationship and reply settings, and nightly memory tidy-ups in the web UI
+- [26/12/22] AI clone: replies with a large model API, your portrait and your speaking style, with trial chats, per-contact relationship and reply settings, and nightly memory tidy-ups in the web UI. It connects to chat apps through AstrBot
 - [26/12/05] WhatsApp added as a data source, from chats exported on the phone or a full Android backup. WhatsApp and Telegram chats can be uploaded in the web UI
 - [26/11/03] Life portrait: `build-profile` extracts, organizes and summarizes your portrait in one command, ready for fact-by-fact review in the web UI
 - [26/11/03] Assistant access: Claude Code, Codex and other personal assistants read your portrait over MCP
@@ -119,7 +119,7 @@ The AI clone uses a large model API with your portrait and speaking style to rep
 weclone-cli server --harness
 ```
 
-Open the AI clone page at http://127.0.0.1:5175, create your clone, and start a trial chat on the Chats tab. You can set each contact's relationship and reply mode and handle replies waiting on the To do tab. Chat app plugins are not available yet, so for now you can only try it in the web UI. See [AI clone](docs/en/clone.md).
+Open the AI clone page at http://127.0.0.1:5175, create your clone, and start a trial chat on the Chats tab. You can set each contact's relationship and reply mode and handle replies waiting on the To do tab. To connect it to chat apps through AstrBot, see [Connect the AI clone](docs/en/chatbot.md#connect-the-ai-clone). For everything else, see [AI clone](docs/en/clone.md).
 
 ### 5. Fine-tune a clone
 
@@ -175,7 +175,7 @@ Full tutorials, configuration reference and FAQ are on the [documentation site](
 - [x] Life portrait: extraction, review and portrait summary
 - [x] Long-term memory for personal assistants, over MCP or the portrait summary
 - [x] AI clone driven by your portrait, memories and speaking style
-- [ ] Connect the AI clone to chat apps
+- [x] Connect the AI clone to chat apps through AstrBot
 - [ ] Support more data sources
 - [ ] Richer context: including contextual conversations, chat participant information, time, etc.
 - [ ] Multimodal support: image support already implemented

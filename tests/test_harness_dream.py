@@ -12,7 +12,7 @@ from tests.test_harness_chat import said, user
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.data.agent.interaction_rhythm import DEFAULTS
 from weclone.harness import knowledge, prompt, tasks
-from weclone.harness.chat import ChatService
+from weclone.harness.chat import ChatService, insert_message
 from weclone.harness.clock import SimulatedClock, iso, utc
 from weclone.harness.runtime import Harness
 from weclone.prompts import harness as text
@@ -141,6 +141,39 @@ def test_a_night_turns_the_days_chat_into_memory_used_once_it_leaves_the_recent_
         "recall", json.dumps({"keywords": ["打球"]})
     )
     assert found.startswith("- 对方约B 2026-01-11 下午三点打球（2026-01-10）")
+
+
+def test_a_message_that_came_after_the_night_but_was_sent_before_it_is_tidied_the_next(clone):
+    """WeClone was away: the message is read at the time it was sent, and the night after it came takes it."""
+    runtime, replies, dreams, dream_client = clone
+    uid = user(runtime, "P1")
+    chat(runtime, replies, uid, "明天打球不", "好啊")
+    clock = tasks.BodyClock(runtime, "c1")
+    runtime.clock.set(at(11, 1))
+    dreams.append(extracted(("A约B打球", [])))
+    clock.tick()
+    runtime.clock.set(at(11, 9))
+    with runtime.store.connect() as db:
+        insert_message(
+            db,
+            user_id=uid,
+            character_id="c1",
+            author="contact",
+            content="改到周日吧",
+            status="received",
+            now=runtime.now_iso(),
+            sent_at=iso(at(10, 23)),
+        )
+    runtime.clock.set(at(12, 1))
+    dreams.append(extracted(("A想改到周日", [])))
+    clock.tick()
+    assert "[1] 23:00 A：改到周日吧" in dream_client.sent[-1].messages[0]["content"]
+    assert [
+        row["start_at"] for row in rows(runtime, "SELECT start_at FROM chat_episodes ORDER BY start_at")
+    ] == [
+        iso(at(10, 20)),
+        iso(at(10, 23)),
+    ]
 
 
 def test_a_pair_chatting_at_night_is_tidied_once_quiet_in_one_episode(clone):

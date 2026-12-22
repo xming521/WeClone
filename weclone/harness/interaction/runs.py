@@ -54,6 +54,7 @@ BUSY = ("generating", "scheduled", "sending")
 # A message of a run that went out, or may have.
 OUT = ("sending", "sent", "unknown")
 TEXT_CHARS = 4000
+MAX_AGE_SECONDS = 365 * 24 * 3600
 
 
 @dataclass
@@ -67,6 +68,9 @@ class Event:
     name: str | None = None
     reply_address: str | None = None
     quote: str | None = None
+    # How long ago the contact sent it: long for one kept while WeClone was away. Told as an age, not a time, so that
+    # the adapter's clock need not agree with WeClone's.
+    seconds_ago: float = 0
 
     @classmethod
     def parse(cls, frame: dict) -> "Event":
@@ -91,6 +95,9 @@ class Event:
         if kind in ("text", "quote") and not text.strip():
             raise ValueError("A text message needs text")
         name = field("user_name", 200)
+        ago = frame.get("seconds_ago") or 0
+        if isinstance(ago, bool) or not isinstance(ago, (int, float)) or not 0 <= ago <= MAX_AGE_SECONDS:
+            raise ValueError("seconds_ago must be a number of seconds")
         return cls(
             user=user,
             text=text,
@@ -99,6 +106,7 @@ class Event:
             name=name.strip()[:40] or None if name else None,
             reply_address=field("reply_address", 1000),
             quote=field("quote", TEXT_CHARS) if kind == "quote" else None,
+            seconds_ago=ago,
         )
 
 
@@ -396,6 +404,7 @@ class Interaction:
                 content=event.text,
                 status="received",
                 now=now,
+                sent_at=iso(parse(now) - timedelta(seconds=event.seconds_ago)),
                 channel_id=channel_id,
                 kind=event.kind,
                 platform_message_id=event.message_id,
@@ -645,6 +654,12 @@ class Interaction:
                     ids,
                 ).fetchone()
                 frame["in_reply_to"] = answered[0] if answered else None
+                frame["more"] = bool(
+                    db.execute(
+                        "SELECT 1 FROM messages WHERE run_id=? AND status='planned' AND id!=?",
+                        (run["id"], message_id),
+                    ).fetchone()
+                )
             db.execute(
                 "UPDATE messages SET status='sending', reply_address=?, sent_at=? WHERE id=?",
                 (address, now, message_id),
@@ -743,7 +758,7 @@ class Interaction:
                                 "content": m["content"],
                                 "kind": m["kind"],
                                 "metadata": json.loads(m["metadata"] or "{}"),
-                                "at": m["created_at"],
+                                "at": history.said_at(m),
                             }
                             for m in asked
                         ],
