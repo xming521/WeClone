@@ -1178,7 +1178,7 @@
       },
       "clone": {
         "label": "AI clone",
-        "hint": "Prepares your speaking style for an AI clone; a clone you can talk to is still in development"
+        "hint": "Gives your AI clone your portrait and your way of talking"
       }
     },
     "prepare": {

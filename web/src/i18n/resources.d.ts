@@ -338,7 +338,7 @@ export default interface Resources {
           "label": "个人助手"
         },
         "clone": {
-          "hint": "为 AI 分身准备语言风格，可对话的分身仍在开发中",
+          "hint": "让 AI 分身用你的画像和说话方式聊天",
           "label": "AI 分身"
         }
       },
