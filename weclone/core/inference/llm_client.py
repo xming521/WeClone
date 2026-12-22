@@ -18,7 +18,7 @@ from typing import Any, Callable, Iterable, Iterator, Literal, Protocol
 
 import httpx
 import pyjson5
-from openai import APITimeoutError, BadRequestError, OpenAI
+from openai import APITimeoutError, BadRequestError, DefaultHttpxClient, OpenAI
 from pydantic import BaseModel
 
 from weclone.utils.secure_storage import is_encrypted_mode, runtime_directory
@@ -32,6 +32,7 @@ from ._common import (
     OPENAI_API_MAX_DELAY,
     OPENAI_API_MAX_RETRIES,
     calculate_retry_delay,
+    is_loopback,
     logger,
     openrouter_proxy_url,
     project_root,
@@ -648,7 +649,13 @@ class OpenAICompatibleClient(BaseBatchMixin):
         self.extra_body = dict(extra_body or {})
         self.structured_output = structured_output
         proxy_url = openrouter_proxy_url(base_url or "")
-        self.http_client = httpx.Client(proxy=proxy_url, timeout=timeout) if proxy_url else None
+        if proxy_url:
+            self.http_client = httpx.Client(proxy=proxy_url, timeout=timeout)
+        elif is_loopback(base_url or ""):
+            # A proxy the environment names cannot reach a service on this machine.
+            self.http_client = DefaultHttpxClient(trust_env=False, timeout=timeout)
+        else:
+            self.http_client = None
         self.client = OpenAI(
             api_key=api_key, base_url=base_url, max_retries=0, timeout=timeout, http_client=self.http_client
         )

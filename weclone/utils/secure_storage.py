@@ -923,6 +923,8 @@ def sensitive_runtime(
             "TORCHINDUCTOR_CACHE_DIR": str(cache / "torch"),
             "VLLM_CACHE_ROOT": str(cache / "vllm"),
             "XDG_CACHE_HOME": str(cache / "xdg"),
+            "GRADIO_TEMP_DIR": str(cache / "gradio"),
+            "GRADIO_ANALYTICS_ENABLED": "False",
             "WANDB_MODE": "disabled",
             "WANDB_DISABLED": "true",
         }

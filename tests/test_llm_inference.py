@@ -7,6 +7,7 @@ import threading
 import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -911,6 +912,30 @@ def test_a_meter_tells_when_the_requests_keep_failing(monkeypatch):
     assert meter.failing() is None
     meter.ended(("503 busy", 503))
     assert meter.failing().status == 503
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost"])
+def test_a_service_on_this_machine_is_reached_past_the_proxy(monkeypatch, host):
+    class Models(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'{"object": "list", "data": [{"id": "local", "object": "model"}]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Models) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with OpenAICompatibleClient(api_key="k", base_url=f"http://{host}:{server.server_port}/v1") as client:
+            assert client.client.models.list(timeout=5).data[0].id == "local"
+        server.shutdown()
 
 
 def test_a_client_reports_each_request_and_sends_none_once_they_keep_failing(api, monkeypatch):
