@@ -139,7 +139,7 @@ class TelegramChatParser:
                 elif isinstance(item, dict) and "text" in item:
                     content += item["text"]
 
-        return content.replace('\\"', "")
+        return content
 
     def determine_sender_type(self, from_id: str) -> int:
         return 1 if from_id == self.my_user_id else 0
