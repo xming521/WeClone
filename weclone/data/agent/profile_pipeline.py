@@ -576,7 +576,9 @@ def run(
             with build.stage("summaries"):
                 from weclone.server.profile_summary import build_summaries
 
-                save_summaries, missing = (lambda: "", "") if cutoff is not None else build_summaries(output_dir)
+                save_summaries, missing = (
+                    (lambda: "", "") if cutoff is not None else build_summaries(output_dir)
+                )
             if missing:
                 click.echo(f"画像总结：{missing}")
 
