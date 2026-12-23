@@ -13,6 +13,7 @@ import pytest
 from tests.fake_responses import FakeResponses, answer, call, model_input, stall, tool_names
 from tests.harness_data import KEYS, write_run
 from tests.test_harness_interaction import Connected, event, go, run_row
+from weclone.core.inference.usage import UsageLimitReached
 from weclone.harness import characters, knowledge
 from weclone.harness.channels import registry
 from weclone.harness.chat import ChatService
@@ -28,11 +29,17 @@ pytestmark = pytest.mark.skipif(shutil.which("codex") is None, reason="needs the
 ZONE = ZoneInfo("Asia/Shanghai")
 
 
+def codex_settings(**changes):
+    """Settings whose model service is Codex, as the settings page writes them."""
+    codex = {"command": "codex", "model": "gpt-6.2-sol", "effort": "low", "sandbox": "read-only"}
+    return {"agent_distill_args": {"llm_provider": "codex_exec"}, "codex_exec_args": {**codex, **changes}}
+
+
 @pytest.fixture
 def clone(tmp_path, storage, monkeypatch):
     """A clone replying through codex, logged in to a provider that is the fake; `built` gets each prompt the
     backend is asked with."""
-    storage()
+    storage(extra=codex_settings())
     fake = FakeResponses()
     home = Path(os.environ["CODEX_HOME"])
     (home / "auth.json").write_text(json.dumps({"OPENAI_API_KEY": "sk-test"}))
@@ -41,7 +48,7 @@ def clone(tmp_path, storage, monkeypatch):
         'wire_api = "responses"\n'
     )
     runtime = Harness(
-        HarnessArgs(data_dir=str(tmp_path / "harness"), timezone="Asia/Shanghai", backend="codex"),
+        HarnessArgs(data_dir=str(tmp_path / "harness"), timezone="Asia/Shanghai"),
         clock=SimulatedClock(datetime(2026, 1, 10, 20, tzinfo=ZONE)),
     )
     registry_path = tmp_path / "contacts.json"
@@ -58,6 +65,12 @@ def clone(tmp_path, storage, monkeypatch):
     yield runtime, fake, built
     runtime.close()
     fake.close()
+
+
+def replier(runtime):
+    kind, backend = runtime.reply_backend()
+    assert kind == "codex"
+    return backend
 
 
 def web_user(runtime):
@@ -116,7 +129,35 @@ def test_the_model_sees_blocks_1_to_6_as_the_api_backend_builds_them(clone):
     service.chat(user, "c1", "那说定了")
     assert fake.requests[-1]["prompt_cache_key"] != fake.requests[0]["prompt_cache_key"]
     assert model_input(fake.requests[-1])[0] == ("message", "developer", built[-1].system)
-    assert len(runtime.codex().threads) == 1
+    assert len(replier(runtime).threads) == 1
+
+
+def test_a_model_chosen_in_the_settings_is_used_from_the_next_reply(clone, storage):
+    runtime, fake, _ = clone
+    service, user = ChatService(runtime), web_user(runtime)
+    fake.script += [answer("在"), answer("嗯"), answer("好")]
+    service.chat(user, "c1", "在吗")
+    server = replier(runtime).server
+    storage(extra=codex_settings(effort="high"))
+    service.chat(user, "c1", "吃了吗")
+    storage(extra=codex_settings(effort="high", model="gpt-6.2-astra"))
+    service.chat(user, "c1", "出来玩")
+    asked = [(request["model"], request["reasoning"]["effort"]) for request in fake.requests]
+    assert asked == [("gpt-6.2-sol", "low"), ("gpt-6.2-sol", "high"), ("gpt-6.2-astra", "high")]
+    # Only another model opens another thread, on the same app-server.
+    keys = [request["prompt_cache_key"] for request in fake.requests]
+    assert keys[0] == keys[1] != keys[2]
+    assert replier(runtime).server is server and len(replier(runtime).threads) == 1
+
+
+def test_the_night_is_tidied_on_codex_too(clone):
+    runtime, *_ = clone
+    client = runtime.dream_client()
+    assert (client.provider, client.model, client.effort) == ("codex_exec", "gpt-6.2-sol", "low")
+    assert runtime.dream_client() is client
+    # A client that met the usage limit sends nothing more: the next night gets another.
+    client.limit = UsageLimitReached("limit")
+    assert runtime.dream_client() is not client
 
 
 def test_calls_past_the_limit_are_not_run_and_a_handoff_ends_the_reply(clone):
@@ -182,7 +223,7 @@ def test_an_app_server_that_exits_fails_the_turn_and_the_next_reply_starts_over(
     worker = threading.Thread(target=chat)
     worker.start()
     assert fake.arrived.wait(30)
-    runtime.codex().server.process.kill()
+    replier(runtime).server.process.kill()
     worker.join(20)
     run = last_run(runtime)
     assert failed == ["reply_failed"] and (run["status"], run["error_code"]) == (

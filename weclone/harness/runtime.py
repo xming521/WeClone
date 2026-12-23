@@ -5,6 +5,8 @@ import random
 import threading
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
 
 from loguru import logger
 
@@ -16,6 +18,10 @@ from weclone.harness.plugins import Plugins
 from weclone.utils import secure_storage
 from weclone.utils.config_models import HarnessArgs
 
+if TYPE_CHECKING:
+    from weclone.harness.codex import CodexReplier
+
+# Requests out at once, at most: the settings' concurrency can lower it.
 # Replies come one per contact at a time; a few contacts may be answered at once.
 REPLY_WORKERS = 4
 # The background loop's own client, so that a night's extraction never holds up a reply.
@@ -35,9 +41,9 @@ class Harness:
         codex=None,
         replay: bool = False,
     ):
-        """`reply_client` and `dream_client` replace the model clients built from the settings, `codex` the codex
-        backend and `store` the business database, as a replay does; a replay leaves out the plugins it cannot
-        use."""
+        """`reply_client` and `dream_client` replace the model clients built from the settings, `codex` makes replies
+        come from this codex backend, and `store` replaces the business database, as a replay does; a replay leaves
+        out the plugins it cannot use."""
         self.config_path = Path(config_path or config.settings_path())
         self.args = args or config.load(self.config_path)
         self.store = store or HarnessStore(config.data_dir(self.args))
@@ -45,10 +51,10 @@ class Harness:
         self.clock = clock or SystemClock()
         self.zone = owner_zone(self.args.timezone)
         self.plugins = Plugins.load(self.args.plugins, replay=replay)
-        self._clients = {"reply": reply_client, "dream": dream_client}
-        # The model service each client built here talks to.
-        self._services: dict[str, dict] = {}
-        self._codex = codex
+        self._given = {"reply": reply_client, "dream": dream_client, "codex": codex}
+        # The model clients built from the settings, each with the model service it was built for.
+        self._clients: dict[str, tuple[SimpleNamespace, Any]] = {}
+        self._codex: CodexReplier | None = None
         self._clients_lock = threading.Lock()
         self._pair_locks: dict[tuple[str, str], threading.Lock] = {}
         # Draws of the frequency control; a replay seeds it.
@@ -76,30 +82,40 @@ class Harness:
         except (secure_storage.SecurityError, OSError) as exc:
             logger.warning(f"没能在本机记住数据密钥，服务重启后要登录一次网页，AI 分身才会工作：{exc}")
 
-    def client(self, purpose: str):
-        """The model client for replies ("reply") or for the background loop ("dream"), built on first use from the
-        API model service of the settings, and again once the owner has changed it there. The one before is let go,
-        not closed: a reply may still be under way with it."""
+    def reply_backend(self) -> tuple[str, Any]:
+        """What the next reply comes from: ("codex", the codex backend) or ("api", a model client), by the model
+        service of the settings as it is now, so a change there takes effect from the next reply. A reply under way
+        goes on with what it has. Raises when no model service is set up."""
         with self._clients_lock:
-            if self._clients[purpose] is None or purpose in self._services:
-                from weclone.core.inference.llm_client import build_llm_client, load_api_config
-
-                service = load_api_config(self.config_path)
-                if self._clients[purpose] is None or service != self._services[purpose]:
-                    self._clients[purpose] = build_llm_client(
-                        "api", **service, max_workers=REPLY_WORKERS if purpose == "reply" else DREAM_WORKERS
-                    )
-                    self._services[purpose] = service
-            return self._clients[purpose]
-
-    def codex(self):
-        """The codex backend, for `backend: codex`; its app-server starts with the first reply."""
-        with self._clients_lock:
+            for kind, given in (("codex", self._given["codex"]), ("api", self._given["reply"])):
+                if given is not None:
+                    return kind, given
+            service = config.model_service(self.config_path)
+            if service.llm_provider != "codex_exec":
+                return "api", self._client("reply", service)
             if self._codex is None:
                 from weclone.harness.codex import CodexReplier
 
-                self._codex = CodexReplier(config.codex_command(self.config_path), self.args.codex)
-            return self._codex
+                self._codex = CodexReplier(service)
+            self._codex.service = service
+            return "codex", self._codex
+
+    def dream_client(self):
+        """The model client of the background loop, on the same model service."""
+        with self._clients_lock:
+            return self._given["dream"] or self._client("dream", config.model_service(self.config_path))
+
+    def _client(self, purpose: str, service: SimpleNamespace):
+        """The client kept for `purpose`, built again once the service changed or the client stopped, as it does for
+        good at the account's usage limit. The one before is let go, not closed: it may still be in use."""
+        from weclone.data.agent.distill_profile import build_client
+
+        kept = self._clients.get(purpose)
+        if kept is None or kept[0] != service or kept[1].stopped is not None:
+            workers = REPLY_WORKERS if purpose == "reply" else DREAM_WORKERS
+            client = build_client(service, max_workers=min(workers, service.batch_size))
+            kept = self._clients[purpose] = (service, client)
+        return kept[1]
 
     def pair_lock(self, user_id: str, character_id: str) -> threading.Lock:
         """Held by a reply from storing the message it answers to storing itself, so that one pair's replies go one
@@ -108,8 +124,7 @@ class Harness:
             return self._pair_locks.setdefault((user_id, character_id), threading.Lock())
 
     def close(self) -> None:
-        for client in self._clients.values():
-            if client is not None and hasattr(client, "close"):
-                client.close(wait=False, cancel_futures=True)
+        for _, client in self._clients.values():
+            client.close(wait=False, cancel_futures=True)
         if self._codex is not None:
             self._codex.close()

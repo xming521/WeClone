@@ -258,33 +258,33 @@ class ChatService:
     def generate(
         self, conversation, built: prompt.Prompt, cancelled=None
     ) -> tuple[reply.Reply, list[str], Tools]:
-        """One reply from the backend of the settings: the model's result, its lines tidied as the owner ends them,
+        """One reply from the model service of the settings: the model's result, its lines tidied as the owner ends them,
         and its tools with the calls it made."""
         tools = self.tools(conversation, built)
-        args = self.harness.args
-        if args.backend == "codex":
-            result = self.harness.codex().generate(
+        max_rounds = self.harness.args.tools.max_rounds
+        try:
+            kind, backend = self.harness.reply_backend()
+        except Exception as exc:
+            logger.warning(f"回复模型不可用：{type(exc).__name__}: {exc}")
+            return (
+                reply.Reply(error=f"{type(exc).__name__}: {exc}", unavailable="model_unavailable"),
+                [],
+                tools,
+            )
+        if kind == "codex":
+            result = backend.generate(
                 (conversation.user["id"], conversation.character["id"]),
                 built,
                 tools,
-                max_rounds=args.tools.max_rounds,
+                max_rounds=max_rounds,
                 cancelled=cancelled,
             )
         else:
-            try:
-                client = self.harness.client("reply")
-            except Exception as exc:
-                logger.warning(f"回复模型不可用：{type(exc).__name__}: {exc}")
-                return (
-                    reply.Reply(error=f"{type(exc).__name__}: {exc}", unavailable="model_unavailable"),
-                    [],
-                    tools,
-                )
             result = reply.generate(
-                client,
+                backend,
                 built.messages,
                 tools,
-                max_rounds=args.tools.max_rounds,
+                max_rounds=max_rounds,
                 model_config=conversation.character["model_config"],
                 cancelled=cancelled,
             )

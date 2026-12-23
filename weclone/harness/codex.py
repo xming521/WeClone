@@ -23,6 +23,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from queue import Empty, Queue
+from types import SimpleNamespace
 from typing import Callable
 
 from loguru import logger
@@ -37,7 +38,6 @@ from weclone.harness.prompt import Prompt
 from weclone.harness.reply import Reply
 from weclone.harness.tools import Tools
 from weclone.prompts import harness as text
-from weclone.utils.config_models import HarnessCodexArgs
 
 REQUEST_SECONDS = 60
 # How often a turn looks whether its run was cancelled meanwhile.
@@ -218,7 +218,8 @@ class AppServer:
 @dataclass
 class Thread:
     id: str
-    model: str | None
+    wanted: str  # the settings' model
+    model: str | None  # the one Codex says it uses
     base: str  # blocks 1-5
     specs: list[dict]
     history: list[dict] = field(default_factory=list)  # block 6 as it is in the thread
@@ -236,11 +237,15 @@ def item(message: dict) -> dict:
 
 class CodexReplier:
     """The codex backend of one harness: its private Codex home and app-server, started on the first reply, and a
-    thread for each pair. One pair's replies come one at a time (Harness.pair_lock); other pairs' run alongside."""
+    thread for each pair. One pair's replies come one at a time (Harness.pair_lock); other pairs' run alongside.
 
-    def __init__(self, command: str, args: HarnessCodexArgs):
-        self.command = command
-        self.args = args
+    `service` is the settings' model service (config.model_service): its codex command, model, effort and timeout, the
+    longest a reply may take, tool calls included. The harness puts a changed one in its place, which the next reply
+    uses."""
+
+    def __init__(self, service: SimpleNamespace):
+        self.service = service
+        self.command = service.codex_command
         self.home: CodexHome | None = None
         self.server: AppServer | None = None
         self.threads: dict[tuple[str, str], Thread] = {}
@@ -283,13 +288,13 @@ class CodexReplier:
     ) -> Reply:
         """The pair's reply, its tool calls run here as Codex asks for them. Stops early, with an error, when
         `cancelled` turns true, as when the contact writes again meanwhile."""
-        reply = Reply()
+        reply, service = Reply(), self.service
         try:
             server = self._server()
         except Unavailable as exc:
             return Reply(error=str(exc), unavailable="codex_unavailable")
         try:
-            thread = self._thread(server, key, built, tools.specs)
+            thread = self._thread(server, key, built, tools.specs, service.model)
             reply.model = thread.model
             with server.listen(thread.id) as events:
                 turn = server.request(
@@ -297,11 +302,13 @@ class CodexReplier:
                     {
                         "threadId": thread.id,
                         "input": [{"type": "text", "text": built.turn}],
-                        "effort": self.args.effort,
+                        "effort": service.effort,
                     },
                 )["turn"]["id"]
                 try:
-                    self._follow(server, events, thread, turn, tools, max_rounds, reply, cancelled)
+                    self._follow(
+                        server, events, thread, turn, tools, max_rounds, service.timeout, reply, cancelled
+                    )
                 finally:
                     if not server.dead.is_set():
                         server.request("thread/revert", {"threadId": thread.id, "beforeTurnId": turn})
@@ -315,13 +322,16 @@ class CodexReplier:
             self.home.sync_auth()
         return reply
 
-    def _thread(self, server: AppServer, key: tuple[str, str], built: Prompt, specs: list[dict]) -> Thread:
+    def _thread(
+        self, server: AppServer, key: tuple[str, str], built: Prompt, specs: list[dict], model: str
+    ) -> Thread:
         """The pair's thread, holding blocks 1-6 of `built` and the tools of `specs`: the one it has with what was
         said since injected, or a new one."""
         with self._lock:
             found = self.threads.get(key)
         same = (
             found is not None
+            and found.wanted == model
             and found.base == built.system
             and found.specs == specs
             and built.history[: len(found.history)] == found.history
@@ -330,6 +340,7 @@ class CodexReplier:
             if found is not None:
                 self._drop(server, key)
             params = {
+                "model": model,
                 "baseInstructions": built.system,
                 "dynamicTools": [dynamic(spec) for spec in specs],
                 "cwd": str(server.cwd),
@@ -337,10 +348,8 @@ class CodexReplier:
                 "approvalPolicy": "never",
                 "ephemeral": False,
             }
-            if self.args.model:
-                params["model"] = self.args.model
             started = server.request("thread/start", params)
-            found = Thread(started["thread"]["id"], started.get("model"), built.system, specs)
+            found = Thread(started["thread"]["id"], model, started.get("model"), built.system, specs)
             with self._lock:
                 self.threads[key] = found
         said = built.history[len(found.history) :]
@@ -367,11 +376,12 @@ class CodexReplier:
         turn: str,
         tools: Tools,
         max_rounds: int,
+        timeout: float,
         reply: Reply,
         cancelled: Callable[[], bool] | None,
     ) -> None:
         """Serves the turn's tool calls and reads its usage and answer, until it ends."""
-        deadline = time.monotonic() + self.args.turn_timeout_seconds
+        deadline = time.monotonic() + timeout
         answer, calls, stopping = None, 0, None
 
         def stop(reason: str | None) -> None:
@@ -389,7 +399,7 @@ class CodexReplier:
                 if cancelled is not None and cancelled():
                     stop("cancelled: the contact wrote again")
                 elif time.monotonic() > deadline:
-                    stop(f"timeout after {self.args.turn_timeout_seconds:g}s")
+                    stop(f"timeout after {timeout:g}s")
                 if stopping is not None and time.monotonic() - stopping > STOP_SECONDS:
                     raise CodexError("codex 没有停下这一轮")
                 continue

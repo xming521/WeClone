@@ -320,7 +320,7 @@ def _window(task: str, request, outcome) -> dict:
 def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
     """Sends PROBE_WINDOWS random windows of each task that have no answer yet, as the build sends them, and returns
     the estimate with what they used. Raises RuntimeError when no window got an answer."""
-    from weclone.core.inference.llm_client import RetryPolicy, build_llm_client, generate_each
+    from weclone.core.inference.llm_client import RetryPolicy, generate_each
 
     args = llm_settings(config_path)
     plan, pending = count(chats_of_sources(), args, purpose, from_scratch(reorganize))
@@ -344,21 +344,8 @@ def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
                 max_tokens=args.max_tokens,
             )
             jobs.append((Window(task, window, request), request))
-    client = build_llm_client(
-        args.llm_provider,
-        config_path=args.config_path,
-        model=args.model if codex else None,
-        max_workers=args.batch_size,
-        timeout=args.timeout,
-        effort=args.effort,
-        reasoning_effort=args.reasoning_effort,
-        extra_body=args.extra_body,
-        structured_output=args.structured_output,
-        command=args.codex_command,
-        sandbox=args.codex_sandbox,
-        # A service that keeps failing says so now rather than after the build's long retries.
-        retry_policy=RetryPolicy(max_retries=2),
-    )
+    # A service that keeps failing says so now rather than after the build's long retries.
+    client = distill_profile.build_client(args, retry_policy=RetryPolicy(max_retries=2))
     outcomes, stopped = [], None
     try:
         # Both tasks at once, every window going out as in a build.

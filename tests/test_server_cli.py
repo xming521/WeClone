@@ -11,8 +11,10 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from tests.profile_data import write_run
+from weclone.harness import config
 from weclone.server import api_service, app, style_view
 from weclone.utils import secure_storage
+from weclone.utils.config_models import HarnessArgs
 
 
 @pytest.mark.parametrize("options,expected", [
@@ -235,3 +237,10 @@ def test_style_comes_from_the_served_run(tmp_path, monkeypatch, storage):
         client.headers["X-WeClone-Request"] = "1"
         assert client.post("/api/auth/login", json={"password": "server-test"}).status_code == 200
         assert client.get("/api/style").status_code == 404
+
+
+def test_the_clones_data_goes_to_the_state_directory_unless_the_settings_say_where(tmp_path, storage):
+    storage()
+    assert config.data_dir(HarnessArgs()) == tmp_path / "state" / "harness"
+    assert config.data_dir(HarnessArgs(data_dir="elsewhere")) == secure_storage.HOME / "elsewhere"
+    assert config.data_dir(HarnessArgs(data_dir=str(tmp_path / "far"))) == tmp_path / "far"

@@ -2,6 +2,7 @@ import json
 import random
 from datetime import date, datetime
 from functools import partial
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -334,6 +335,7 @@ class FakeCodex:
 
     def __init__(self, log):
         self.log = log
+        self.service = SimpleNamespace(model="fake-codex", effort="low")
 
     def generate(self, key, built, tools, *, max_rounds, cancelled=None):
         self.log.append(built)
@@ -355,12 +357,7 @@ def test_codex_replies_are_kept_whole_while_their_tool_calls_return_the_same(
     tmp_path, replay_set, monkeypatch
 ):
     set_path, registry = replay_set
-    args = HarnessArgs(
-        data_dir=str(tmp_path / "harness"),
-        timezone="Asia/Shanghai",
-        backend="codex",
-        codex={"model": "fake-codex"},
-    )
+    args = HarnessArgs(data_dir=str(tmp_path / "harness"), timezone="Asia/Shanghai")
     options = {"character": {"name": "小明"}, "args": args, "registry_path": registry, "points": "all"}
     options["cache_path"] = tmp_path / "cache.sqlite"
     first = []
@@ -383,24 +380,32 @@ def test_codex_replies_are_kept_whole_while_their_tool_calls_return_the_same(
     assert changed.codex.misses == 1 and len(asked) == 1
 
 
-def test_a_codex_replay_from_the_command_line_names_its_model(tmp_path, replay_set, storage, monkeypatch):
+def test_a_replay_from_the_command_line_uses_the_model_service_of_the_settings(
+    tmp_path, replay_set, storage, monkeypatch
+):
     set_path, registry = replay_set
-    codex = {}
-    harness = {"data_dir": str(tmp_path / "harness"), "timezone": "Asia/Shanghai", "backend": "codex"}
-    storage(extra={"harness_args": {**harness, "codex": codex}})
+    codex = {"command": "codex", "effort": "low", "sandbox": "read-only"}
+    settings = {
+        "harness_args": {"data_dir": str(tmp_path / "harness"), "timezone": "Asia/Shanghai"},
+        "agent_distill_args": {"llm_provider": "codex_exec"},
+        "codex_exec_args": codex,
+    }
+    storage(extra=settings)
 
     class Codex(FakeCodex):
-        def __init__(self, command, args):
+        def __init__(self, service):
             super().__init__([])
+            self.service = service
 
     monkeypatch.setattr(runner, "CodexReplier", Codex)
     monkeypatch.setattr(runner, "Replay", partial(runner.Replay, registry_path=registry))
-    command = ["run", str(set_path), "--points", "all", "--name", "小明"]
-    # Codex's default model changes with its versions, which would mix in the replies kept from another one.
+    command = ["run", str(set_path), "--points", "all", "--name", "小明", "--output", str(tmp_path / "out")]
     unnamed = CliRunner().invoke(replay_commands, command)
-    assert unnamed.exit_code == 1 and "harness_args.codex.model" in unnamed.output
+    assert unnamed.exit_code == 1 and "codex_exec_args.model" in unnamed.output
 
     codex["model"] = "fake-codex"
-    storage(extra={"harness_args": {**harness, "codex": codex}})
+    storage(extra=settings)
     done = CliRunner().invoke(replay_commands, command)
     assert done.exit_code == 0 and "4 个点，模型请求 4 次" in done.output
+    manifest = secure_storage.read_json(tmp_path / "out" / runner.MANIFEST)
+    assert manifest["reply_model"] == {"backend": "codex", "model": "fake-codex", "effort": "low"}

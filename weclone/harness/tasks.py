@@ -20,6 +20,7 @@ from datetime import datetime, time, timedelta, tzinfo
 from loguru import logger
 
 from weclone.core.inference.llm_client import generate_each
+from weclone.core.inference.usage import UsageLimitReached
 from weclone.data.agent.chat_snapshot import SESSION_GAP_SECONDS
 from weclone.data.agent.interaction_rhythm import DEFAULTS
 from weclone.harness import characters, history, memory
@@ -28,6 +29,8 @@ from weclone.harness.runtime import Harness
 
 # The model client already retries a failed call within seconds; a job tries again later, after an outage.
 JOB_RETRY_SECONDS = 600
+# At the account's usage limit, as of a Codex plan, which lasts hours or days, jobs wait without using up attempts.
+LIMIT_RETRY_SECONDS = 3600
 # The loop wakes at least this often, so a suspended machine or a changed system clock is caught up with, and a clone
 # created while the server runs gets its clock.
 MAX_SLEEP_SECONDS = 300
@@ -168,8 +171,10 @@ class BodyClock:
 
     def extract(self, due: list[dict]) -> None:
         """Sends the jobs' requests. A job is started, its attempt counted, only as its request goes out, so the jobs
-        still waiting for a free worker when something goes wrong keep waiting as they were."""
+        still waiting for a free worker when something goes wrong keep waiting as they were. At the account's usage
+        limit all that are left wait longer."""
         harness = self.harness
+        client = harness.dream_client()
         sent: list[memory.Extraction] = []
         settled, error = set(), "interrupted"
 
@@ -183,16 +188,25 @@ class BodyClock:
 
         try:
             # Retried by the job, not here: a job's next attempt waits out an outage.
-            for done in generate_each(harness.client("dream"), requests(), memory.read, attempts=1):
+            for done in generate_each(client, requests(), memory.read, attempts=1):
                 job = done.job
+                if done.error and isinstance(client.stopped, UsageLimitReached):
+                    continue
                 with harness.store.connect() as db:
                     if done.error:
                         logger.warning(f"在线记忆抽取失败：{done.error}")
-                        memory.fail(db, job.job, done.error, harness.now_iso(), self.retry_at())
+                        memory.fail(db, job.job, done.error, harness.now_iso(), self.later(JOB_RETRY_SECONDS))
                     else:
                         memory.store(db, job, done.result, harness.now_iso())
                 # Only once written: a job whose result could not be stored fails with the others sent.
                 settled.add(job.job["id"])
+        except UsageLimitReached as exc:
+            logger.warning(f"模型服务的用量到了上限，在线记忆过一会儿再抽取：{exc}")
+            with harness.store.connect() as db:
+                for job in due:
+                    if job["id"] not in settled:
+                        memory.postpone(db, job, str(exc), harness.now_iso(), self.later(LIMIT_RETRY_SECONDS))
+            sent.clear()
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             raise
@@ -201,10 +215,10 @@ class BodyClock:
             if left:
                 with harness.store.connect() as db:
                     for job in left:
-                        memory.fail(db, job.job, error, harness.now_iso(), self.retry_at())
+                        memory.fail(db, job.job, error, harness.now_iso(), self.later(JOB_RETRY_SECONDS))
 
-    def retry_at(self) -> str:
-        return iso(self.harness.now() + timedelta(seconds=JOB_RETRY_SECONDS))
+    def later(self, seconds: float) -> str:
+        return iso(self.harness.now() + timedelta(seconds=seconds))
 
     def next_dream(self) -> datetime:
         with self.harness.store.connect(write=False) as db:

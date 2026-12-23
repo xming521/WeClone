@@ -63,7 +63,7 @@ Your life portrait organizes your background, goals, preferences, and recent upd
 
 ## 📰 Recent Updates
 
-- [26/12/22] AI clone: replies with a large model API, your portrait and your speaking style, with trial chats, per-contact relationship and reply settings, and nightly memory tidy-ups in the web UI. It connects to chat apps through AstrBot
+- [26/12/22] AI clone: replies with a large model, your portrait and your speaking style, with trial chats, per-contact relationship and reply settings, and nightly memory tidy-ups in the web UI. It connects to chat apps through AstrBot
 - [26/12/05] WhatsApp added as a data source, from chats exported on the phone or a full Android backup. WhatsApp and Telegram chats can be uploaded in the web UI
 - [26/11/03] Life portrait: `build-profile` extracts, organizes and summarizes your portrait in one command, ready for fact-by-fact review in the web UI
 - [26/11/03] Assistant access: Claude Code, Codex and other personal assistants read your portrait over MCP
@@ -113,7 +113,7 @@ Open http://127.0.0.1:5175, set a password, and build your portrait on the Build
 
 ### 4. Start your AI clone
 
-The AI clone uses a large model API with your portrait and speaking style to reply without training. Choose AI clone as the purpose when building your portrait so your speaking style is extracted too.
+The AI clone uses a large model with your portrait and speaking style to reply without training. Choose AI clone as the purpose when building your portrait so your speaking style is extracted too.
 
 ```bash
 weclone-cli server

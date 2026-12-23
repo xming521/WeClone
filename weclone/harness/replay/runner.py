@@ -29,8 +29,9 @@ from pathlib import Path
 
 from loguru import logger
 
-from weclone.core.inference.llm_client import INCOMPLETE, LLMResponse, build_llm_client
+from weclone.core.inference.llm_client import INCOMPLETE, LLMResponse
 from weclone.data.agent.contacts import DEFAULT_REGISTRY_PATH
+from weclone.data.agent.distill_profile import build_client
 from weclone.data.agent.llm_cache import LLMCache, cache_key
 from weclone.harness import characters, config, knowledge, tasks
 from weclone.harness.chat import ChatService, insert_message
@@ -44,7 +45,7 @@ from weclone.harness.runtime import DREAM_WORKERS, REPLY_WORKERS, Harness
 from weclone.harness.tools import Tools
 from weclone.prompts import harness as text
 from weclone.utils import secure_storage
-from weclone.utils.config_models import HarnessArgs, HarnessCodexArgs
+from weclone.utils.config_models import HarnessArgs
 
 FORMAT = 1
 CHARACTER_ID = "replay"
@@ -84,7 +85,10 @@ class CachedClient:
     def key(self, request) -> str:
         base = cache_key(
             self.task,
-            getattr(self.client, "model", None),
+            *(
+                getattr(self.client, name, None)
+                for name in ("model", "effort", "reasoning_effort", "extra_body")
+            ),
             request.model,
             request.messages,
             request.tools,
@@ -127,10 +131,9 @@ class CachedCodex:
     order; when one returns other than it did, as when the night's tidy-up changed what it reads, the reply is asked
     again."""
 
-    def __init__(self, replier, cache: LLMCache, args: HarnessCodexArgs):
+    def __init__(self, replier, cache: LLMCache):
         self.replier = replier
         self.cache = cache
-        self.args = args
         self.hits = self.misses = 0
         self._lock = threading.Lock()
         self._sent: Counter = Counter()
@@ -143,8 +146,8 @@ class CachedCodex:
     def generate(self, key, built, tools: Tools, *, max_rounds: int, cancelled=None) -> Reply:
         base = cache_key(
             "harness_reply_codex",
-            self.args.model,
-            self.args.effort,
+            self.replier.service.model,
+            self.replier.service.effort,
             built.system,
             built.history,
             built.turn,
@@ -220,6 +223,13 @@ def default_dir(args: HarnessArgs) -> Path:
     return config.data_dir(args) / "replay"
 
 
+def model_service(config_path: Path | None):
+    try:
+        return config.model_service(config_path)
+    except (OSError, ValueError) as exc:
+        raise ReplayError(f"模型服务没有配置好：{exc}") from None
+
+
 class Replay:
     def __init__(
         self,
@@ -262,30 +272,33 @@ class Replay:
         cache = LLMCache(cache_path or root / "llm_cache.sqlite")
         self._own_clients = []
         self.reply_client = self.codex = None
-        if self.args.backend == "codex":
-            if not self.args.codex.model:
-                # Codex's own default changes with its versions, unseen by the cache's keys and the manifest.
-                raise ReplayError("回放需要在 harness_args.codex.model 里写明模型")
-            if codex is None:
-                codex = CodexReplier(config.codex_command(config_path), self.args.codex)
-                self._own_clients.append(codex)
-            self.codex = CachedCodex(codex, cache, self.args.codex)
-            self.model = self.args.codex.model
+        if reply_client is None and codex is None:
+            service = model_service(config_path)
+            if service.llm_provider == "codex_exec":
+                codex = CodexReplier(service)
+            else:
+                reply_client = build_client(service, max_workers=min(REPLY_WORKERS, service.batch_size))
+            self._own_clients.append(codex or reply_client)
+        if codex is not None:
+            self.codex = CachedCodex(codex, cache)
+            self.reply_model = {
+                "backend": "codex",
+                "model": codex.service.model,
+                "effort": codex.service.effort,
+            }
         else:
-            if reply_client is None:
-                reply_client = build_llm_client(
-                    "api", config_path=config_path or config.settings_path(), max_workers=REPLY_WORKERS
-                )
-                self._own_clients.append(reply_client)
             self.reply_client = CachedClient(reply_client, cache, "harness_reply")
-            self.model = getattr(reply_client, "model", None)
+            self.reply_model = {
+                "backend": "api",
+                "model": getattr(reply_client, "model", None),
+                "effort": getattr(reply_client, "reasoning_effort", None),
+            }
         self.replies = self.codex or self.reply_client
         self.dream_client = None
         if online_memory:
             if dream_client is None:
-                dream_client = build_llm_client(
-                    "api", config_path=config_path or config.settings_path(), max_workers=DREAM_WORKERS
-                )
+                service = model_service(config_path)
+                dream_client = build_client(service, max_workers=min(DREAM_WORKERS, service.batch_size))
                 self._own_clients.append(dream_client)
             self.dream_client = CachedClient(dream_client, cache, "harness_online_memory")
 
@@ -410,7 +423,7 @@ class Replay:
             },
             "library": {"run": self.replay_set["run"], "snapshot_id": self.library.snapshot_id},
             "harness_args": self.args.model_dump(mode="json"),
-            "reply_model": {"backend": self.args.backend, "model": self.model},
+            "reply_model": self.reply_model,
             "prompt_version": text.PROMPT_VERSION,
             "extraction_version": text.EXTRACTION_VERSION if self.online_memory else None,
             "plugins": self.harness.plugins.versions,

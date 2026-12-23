@@ -893,7 +893,7 @@
     "aboutHint": "版本、项目主页、文档和社群",
     "model": {
       "title": "模型服务",
-      "hint": "构建画像时，聊天记录由此处设置的模型处理。",
+      "hint": "构建画像和 AI 分身都使用此处的模型，聊天记录会发送给它处理。",
       "backend": "接入方式",
       "backends": {
         "codex_exec": "Codex CLI",
@@ -1125,7 +1125,7 @@
       "purposeHint": "之后可随时构建另一种",
       "backend": "模型服务",
       "backendHint": "在<a>设置</a>页的模型服务中更改",
-      "backendChoiceHint": "保存后用于之后的所有构建。并发、超时等其他选项在<a>设置</a>页的模型服务中",
+      "backendChoiceHint": "保存后用于之后的所有构建和 AI 分身。并发、超时等其他选项在<a>设置</a>页的模型服务中",
       "tuningInvalid": "并发、超时等选项有误，请在<a>设置</a>页的模型服务中修改",
       "checking": "正在检查",
       "sources": "数据来源",

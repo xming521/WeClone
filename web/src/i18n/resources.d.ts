@@ -298,7 +298,7 @@ export default interface Resources {
       "loading": "正在读取构建状态",
       "prepare": {
         "backend": "模型服务",
-        "backendChoiceHint": "保存后用于之后的所有构建。并发、超时等其他选项在<a>设置</a>页的模型服务中",
+        "backendChoiceHint": "保存后用于之后的所有构建和 AI 分身。并发、超时等其他选项在<a>设置</a>页的模型服务中",
         "backendHint": "在<a>设置</a>页的模型服务中更改",
         "chatCount": "{{count}} 个聊天",
         "checking": "正在检查",
@@ -939,7 +939,7 @@ export default interface Resources {
         "extraBody": "额外请求参数",
         "extraBodyHint": "JSON 对象，合并到每次请求中，例如服务商自有的思考开关",
         "hideKey": "隐藏 Key",
-        "hint": "构建画像时，聊天记录由此处设置的模型处理。",
+        "hint": "构建画像和 AI 分身都使用此处的模型，聊天记录会发送给它处理。",
         "invalid": {
           "json": "需为 JSON 对象",
           "number": "需为正整数",

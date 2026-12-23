@@ -946,7 +946,7 @@
     "aboutHint": "Version, homepage, documentation and community",
     "model": {
       "title": "Model service",
-      "hint": "Building a portrait hands your chats to the model set here.",
+      "hint": "Building your portrait and your AI clone both use this model. Your chats are sent to it.",
       "backend": "Connection",
       "backends": {
         "codex_exec": "Codex CLI",
@@ -1184,7 +1184,7 @@
       "purposeHint": "You can build the other one any time later",
       "backend": "Model service",
       "backendHint": "Change it under Model service on the <a>Settings</a> page",
-      "backendChoiceHint": "Saved choices apply to later builds too. Concurrency, timeouts and the rest are under Model service in <a>Settings</a>",
+      "backendChoiceHint": "Saved choices apply to later builds and your AI clone too. Concurrency, timeouts and the rest are under Model service in <a>Settings</a>",
       "tuningInvalid": "Some options under Model service in <a>Settings</a>, such as concurrency or timeouts, aren't valid. Fix them there",
       "checking": "Checking",
       "sources": "Data sources",

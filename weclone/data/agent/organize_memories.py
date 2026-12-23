@@ -754,8 +754,6 @@ class LLMTasks:
     tasks of other stages than CACHED_FROM_SCRATCH are asked again and their answers replace the cached ones."""
 
     def __init__(self, args: argparse.Namespace, cache_path: Path | None = None):
-        from weclone.core.inference.llm_client import build_llm_client
-
         self.from_scratch = bool(getattr(args, "from_scratch", False))
 
         options = distill_profile.default_args()
@@ -764,19 +762,7 @@ class LLMTasks:
         options = self.options = distill_profile.resolve_llm_args(options)
         self.budget = input_budget(args)
         self.cache = LLMCache(cache_path)
-        self.client = build_llm_client(
-            options.llm_provider,
-            config_path=options.config_path,
-            model=options.model,
-            max_workers=options.batch_size,
-            timeout=options.timeout,
-            effort=options.effort,
-            reasoning_effort=options.reasoning_effort,
-            extra_body=options.extra_body,
-            structured_output=options.structured_output,
-            command=options.codex_command,
-            sandbox=options.codex_sandbox,
-        )
+        self.client = distill_profile.build_client(options)
 
     def run(self, tasks: list[dict], validate) -> list[Any]:
         """Each task's answer as `validate` returns it. `validate` is called for each answer as it comes back, and

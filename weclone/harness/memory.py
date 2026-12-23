@@ -242,6 +242,16 @@ def fail(db: sqlite3.Connection, job: dict, error: str, now: str, retry_at: str)
     )
 
 
+def postpone(db: sqlite3.Connection, job: dict, error: str, now: str, retry_at: str) -> None:
+    """The account's usage limit is reached, which says nothing of the job: it waits for `retry_at`, and an attempt
+    under way is not counted."""
+    db.execute(
+        "UPDATE memory_jobs SET status='pending', attempts=attempts-(status='running'), run_after=?, "
+        "error_code='usage_limit', error_message=?, updated_at=? WHERE id=? AND status IN ('pending', 'running')",
+        (retry_at, error, now, job["id"]),
+    )
+
+
 def recover(db: sqlite3.Connection, now: str) -> None:
     """Jobs left running by a server that stopped: the attempt counts as a failed one."""
     for job in db.execute("SELECT * FROM memory_jobs WHERE status='running'").fetchall():

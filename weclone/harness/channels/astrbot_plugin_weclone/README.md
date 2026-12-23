@@ -1,6 +1,6 @@
 # WeClone AI 分身
 
-将 AstrBot 的机器人接入 WeClone AI 分身，用画像、语言风格和 API 模型回复私聊，不需要微调和 GPU。要求 AstrBot 4.10.4 及以上版本。
+将 AstrBot 的机器人接入 WeClone AI 分身，用画像、语言风格和 WeClone 里设置的模型回复私聊，不需要微调和 GPU。要求 AstrBot 4.10.4 及以上版本。
 
 启动 WeClone、创建分身、下载插件以及获取连接地址和令牌，见[接入 AI 分身](https://github.com/xming521/WeClone/blob/master/docs/zh/chatbot.md#接入-ai-分身)。
 

@@ -233,6 +233,25 @@ def resolve_llm_args(args: SimpleNamespace) -> SimpleNamespace:
     return args
 
 
+def build_client(service: SimpleNamespace, **overrides: Any):
+    """The model client of a service that `resolve_llm_args` resolved. `overrides` go to build_llm_client."""
+    from weclone.core.inference.llm_client import build_llm_client
+
+    options = {
+        "config_path": service.config_path,
+        "model": service.model,
+        "max_workers": service.batch_size,
+        "timeout": service.timeout,
+        "effort": service.effort,
+        "reasoning_effort": service.reasoning_effort,
+        "extra_body": service.extra_body,
+        "structured_output": service.structured_output,
+        "command": service.codex_command,
+        "sandbox": service.codex_sandbox,
+    }
+    return build_llm_client(service.llm_provider, **{**options, **overrides})
+
+
 def atomic_save_any_json(path: Path, payload: Any, *, indent: int) -> None:
     secure_storage.write_json(path, payload, indent=indent, default=str)
 
@@ -660,22 +679,8 @@ def run_task(
     total = sum(len(chat.windows) for chat in chats)
 
     if not args.dry_run:
-        from weclone.core.inference.llm_client import build_llm_client
-
         args.output_dir.mkdir(parents=True, exist_ok=True)
-        client = build_llm_client(
-            args.llm_provider,
-            config_path=args.config_path,
-            model=request_model,
-            max_workers=args.batch_size,
-            timeout=args.timeout,
-            effort=args.effort,
-            reasoning_effort=args.reasoning_effort,
-            extra_body=args.extra_body,
-            structured_output=args.structured_output,
-            command=args.codex_command,
-            sandbox=args.codex_sandbox,
-        )
+        client = build_client(args)
         done = failed = 0
 
         def on_window(window_failed: bool) -> None:

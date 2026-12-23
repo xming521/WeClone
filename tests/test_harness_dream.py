@@ -10,6 +10,7 @@ from tests.fake_llm import FakeClient
 from tests.harness_data import write_run
 from tests.test_harness_chat import said, user
 from weclone.core.inference.llm_client import LLMResponse
+from weclone.core.inference.usage import UsageLimitReached
 from weclone.data.agent.interaction_rhythm import DEFAULTS
 from weclone.harness import knowledge, prompt, tasks
 from weclone.harness.chat import ChatService, insert_message
@@ -213,6 +214,35 @@ def test_a_failed_extraction_is_tried_again_then_fails_with_its_episodes(clone):
     assert rows(runtime, "SELECT last_dream_at FROM user_character_states") == [
         {"last_dream_at": iso(at(11, 1))}
     ]
+
+
+def test_at_the_usage_limit_the_nights_jobs_wait_without_using_up_attempts(clone):
+    runtime, replies, dreams, client = clone
+    for contact in ("P1", "P2"):
+        chat(runtime, replies, user(runtime, contact), "在吗", "在")
+    answer = client.answer
+
+    def refused(request):
+        client.stopped = UsageLimitReached("limit")
+        return LLMResponse(ok=False, error="limit")
+
+    client.answer = refused
+    clock = tasks.BodyClock(runtime, "c1")
+    for hour in (1, 2, 3, 4):
+        client.stopped = None
+        runtime.clock.set(at(11, hour))
+        wake = clock.tick()
+        jobs = rows(runtime, "SELECT status, attempts, error_code FROM memory_jobs")
+        assert jobs == [{"status": "pending", "attempts": 0, "error_code": "usage_limit"}] * 2
+        assert wake == utc(at(11, hour + 1))
+    # One request a try told of the limit; the other job's was not sent.
+    assert len(client.sent) == 4
+
+    client.answer, client.stopped = answer, None
+    dreams += [extracted(("聊了两句", [])), extracted(("聊了两句", []))]
+    runtime.clock.set(at(11, 5))
+    clock.tick()
+    assert rows(runtime, "SELECT DISTINCT status FROM memory_jobs") == [{"status": "succeeded"}]
 
 
 def test_without_extraction_the_night_only_cuts(clone):

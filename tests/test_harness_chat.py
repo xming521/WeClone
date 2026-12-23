@@ -295,16 +295,17 @@ def test_an_answer_cut_off_is_not_sent(clone):
 
 def test_without_a_model_service_the_turn_is_kept_as_failed(clone, tmp_path):
     runtime, *_ = clone
-    runtime.config_path = tmp_path / "no-settings.jsonc"
-    runtime._clients["reply"] = None
+    runtime.config_path = tmp_path / "settings.jsonc"
+    runtime._given["reply"] = None
     with pytest.raises(ApiError) as raised:
         ChatService(runtime).chat(user(runtime, "P1"), "c1", "在吗")
     assert raised.value.code == "model_unavailable"
     runs, _ = run_rows(runtime)
     assert [(r["status"], r["error_code"]) for r in runs] == [("failed", "model_unavailable")]
 
-    # On the codex backend, with no Codex login to read: the owner is told to sign in to Codex instead.
-    runtime.args.backend = "codex"
+    # On Codex, with no login to read: the owner is told to sign in to Codex instead.
+    codex = {"command": "codex", "model": "m", "effort": "low", "sandbox": "read-only"}
+    runtime.config_path.write_text(json.dumps({"codex_exec_args": codex}))
     with pytest.raises(ApiError) as raised:
         ChatService(runtime).chat(user(runtime, "P1"), "c1", "在吗")
     assert raised.value.code == "codex_unavailable"
@@ -312,19 +313,37 @@ def test_without_a_model_service_the_turn_is_kept_as_failed(clone, tmp_path):
 
 def test_a_model_service_changed_in_the_settings_is_used_from_the_next_reply(clone, tmp_path):
     runtime, given, _ = clone
-    assert runtime.client("reply") is given
+    assert runtime.reply_backend() == ("api", given)
     runtime.config_path = tmp_path / "service.jsonc"
-    runtime._clients["reply"] = None
+    runtime._given["reply"] = None
 
-    def service(key):
-        args = {"llm_api_key": key, "base_url": "https://api.example.com/v1", "model_name": "m"}
-        runtime.config_path.write_text(json.dumps({"make_dataset_args": args}))
+    def service(key, **request):
+        api = {"llm_api_key": key, "base_url": "https://api.example.com/v1", "model_name": "m"}
+        distill = {"llm_provider": "api", **request}
+        runtime.config_path.write_text(json.dumps({"make_dataset_args": api, "agent_distill_args": distill}))
 
     service("old")
-    first = runtime.client("reply")
-    assert runtime.client("reply") is first and first.api_key == "old"
+    kind, first = runtime.reply_backend()
+    assert kind == "api" and runtime.reply_backend()[1] is first and first.api_key == "old"
     service("new")
-    assert runtime.client("reply").api_key == "new"
+    assert runtime.reply_backend()[1].api_key == "new"
+    # The request settings count as well, for replies and for the night's tidy-up.
+    extra = {"thinking": {"type": "disabled"}}
+    service(
+        "new",
+        reasoning_effort="low",
+        extra_body=extra,
+        structured_output="json_object",
+        timeout=77,
+        batch_size=2,
+    )
+    for client in (runtime.reply_backend()[1], runtime.dream_client()):
+        assert (client.reasoning_effort, client.extra_body, client.structured_output) == (
+            "low",
+            extra,
+            "json_object",
+        )
+        assert (client.timeout, client.max_workers) == (77, 2)
     # A reply under way goes on with the client it has.
     assert not first._closed
 
@@ -369,7 +388,7 @@ def test_a_message_sent_during_a_reply_waits_for_it(clone):
             return said("第一轮")
         return said("第二轮")
 
-    runtime._clients["reply"] = FakeClient(answer)
+    runtime._given["reply"] = FakeClient(answer)
     uid, service = user(runtime, "P1"), ChatService(runtime)
     first = threading.Thread(target=service.chat, args=(uid, "c1", "第一条"))
     first.start()

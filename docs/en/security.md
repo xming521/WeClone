@@ -6,7 +6,7 @@
 
 - Building the life portrait: during extraction, organization and summaries, chat content is sent to the model service you configured (Codex or an API). WeClone tells you and asks you to confirm before it starts. Model answers are cached locally, so content already extracted is not sent again.
 - Assistant access: the entries an assistant reads go to the model service behind it. At the **All** level this includes private and sensitive entries.
-- AI clone: when replying, portrait entries relevant to the current contact and your chat messages with them are sent to the model service you configured (an API or Codex). A contact's **Relationship** limits the portrait entries the clone can see and mention, while your chat messages with that contact are not limited by privacy level. During the nightly tidy-up, the day's new chats are also sent to the configured API model service.
+- AI clone: when replying, portrait entries relevant to the current contact and your chat messages with them are sent to the model service you configured (Codex or an API). A contact's **Relationship** limits the portrait entries the clone can see and mention, while your chat messages with that contact are not limited by privacy level. During the nightly tidy-up, the day's new chats are also sent to it.
 - Fine-tuned clone: training and inference run on your machine. When building training data with online LLM cleaning (`online_llm_clear`) or image-to-text (`vision_api`) turned on, the matching content is sent to the configured API.
 
 ## Storage modes
@@ -38,7 +38,7 @@ Encrypted data cannot be recovered without the password. After a reset, regenera
 
 ## Keys and tokens
 
-The `.weclone/` directory holds the data key encrypted with your password (`manifest.json`), the assistant and bot token records (`assistant.sqlite3`, `bots.sqlite3`), and the web UI's sign-in sessions and settings (`web.sqlite3`). Encrypted data cannot be read without it, so keep it and back it up.
+The `.weclone/` directory holds the data key encrypted with your password (`manifest.json`), the assistant and bot token records (`assistant.sqlite3`, `bots.sqlite3`), the web UI's sign-in sessions and settings (`web.sqlite3`), and your AI clone's chats and imported portrait (`harness/`). Encrypted data cannot be read without it, so keep it and back it up.
 
 - Both tokens are stored only as hashes and shown once when generated. If you lose one, generate a new one.
 - The bot token together with `bots.sqlite3` decrypts all data, so keep it as safe as the password. It survives a password change. After a password reset, generate it again.

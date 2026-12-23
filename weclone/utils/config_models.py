@@ -409,29 +409,15 @@ class HarnessMemoryArgs(BaseModel):
     online_extraction: bool = True
 
 
-class HarnessCodexArgs(BaseModel):
-    """The reply model of the codex backend, run on the owner's Codex subscription. The command is
-    codex_exec_args.command."""
-
-    model_config = {"extra": "forbid"}
-
-    model: Optional[str] = Field(None, description="Codex's own default when empty")
-    effort: str = "low"
-    turn_timeout_seconds: float = Field(
-        120, gt=0, description="Longest a reply may take, tool calls included"
-    )
-
-
 class HarnessArgs(BaseModel):
-    """The clone runtime that `weclone-cli server` serves."""
+    """The clone runtime that `weclone-cli server` serves. Its model is the settings' model service, the one profile
+    building uses."""
 
     model_config = {"extra": "forbid"}
 
-    data_dir: str = Field("dataset/harness", description="Business database and imported profiles")
-    backend: Literal["api", "codex"] = Field(
-        "api", description="The reply model: the api model service, or the owner's Codex subscription"
+    data_dir: Optional[str] = Field(
+        None, description="The clones, their chats and imported profiles; <state_dir>/harness by default"
     )
-    codex: HarnessCodexArgs = Field(default_factory=HarnessCodexArgs)
     timezone: Optional[str] = Field(
         None, description="The owner's time zone, such as Asia/Shanghai; local by default"
     )

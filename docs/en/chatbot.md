@@ -49,7 +49,7 @@ See the [AstrBot](https://docs.weclone.love/en/docs/chatbot/AstrBot) and [LangBo
 
 ## Connect the AI clone
 
-The AI clone needs no fine-tuning or GPU and replies using your portrait, speaking style and an API model. It is separate from the fine-tuned clone above and does not use `/v1` or the Bots page (`#/bots`).
+The AI clone needs no fine-tuning or GPU and replies using your portrait, speaking style and the model chosen on the Settings page. It is separate from the fine-tuned clone above and does not use `/v1` or the Bots page (`#/bots`).
 
 WeClone currently supports AstrBot 4.10.4 and later. Set up the bot (messaging platform) you want to use in AstrBot first.
 
