@@ -37,8 +37,6 @@ export interface RunInfo {
   reviewed_at: string | null;
   style: boolean;
   version: string | null;
-  /** Whether the server runs the AI clone (started with --harness). */
-  harness: boolean;
 }
 
 // Round lengths from a short sitting to a week; the server's range decides which of them are offered.

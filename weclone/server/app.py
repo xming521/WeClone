@@ -35,8 +35,8 @@ def create_app(
     harness=None,
     demo_password: str | None = None,
 ):
-    """Serve one build-profile run, by default the one last shown or else the newest. With `harness` (a
-    weclone.harness.runtime.Harness), also the clone's routes under /api/v1."""
+    """Serve one build-profile run, by default the one last shown or else the newest, and with `harness` (a
+    weclone.harness.runtime.Harness) the clone's routes under /api/v1."""
     inference_app = None
     if inference:
         from weclone.server.api_service import create_inference_app
@@ -54,6 +54,13 @@ def create_app(
         harness_router=harness_router,
         demo_password=demo_password,
     )
+    if harness is not None:
+
+        def unlocked(key: bytes):
+            with secure.use_key(key):
+                harness.keep_key()
+
+        app.state.auth_store.on_unlock = unlocked
     if inference_app is not None:
         app.root_path = inference_app.root_path
     return app
@@ -118,15 +125,12 @@ def seed_demo(language: str):
     seeded.touch()
 
 
-def serve(*, host="127.0.0.1", port=5175, run=None, inference=False, harness=False, demo=None):
-    """With `demo`, serves from a server process of its own in a demo home, which is removed when that ends.
-    `harness` serves the clone too; in encrypted mode it asks for the password first, since the clone keeps working
-    between the owner's visits."""
+def serve(*, host="127.0.0.1", port=5175, run=None, inference=False, demo=None):
+    """With `demo`, serves from a server process of its own in a demo home, which is removed when that ends."""
     if demo:
         with demo_home(demo) as env:
             command = [sys.executable, "-m", "weclone.cli", "server", "--host", host, "--port", str(port)]
             command += ["--inference"] if inference else []
-            command += ["--harness"] if harness else []
             process = subprocess.Popen(command, env=env, cwd=secure.ROOT)
             # Ctrl+C reaches that server too, which then stops by itself; a SIGTERM is passed on.
             handler = signal.signal(signal.SIGTERM, lambda *_: process.terminate())
@@ -143,21 +147,18 @@ def serve(*, host="127.0.0.1", port=5175, run=None, inference=False, harness=Fal
         return
     import uvicorn
 
+    from weclone.harness.runtime import Harness
+
     language = demo_language()
     if language:
         seed_demo(language)
         logger.info(f"演示模式：数据和设置都在临时目录，退出后删除。登录密码：{DEMO_PASSWORD}")
-    runtime = None
-    if harness:
-        from weclone.harness.runtime import Harness
-
-        secure.ensure_unlocked()
-        runtime = Harness()
+    secure.use_kept_key()
+    runtime = Harness()
     try:
         app = create_app(
             run=run, inference=inference, harness=runtime, demo_password=DEMO_PASSWORD if language else None
         )
         uvicorn.run(app, host=host, port=port)
     finally:
-        if runtime is not None:
-            runtime.close()
+        runtime.close()

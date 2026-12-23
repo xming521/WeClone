@@ -5,8 +5,10 @@ import { api, ApiError, errorCode } from '../api';
 import { replayNightIntro } from '../atlas/nightIntro';
 import i18n from '../i18n';
 import { BrandMark } from '../BrandMark';
+import type { Character } from '../clone/types';
 import { confirm } from '../feedback/confirm';
 import { ErrorDetails } from '../feedback/ErrorDetails';
+import { toast } from '../feedback/toast';
 import { ModelSettings } from '../settings/ModelSettings';
 import type { Provider } from '../settings/modelSettings';
 import { PageTopbar } from '../settings/PageTopbar';
@@ -656,9 +658,27 @@ function Running({ status }: { status: BuildStatus }) {
   );
 }
 
-/** A succeeded build, celebrated until the owner goes to see the portrait or builds another. */
+/** The clones there are, undefined until the server answers or when it fails. */
+function useClones(): Character[] | undefined {
+  const [clones, setClones] = useState<Character[]>();
+  useEffect(() => {
+    let active = true;
+    api.get<Character[]>('v1/characters').then(
+      (found) => active && setClones(found),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  return clones;
+}
+
+/** A succeeded build, celebrated until the owner goes on to the portrait or the clone, or builds another. */
 function Celebration({ status }: { status: BuildStatus }) {
   const { t } = useTranslation();
+  const forClone = status.purpose === 'clone';
+  const clones = useClones();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Counts the celebrations, so the picture can start again.
@@ -668,8 +688,10 @@ function Celebration({ status }: { status: BuildStatus }) {
   const failed = status.stages.reduce((sum, stage) => sum + (stage.failed ?? 0), 0);
   const see = () => useBuildStore.getState().see(status.run);
 
-  async function open() {
+  /** Opens the new portrait, and the page at `hash` once `then` is done. */
+  async function open(hash: string, then?: () => Promise<void>) {
     setBusy(true);
+    setError('');
     try {
       // The server opens a build on finishing, but another version may have been opened since.
       if (!status.current) {
@@ -677,15 +699,22 @@ function Celebration({ status }: { status: BuildStatus }) {
         useProfileStore.getState().resetSession();
         await useBuildStore.getState().refresh();
       }
+      await then?.();
       see();
       // The new portrait opens as on a first visit, with the night intro.
       replayNightIntro();
-      window.location.hash = '#/';
+      window.location.hash = hash;
     } catch (reason) {
       setError((reason as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+
+  // A clone keeps the portrait it was given until it is given another.
+  async function updateClones() {
+    for (const clone of clones ?? []) await api.post(`v1/characters/${clone.id}/profile`);
+    if (clones?.length) toast(t(($) => $.clone.settings.updated));
   }
 
   return (
@@ -725,10 +754,26 @@ function Celebration({ status }: { status: BuildStatus }) {
         <button className="wc-btn wc-btn--lg" type="button" onClick={see}>
           {t(($) => $.build.finished.another)}
         </button>
-        <button className="wc-btn wc-btn--primary wc-btn--lg" type="button" disabled={busy} onClick={() => void open()}>
+        <button
+          className={`wc-btn wc-btn--lg ${forClone ? '' : 'wc-btn--primary'}`}
+          type="button"
+          disabled={busy}
+          onClick={() => void open('#/')}
+        >
           {status.current ? t(($) => $.build.finished.succeeded.view) : t(($) => $.build.finished.open)}
-          <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+          {!forClone && <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />}
         </button>
+        {forClone && clones && (
+          <button
+            className="wc-btn wc-btn--primary wc-btn--lg"
+            type="button"
+            disabled={busy}
+            onClick={() => void open('#/clone', updateClones)}
+          >
+            {clones.length ? t(($) => $.build.finished.succeeded.updateClone) : t(($) => $.clone.create.title)}
+            <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
       </div>
       <details className="build-done__details">
         <summary>{t(($) => $.build.finished.succeeded.details)}</summary>

@@ -16,12 +16,12 @@ from weclone.utils import secure_storage
 
 
 @pytest.mark.parametrize("options,expected", [
-    ([], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "harness": False, "demo": None}),
-    (["--host", "0.0.0.0", "--port", "5180", "--run", "run", "--inference", "--harness"],
-     {"host": "0.0.0.0", "port": 5180, "run": Path("run"), "inference": True, "harness": True, "demo": None}),
-    (["--demo"], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "harness": False, "demo": "zh"}),
+    ([], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "demo": None}),
+    (["--host", "0.0.0.0", "--port", "5180", "--run", "run", "--inference"],
+     {"host": "0.0.0.0", "port": 5180, "run": Path("run"), "inference": True, "demo": None}),
+    (["--demo"], {"host": "127.0.0.1", "port": 5175, "run": None, "inference": False, "demo": "zh"}),
     (["--demo", "en", "--port", "5180"],
-     {"host": "127.0.0.1", "port": 5180, "run": None, "inference": False, "harness": False, "demo": "en"}),
+     {"host": "127.0.0.1", "port": 5180, "run": None, "inference": False, "demo": "en"}),
 ])
 def test_server_cli_routes_options_without_loading_model_config(monkeypatch, tmp_path, options, expected):
     monkeypatch.chdir(tmp_path)

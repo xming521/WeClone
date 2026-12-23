@@ -15,9 +15,6 @@
 .clone-tabs .wc-count {
   margin-left: 2px;
 }
-.clone-command {
-  width: min(520px, 100%);
-}
 .clone-create {
   max-width: 520px;
 }

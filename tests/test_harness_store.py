@@ -140,3 +140,86 @@ def test_a_new_file_opened_by_two_processes_at_once_is_migrated_once(tmp_path):
             early.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {number};\nCOMMIT;")
     thread.join()
     assert errors == []
+
+
+def test_a_clone_goes_on_after_a_restart_in_encrypted_mode(tmp_path, storage):
+    """Its data key is kept on this machine once there is a clone, and stays good after a password change."""
+    storage("encrypted")
+    body = {"password": "harness-test", "confirmation": "harness-test"}
+
+    def server(runtime):
+        client = TestClient(create_app(static_dir=tmp_path / "no-static", harness=runtime))
+        client.headers["X-WeClone-Request"] = "1"
+        return client
+
+    def sign_in(http, password="harness-test"):
+        assert http.post("/api/auth/login", json={"password": password}).status_code == 200
+
+    def restarted():
+        secure_storage.lock()
+        return secure_storage.use_kept_key()
+
+    try:
+        runtime = harness(tmp_path)
+        with server(runtime) as http:
+            assert http.post("/api/auth/setup", json=body).status_code == 200
+            assert http.get("/api/v1/characters").json() == []
+            sign_in(http)
+            # No clone yet: nothing is kept.
+            assert not runtime.serving and not list(secure_storage.KEYS_DIR.iterdir())
+        secure_storage.unlock("harness-test")
+        with runtime.store.connect() as db:
+            characters.create_character(db, "小明", runtime.now_iso())
+        assert not restarted()
+
+        with server(runtime) as http:
+            assert not runtime.serving
+            sign_in(http)
+            wait_until(lambda: runtime.serving)
+            [kept] = secure_storage.KEYS_DIR.iterdir()
+            assert kept.stat().st_mode & 0o777 == 0o600
+            changed = {"old_password": "harness-test", "password": "another", "confirmation": "another"}
+            assert http.post("/api/auth/password", json=changed).status_code == 200
+            assert secure_storage.is_unlocked()
+            http.post("/api/auth/logout")
+            assert secure_storage.is_unlocked() and http.get("/api/v1/characters").status_code == 401
+        assert not runtime.serving
+
+        assert restarted()
+        with server(runtime):
+            assert runtime.serving
+            # Reset by another process: the old key no longer fits, and the clones start over.
+            secure_storage.reset_password("third")
+            secure_storage.lock()
+            wait_until(lambda: not runtime.serving)
+        assert not restarted()
+        with server(runtime) as http:
+            sign_in(http, "third")
+            assert http.get("/api/v1/characters").json() == [] and not restarted()
+    finally:
+        secure_storage.lock()
+
+
+def test_of_two_servers_on_the_same_data_one_runs_the_clones(tmp_path, storage):
+    storage()
+    first, second = harness(tmp_path), harness(tmp_path)
+    with first.store.connect() as db:
+        characters.create_character(db, "B", first.now_iso())
+    one, other = (
+        TestClient(create_app(static_dir=tmp_path / "no-static", harness=runtime)) for runtime in (first, second)
+    )
+    with other:
+        with one:
+            assert second.serving and not first.serving
+    one.__enter__()
+    with other:
+        assert first.serving and not second.serving
+        one.__exit__(None, None, None)
+        wait_until(lambda: second.serving)
+
+
+def wait_until(true, seconds=5):
+    deadline = time.monotonic() + seconds
+    while not true():
+        assert time.monotonic() < deadline
+        time.sleep(0.05)

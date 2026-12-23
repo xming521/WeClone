@@ -60,10 +60,15 @@ class HarnessStore:
     def snapshots_dir(self) -> Path:
         return self.data_dir / SNAPSHOTS_DIR
 
+    def exists(self) -> bool:
+        return secure_storage.file_exists(self.path)
+
     @contextmanager
     def connect(self, *, write: bool = True) -> Iterator[sqlite3.Connection]:
         """One operation. A write operation commits when the block ends without an error."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        # After a password reset the clones start over.
+        secure_storage.set_aside_other_generation(self.path)
         with secure_storage.encrypted_sqlite(self.path) as db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys = ON")

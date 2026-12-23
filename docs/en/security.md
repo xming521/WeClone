@@ -34,7 +34,7 @@ weclone-cli security-change-password                                       # req
 weclone-cli server-reset-password                                          # reset a forgotten password
 ```
 
-Encrypted data cannot be recovered without the password. After a reset, regenerate data from the original chats in a new output directory. The contact IDs and the model answer cache shared by all runs start over too.
+Encrypted data cannot be recovered without the password. After a reset, regenerate data from the original chats in a new output directory. The contact IDs and the model answer cache shared by all runs start over too, and AI clones have to be created again.
 
 ## Keys and tokens
 
@@ -42,6 +42,7 @@ The `.weclone/` directory holds the data key encrypted with your password (`mani
 
 - Both tokens are stored only as hashes and shown once when generated. If you lose one, generate a new one.
 - The bot token together with `bots.sqlite3` decrypts all data, so keep it as safe as the password. It survives a password change. After a password reset, generate it again.
+- In encrypted mode, creating an AI clone saves the data key in your system account's configuration folder (`~/.config/weclone/keys/` on Linux, `~/Library/Application Support/weclone/keys/` on macOS, `%APPDATA%\weclone\keys\` on Windows), so the clone keeps working while you are signed out and after a server restart. Someone who only has the data folder still can't open your data, but anyone who can read this account's files can decrypt all of it. Changing the password doesn't affect the saved key. If you delete it, the clone resumes after the next server restart only once you sign in to the web UI, which saves the key again.
 - In encrypted mode, a portrait build started on the web gets the data key of your sign-in and holds it until the build ends or is cancelled, even after you sign out. The password can't be reset while a build runs.
 
 ## Request logs

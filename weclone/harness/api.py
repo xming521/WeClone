@@ -1,7 +1,7 @@
 """The harness's REST routes under /api/v1, behind the shared password like every /api route.
 
 Handlers are plain functions, so FastAPI runs them in its thread pool and a database operation or a model call never
-blocks the event loop. The router's lifespan runs the clones' body clocks and the message loop while the server is up.
+blocks the event loop. The router's lifespan runs the clones' background work (background.py) while the server is up.
 
 The channels' WebSocket is the one route the password does not guard (the auth middleware sees HTTP only): it checks
 the channel's own token, and turns away browsers as /v1 does.
@@ -20,13 +20,12 @@ from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
 from weclone.data.agent.visibility import LEVELS
-from weclone.harness import characters, history, knowledge, memory, tasks
+from weclone.harness import background, characters, history, knowledge, memory, tasks
 from weclone.harness.channels import hub as channel_hub
 from weclone.harness.channels import registry
 from weclone.harness.chat import ChatService, pair
 from weclone.harness.clock import iso
 from weclone.harness.db import new_id, row_dict
-from weclone.harness.interaction import loop
 from weclone.harness.interaction.runs import Event, Interaction
 from weclone.harness.runtime import Harness
 from weclone.server.client_access import bearer
@@ -132,17 +131,14 @@ def create_router(harness: Harness) -> APIRouter:
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
-        await asyncio.to_thread(tasks.recover, harness)
-        background = [
-            asyncio.create_task(tasks.run_clocks(harness)),
-            asyncio.create_task(loop.run(interaction)),
-        ]
+        started = asyncio.Event()
+        work = asyncio.create_task(background.run(interaction, started))
+        await started.wait()
         try:
             yield
         finally:
-            for task in background:
-                task.cancel()
-            await asyncio.gather(*background, return_exceptions=True)
+            work.cancel()
+            await asyncio.gather(work, return_exceptions=True)
 
     router = APIRouter(prefix="/api/v1", lifespan=lifespan)
 
@@ -217,6 +213,7 @@ def create_router(harness: Harness) -> APIRouter:
         """A clone with the profile the web shows."""
         character_id = new_id()
         import_profile(request, character_id, body.name.strip())
+        harness.keep_key()
         with harness.store.connect(write=False) as db:
             return characters.get_character(db, character_id)
 
@@ -379,7 +376,8 @@ def create_router(harness: Harness) -> APIRouter:
 
     @router.websocket("/channels/{channel_id}/ws")
     async def channel_socket(websocket: WebSocket, channel_id: str):
-        if "origin" in websocket.headers:
+        # Without the background work, what comes in would wait unanswered; the adapter tries again.
+        if "origin" in websocket.headers or not harness.serving:
             await websocket.close(channel_hub.FROM_BROWSER)
             return
         token = bearer(websocket)

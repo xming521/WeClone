@@ -55,7 +55,7 @@ AI 分身不需要微调和 GPU，用画像、语言风格和 API 模型回复�
 
 1. 启动服务：
    ```bash
-   weclone-cli server --harness
+   weclone-cli server
    ```
    默认端口为 5175。AstrBot 用 Docker 运行时：
    - Linux 上加上 `--host 172.17.0.1` 启动，并用 http://172.17.0.1:5175 打开网页，页面给出的连接地址就能直接用。

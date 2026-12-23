@@ -55,7 +55,7 @@ WeClone currently supports AstrBot 4.10.4 and later. Set up the bot (messaging p
 
 1. Start the server:
    ```bash
-   weclone-cli server --harness
+   weclone-cli server
    ```
    The default port is 5175. If AstrBot runs in Docker:
    - On Linux, start the server with `--host 172.17.0.1` and open http://172.17.0.1:5175 in your browser so the connection address shown on the page works directly.

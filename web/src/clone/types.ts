@@ -1,4 +1,4 @@
-// Shapes of the AI clone's routes under /api/v1, served by weclone/harness/api.py when the server runs with --harness.
+// Shapes of the AI clone's routes under /api/v1, served by weclone/harness/api.py.
 
 export type ReplyMode = 'auto' | 'draft' | 'off';
 export type Tier = 'stranger' | 'acquaintance' | 'close' | 'self';

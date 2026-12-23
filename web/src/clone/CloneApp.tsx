@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { BrandMark } from '../BrandMark';
-import { CopyField } from '../assistant/accessParts';
-import { PageEmpty, PageTopbar } from '../settings/PageTopbar';
+import { PageTopbar } from '../settings/PageTopbar';
 import type { RunInfo } from '../settings/SettingsApp';
 import { Channels } from './Channels';
 import { Chats } from './Chats';
@@ -15,7 +14,6 @@ import '../bots/bots.css';
 import '../summary/summary.css';
 import './clone.css';
 
-const START_COMMAND = 'weclone-cli server --harness';
 // How often the page asks what came in: drafts, chats and whether the channels are connected.
 const POLL_MS = 5000;
 
@@ -34,7 +32,7 @@ export function CloneApp() {
     try {
       const info = await api.get<RunInfo>('run');
       setRun(info);
-      if (info.harness) setCharacters(await api.get<Character[]>('v1/characters'));
+      setCharacters(await api.get<Character[]>('v1/characters'));
     } catch (reason) {
       setError((reason as Error).message);
     }
@@ -44,14 +42,6 @@ export function CloneApp() {
     void load();
   }, [load]);
 
-  if (run && !run.harness)
-    return (
-      <PageEmpty mode="clone" title={t(($) => $.clone.off.title)} hint={t(($) => $.clone.off.hint)}>
-        <div className="clone-command">
-          <CopyField label={t(($) => $.clone.off.command)} text={START_COMMAND} />
-        </div>
-      </PageEmpty>
-    );
   if (!characters && error)
     return (
       <div className="load-state">

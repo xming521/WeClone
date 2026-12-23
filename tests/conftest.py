@@ -25,6 +25,12 @@ def isolated_runs(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_keys(tmp_path_factory, monkeypatch):
+    """Data keys kept on this machine go to a folder of the test's own."""
+    monkeypatch.setattr(secure_storage, "KEYS_DIR", tmp_path_factory.mktemp("keys"))
+
+
+@pytest.fixture(autouse=True)
 def isolated_codex_home(tmp_path_factory, monkeypatch):
     """Codex clients read an empty Codex home of the test's own instead of the developer's login, and make their
     private homes outside the project's logs."""

@@ -85,9 +85,7 @@ class Link:
                         self.report("和 WeClone 的连接断开")
                     except aiohttp.WSServerHandshakeError as exc:
                         if exc.status == 403:
-                            self.report(
-                                "WeClone 拒绝连接：请检查连接地址和令牌，并确认 WeClone 启动时带了 --harness"
-                            )
+                            self.report("WeClone 拒绝连接：请检查连接地址和令牌，并打开 WeClone 网页登录一次")
                         else:
                             self.report(f"连接不上 WeClone：HTTP {exc.status}")
                     except Exception as exc:

@@ -116,7 +116,7 @@ Open http://127.0.0.1:5175, set a password, and build your portrait on the Build
 The AI clone uses a large model API with your portrait and speaking style to reply without training. Choose AI clone as the purpose when building your portrait so your speaking style is extracted too.
 
 ```bash
-weclone-cli server --harness
+weclone-cli server
 ```
 
 Open the AI clone page at http://127.0.0.1:5175, create your clone, and start a trial chat on the Chats tab. You can set each contact's relationship and reply mode and handle replies waiting on the To do tab. To connect it to chat apps through AstrBot, see [Connect the AI clone](docs/en/chatbot.md#connect-the-ai-clone). For everything else, see [AI clone](docs/en/clone.md).

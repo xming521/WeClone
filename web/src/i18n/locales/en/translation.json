@@ -784,11 +784,6 @@
     "loadFailed": "The AI clone page can't be opened right now",
     "intro": "Your clone replies to messages for you on chat apps, with your portrait and your way of talking.",
     "which": "Clone",
-    "off": {
-      "title": "The AI clone isn't running",
-      "hint": "Start the server with the command below on the computer that runs WeClone, then manage your clone here.",
-      "command": "Start command"
-    },
     "create": {
       "title": "Create your AI clone",
       "name": "Name",
@@ -1330,6 +1325,7 @@
         "hint": "Once open, every page shows it. Older versions stay under Portrait versions in <a>Settings</a>, where you can switch back.",
         "opened": "The new portrait is open. Older versions stay under Portrait versions in <a>Settings</a>, where you can switch back.",
         "view": "See my portrait",
+        "updateClone": "Update your clone's portrait",
         "details": "Build details",
         "replay": "Celebrate again",
         "failed_one": "{{count, number}} request didn't succeed, so that part of your chats isn't in the portrait. Building again resends only it and reuses everything already processed.",

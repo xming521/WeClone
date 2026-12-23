@@ -112,7 +112,7 @@ weclone-cli server
 用大模型 API 结合画像和语言风格回复消息，不用训练。构建画像时用途选「AI 分身」才会抽取语言风格。
 
 ```bash
-weclone-cli server --harness
+weclone-cli server
 ```
 
 打开 http://127.0.0.1:5175 的「AI 分身」页，创建分身后即可在「对话」标签新建试聊，按联系人设置关系和回复方式，或在「待处理」中处理交给你确认的回复。聊天软件通过 AstrBot 接入，见[接入 AI 分身](docs/zh/chatbot.md#接入-ai-分身)。其他用法见[AI 分身](docs/zh/clone.md)。

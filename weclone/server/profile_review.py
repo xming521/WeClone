@@ -630,7 +630,7 @@ def create_app(
             info = runs.store().run_info()
         except FileNotFoundError:
             info = {"name": None, "path": None, "generated_at": None, "reviewed_at": None, "style": False}
-        return {**info, "version": weclone_version(), "harness": harness_router is not None}
+        return {**info, "version": weclone_version()}
 
     @app.get("/api/profile/intro")
     def intro():

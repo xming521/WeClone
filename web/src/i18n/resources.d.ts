@@ -284,6 +284,7 @@ export default interface Resources {
           "replay": "再庆祝一次",
           "title": "恭喜，画像构建完成！",
           "took": "用时 {{time}}",
+          "updateClone": "更新分身的画像",
           "view": "去看看我的画像"
         },
         "usageLimit": "模型服务的使用额度已用完，请在额度恢复后重新构建。"
@@ -599,11 +600,6 @@ export default interface Resources {
         "confirmTitle": "删除这条记忆？",
         "empty": "分身每晚整理当天的聊天，记下的事会列在这里。",
         "title": "分身记住的事"
-      },
-      "off": {
-        "command": "启动命令",
-        "hint": "在运行 WeClone 的电脑上用下面的命令启动服务，即可在这里管理分身。",
-        "title": "AI 分身未启动"
       },
       "settings": {
         "importedAt": "当前画像导入于 {{time}}。",

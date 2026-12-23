@@ -717,7 +717,7 @@ def test_the_web_makes_a_clone_from_the_profile_it_shows(clone, tmp_path, monkey
         http.headers["X-WeClone-Request"] = "1"
         http.post("/api/auth/setup", json={"password": "harness-test", "confirmation": "harness-test"})
         info = http.get("/api/run").json()
-        assert info["harness"] is True and info["name"] == shown.name
+        assert info["name"] == shown.name
         made = http.post("/api/v1/characters", json={"name": " 小红 "}).json()
         listed = {c["id"]: c for c in http.get("/api/v1/characters").json()}
         assert made["name"] == "小红" and listed[made["id"]]["profile_imported_at"] == runtime.now_iso()

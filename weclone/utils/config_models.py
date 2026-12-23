@@ -423,7 +423,7 @@ class HarnessCodexArgs(BaseModel):
 
 
 class HarnessArgs(BaseModel):
-    """The clone runtime that `weclone-cli server --harness` serves."""
+    """The clone runtime that `weclone-cli server` serves."""
 
     model_config = {"extra": "forbid"}
 

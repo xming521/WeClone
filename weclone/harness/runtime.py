@@ -6,11 +6,14 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from weclone.harness import config
+from loguru import logger
+
+from weclone.harness import characters, config
 from weclone.harness.clock import Clock, SystemClock, iso, owner_zone
 from weclone.harness.db import HarnessStore
 from weclone.harness.knowledge import Libraries
 from weclone.harness.plugins import Plugins
+from weclone.utils import secure_storage
 from weclone.utils.config_models import HarnessArgs
 
 # Replies come one per contact at a time; a few contacts may be answered at once.
@@ -50,12 +53,28 @@ class Harness:
         self._pair_locks: dict[tuple[str, str], threading.Lock] = {}
         # Draws of the frequency control; a replay seeds it.
         self.random = random.Random()
+        # Whether this server is the one running the clones' background work (background.run).
+        self.serving = False
 
     def now(self) -> datetime:
         return self.clock.now()
 
     def now_iso(self) -> str:
         return iso(self.clock.now())
+
+    def keep_key(self) -> None:
+        """In encrypted mode, once there is a clone: keeps the data key of the current context on this machine, since
+        the clone works between the owner's visits and after a restart. Called where a clone is made and at each
+        sign-in, which brings back a key that is gone."""
+        if not secure_storage.is_encrypted_mode() or not self.store.exists():
+            return
+        try:
+            with self.store.connect(write=False) as db:
+                if not characters.list_characters(db):
+                    return
+            secure_storage.keep_key()
+        except (secure_storage.SecurityError, OSError) as exc:
+            logger.warning(f"没能在本机记住数据密钥，服务重启后要登录一次网页，AI 分身才会工作：{exc}")
 
     def client(self, purpose: str):
         """The model client for replies ("reply") or for the background loop ("dream"), built on first use from the

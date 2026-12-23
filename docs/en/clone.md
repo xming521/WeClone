@@ -11,12 +11,12 @@ Build your portrait first as described in [Life portrait and assistants](profile
 Start the server from the project root:
 
 ```bash
-weclone-cli server --harness
+weclone-cli server
 ```
 
-In encrypted mode, enter your shared password in the terminal on startup (see [Security](security.md#password)). Keep the server running so your clone can reply. Open http://127.0.0.1:5175 in your browser and go to the AI clone page (`#/clone`). If the server started without `--harness`, the page shows that the clone isn't running and gives the start command.
+Open http://127.0.0.1:5175 in your browser and go to the AI clone page (`#/clone`). Keep the server running so your clone can reply; you don't need to stay signed in to the web UI. After a server restart, your clone resumes on its own. In encrypted mode, creating a clone saves the data key on this computer (see [Security](security.md#keys-and-tokens)).
 
-On your first visit, enter a **Name** (who your clone chats as, usually your name or nickname) and click **Create clone**. This imports the portrait shown on the Portrait page. After you update or switch portraits, open the **Settings** tab and click **Update portrait** so your clone switches to the new one from its next reply. On the command line, run `weclone-cli import-profile`.
+On your first visit, enter a **Name** (who your clone chats as, usually your name or nickname) and click **Create clone**. This imports the portrait shown on the Portrait page. After you update or switch portraits, open the **Settings** tab and click **Update portrait** so your clone switches to the new one from its next reply. When a build with the **AI clone** purpose finishes, you can also click **Create your AI clone** or **Update your clone's portrait** right there. On the command line, run `weclone-cli import-profile`.
 
 ## Reply model
 
