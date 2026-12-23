@@ -7,6 +7,7 @@ import threading
 import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -555,7 +556,7 @@ def test_codex_minimal_context_defaults_and_explicit_web_search(codex, monkeypat
 def test_codex_runs_in_a_private_home_with_the_login_and_provider_only(codex, codex_home):
     seen = json.loads(codex.chat("whoami").text)
     home = Path(seen["home"])
-    assert home.parent == codex.homes_dir and seen["login"] == '{"tokens": "first"}'
+    assert home.parent == codex.home.homes_dir and seen["login"] == '{"tokens": "first"}'
     assert not seen["mcp_disabled"]
     config = tomllib.loads((home / "config.toml").read_text())
     assert config["model_provider"] == "relay"
@@ -578,7 +579,7 @@ def test_codex_trims_the_tools_from_its_model_catalog(codex):
 
 
 def test_codex_keeps_its_catalog_when_it_rejects_the_trimmed_one(codex, monkeypatch):
-    monkeypatch.setitem(codex._env, "FAKE_CODEX_REJECTS_CATALOG", "1")
+    monkeypatch.setitem(codex.home.env, "FAKE_CODEX_REJECTS_CATALOG", "1")
     result = codex.chat("whoami")
     assert result.ok and json.loads(result.text)["catalog"] is None
 
@@ -598,8 +599,8 @@ def test_codex_keyring_login_stays_in_the_user_home(codex, codex_home):
 
 
 def test_codex_removes_homes_left_by_killed_runs(codex):
-    codex.homes_dir.mkdir(parents=True)
-    dead, live = codex.homes_dir / "999999999-left", codex.homes_dir / f"{os.getpid()}-running"
+    codex.home.homes_dir.mkdir(parents=True)
+    dead, live = codex.home.homes_dir / "999999999-left", codex.home.homes_dir / f"{os.getpid()}-running"
     dead.mkdir()
     live.mkdir()
     assert codex.chat("score").ok
@@ -683,7 +684,7 @@ def test_codex_does_not_throttle_on_normal_answer_text(codex, monkeypatch):
 def test_codex_can_cancel_during_launch_cooldown(codex, monkeypatch):
     from weclone.core.inference import llm_client
 
-    codex._prepare_home()
+    codex.home.prepare()
     popen = Mock()
     monkeypatch.setattr(llm_client.subprocess, "Popen", popen)
     codex._next_launch_at = time.monotonic() + 60
@@ -913,6 +914,30 @@ def test_a_meter_tells_when_the_requests_keep_failing(monkeypatch):
     assert meter.failing().status == 503
 
 
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost"])
+def test_a_service_on_this_machine_is_reached_past_the_proxy(monkeypatch, host):
+    class Models(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'{"object": "list", "data": [{"id": "local", "object": "model"}]}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Models) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with OpenAICompatibleClient(api_key="k", base_url=f"http://{host}:{server.server_port}/v1") as client:
+            assert client.client.models.list(timeout=5).data[0].id == "local"
+        server.shutdown()
+
+
 def test_a_client_reports_each_request_and_sends_none_once_they_keep_failing(api, monkeypatch):
     from weclone.core.inference import llm_client, usage
 
@@ -958,3 +983,26 @@ def test_generate_each_stops_sending_once_the_client_stops():
     # The request that met the limit is not sent again, and none after it goes out.
     assert [(outcome.job, outcome.result) for outcome in settled] == [(0, "0")]
     assert len(client.sent) == 2
+
+
+def test_tool_calls_and_the_message_to_send_back(api):
+    client, create = api
+    create.return_value = completion(
+        None,
+        finish="tool_calls",
+        tool_calls=[
+            {
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "recall", "arguments": '{"keywords":["爬山"]}'},
+            }
+        ],
+        reasoning_content="想想",
+    )
+    tools = [{"type": "function", "function": {"name": "recall", "parameters": {"type": "object"}}}]
+    result = client.generate(LLMRequest.from_prompt("周末去哪", tools=tools, tool_choice="auto"))
+    assert result.ok and result.tool_calls == [
+        {"id": "c1", "name": "recall", "arguments": '{"keywords":["爬山"]}'}
+    ]
+    assert result.message["reasoning_content"] == "想想" and result.message["tool_calls"][0]["id"] == "c1"
+    assert create.call_args.kwargs["tools"] == tools and create.call_args.kwargs["tool_choice"] == "auto"

@@ -284,6 +284,7 @@ export default interface Resources {
           "replay": "再庆祝一次",
           "title": "恭喜，画像构建完成！",
           "took": "用时 {{time}}",
+          "updateClone": "更新分身的画像",
           "view": "去看看我的画像"
         },
         "usageLimit": "模型服务的使用额度已用完，请在额度恢复后重新构建。"
@@ -297,7 +298,7 @@ export default interface Resources {
       "loading": "正在读取构建状态",
       "prepare": {
         "backend": "模型服务",
-        "backendChoiceHint": "保存后用于之后的所有构建。并发、超时等其他选项在<a>设置</a>页的模型服务中",
+        "backendChoiceHint": "保存后用于之后的所有构建和 AI 分身。并发、超时等其他选项在<a>设置</a>页的模型服务中",
         "backendHint": "在<a>设置</a>页的模型服务中更改",
         "chatCount": "{{count}} 个聊天",
         "checking": "正在检查",
@@ -338,7 +339,7 @@ export default interface Resources {
           "label": "个人助手"
         },
         "clone": {
-          "hint": "为 AI 分身准备语言风格，可对话的分身仍在开发中",
+          "hint": "让 AI 分身用你的画像和说话方式聊天",
           "label": "AI 分身"
         }
       },
@@ -473,6 +474,153 @@ export default interface Resources {
       "self": "本人",
       "title": "原始聊天记录"
     },
+    "clone": {
+      "channels": {
+        "add": "添加渠道",
+        "cannotPush": "这个平台只能在收到消息时立刻回复。",
+        "confirmReissue": "旧令牌将立即失效，插件需要换用新令牌。",
+        "confirmReissueTitle": "重新生成令牌？",
+        "confirmRemove": "插件将无法再连接，未发出的回复和草稿会取消，已有的聊天会保留。",
+        "confirmRemoveTitle": "停用「{{name}}」？",
+        "connected": "已连接",
+        "disconnected": "未连接",
+        "intro": "渠道是分身收发消息的聊天账号。在 AstrBot 中安装 WeClone 插件，填入渠道的地址和令牌即可连接，见<a>文档</a>。",
+        "name": "渠道名称",
+        "namePlaceholder": "例如：我的 QQ 小号",
+        "never": "还没有插件连接过这个渠道。",
+        "plugin": "下载 AstrBot 插件",
+        "reissue": "重新生成令牌",
+        "remove": "停用渠道",
+        "setup": {
+          "address": "连接地址",
+          "docker": "AstrBot 运行在 Docker 中时需要更换地址，见<a>文档</a>。",
+          "once": "令牌仅显示一次。在 AstrBot 的插件设置里填写连接地址：",
+          "token": "和令牌："
+        },
+        "strategies": {
+          "im": "像你一样隔一会儿再回",
+          "immediate": "收到就回"
+        },
+        "strategy": "回复节奏",
+        "strategyDefault": "默认（{{strategy}}）",
+        "strategyHint": "「像你一样」按你平时回消息的快慢回复，对方连发几条会一起回。"
+      },
+      "chats": {
+        "byYou": "你写的",
+        "confirmSuggest": "设为此人",
+        "contact": "聊天记录里的联系人",
+        "contactHint": "分身会参考你们以前的聊天。",
+        "contactOption": "{{name}}（{{relation}}）",
+        "empty": "还没有对话。<a>添加渠道</a>后，联系人发来的消息会出现在这里；也可以先新建试聊。",
+        "failedRun": "这次没有回复：{{reason}}",
+        "kinds": {
+          "file": "[文件]",
+          "image": "[图片]",
+          "other": "[消息]",
+          "sticker": "[表情]",
+          "video": "[视频]",
+          "voice": "[语音]"
+        },
+        "modelSettings": "设置模型服务",
+        "modes": {
+          "auto": "自动回复",
+          "draft": "先给我看",
+          "off": "不回复"
+        },
+        "newTrial": "新建试聊",
+        "noContact": "无",
+        "noMessages": "还没有消息",
+        "paused": "分身把一条消息交给了你，<a>处理</a>之前不会回复他。",
+        "replyMode": "回复方式",
+        "runErrors": {
+          "codex_unavailable": "Codex 用不了，请在运行 WeClone 的电脑上安装并登录 Codex",
+          "empty_reply": "模型没有给出内容",
+          "generation_failed": "模型调用失败",
+          "model_unavailable": "模型服务还没有设置",
+          "other": "错误码 {{code}}",
+          "send_failed": "消息没能发出"
+        },
+        "select": "选择一个对话查看。",
+        "send": "发送",
+        "status": {
+          "failed": "发送失败",
+          "pending_approval": "等你确认",
+          "planned": "{{time}} 发出",
+          "sending": "正在发送",
+          "unknown": "可能没有发出"
+        },
+        "suggest": "可能是聊天记录里的「{{name}}」",
+        "tier": "关系",
+        "tierHint": "分身可以对他说的事：{{levels}}",
+        "tiers": {
+          "acquaintance": "认识的人",
+          "close": "亲近的人",
+          "self": "我自己",
+          "stranger": "陌生人"
+        },
+        "trial": "网页试聊",
+        "trialForm": {
+          "hint": "以这个人的身份和分身聊天，看它会怎么回。",
+          "name": "称呼",
+          "submit": "开始试聊"
+        },
+        "trialPlaceholder": "以{{name}}的身份发消息，Enter 发送，Shift+Enter 换行",
+        "typing": "分身正在回复…",
+        "unnamed": "未命名"
+      },
+      "create": {
+        "busy": "正在导入画像…",
+        "name": "名字",
+        "nameHint": "分身以这个身份聊天，一般填你的名字或常用昵称。",
+        "noProfile": "分身要用到你的画像，请先<a>构建画像</a>。",
+        "submit": "创建分身",
+        "title": "创建 AI 分身"
+      },
+      "drafts": {
+        "empty": "没有待处理的回复。回复方式为「先给我看」的联系人，分身写好的回复会先出现在这里。",
+        "handoffReason": "原因：{{reason}}。",
+        "leakHint": "回复里出现了你写给分身的规则原文，请确认后再发。",
+        "lineHint": "每行发一条。",
+        "paused": "处理之前，分身不会回复这位联系人。",
+        "placeholder": "写下要发给对方的话",
+        "reason": {
+          "draft": "草稿",
+          "handoff": "分身交给你",
+          "leak": "待确认"
+        },
+        "reply": "回复",
+        "rewrite": "让分身重写",
+        "send": "发送",
+        "skip": "不回复"
+      },
+      "intro": "分身用你的画像和说话方式，在聊天软件里替你回复消息。",
+      "loadFailed": "AI 分身页暂时无法打开",
+      "loading": "正在读取 AI 分身",
+      "memory": {
+        "confirmTitle": "删除这条记忆？",
+        "empty": "分身每晚整理当天的聊天，记下的事会列在这里。",
+        "title": "分身记住的事"
+      },
+      "settings": {
+        "importedAt": "当前画像导入于 {{time}}。",
+        "noProfile": "还没有导入画像。",
+        "profile": "画像",
+        "rules": "给分身的规则",
+        "rulesHint": "和所有联系人聊天时都会用到，只想对某些人保密的事不要写在这里。",
+        "rulesPlaceholder": "例如：有人借钱时说要考虑一下；约时间先说要看看安排",
+        "saved": "已保存",
+        "update": "更新画像",
+        "updateHint": "更新后，分身从下一条回复起使用画像页当前显示的画像。",
+        "updated": "画像已更新"
+      },
+      "tabs": {
+        "channels": "渠道",
+        "chats": "对话",
+        "drafts": "待处理",
+        "settings": "设置"
+      },
+      "which": "分身"
+    },
     "common": {
       "cancel": "取消",
       "copied": "已复制",
@@ -496,6 +644,7 @@ export default interface Resources {
     },
     "docs": {
       "botServer": "https://docs.weclone.love/zh/docs/chatbot/bot-token#启动服务",
+      "cloneChannel": "https://github.com/xming521/WeClone/blob/master/docs/zh/chatbot.md#接入-ai-分身",
       "styleDeps": "https://docs.weclone.love/zh/docs/deploy/environment#语言风格依赖"
     },
     "editor": {
@@ -521,10 +670,18 @@ export default interface Resources {
       "build_check_failed": "运行前检查未通过，请按提示修改后重试",
       "build_not_running": "没有正在运行的构建",
       "build_running": "已有构建正在运行",
+      "channel_name_required": "请填写渠道名称",
+      "channel_not_found": "这个渠道不存在",
+      "character_not_found": "分身不存在",
       "chat_missing": "找不到这段原始聊天，聊天记录可能已被移动、删除或修改",
       "chat_unavailable": "这条来源未记录在聊天中的位置，无法查看原文",
+      "codex_unavailable": "Codex 用不了，请在运行 WeClone 的电脑上安装并登录 Codex",
       "consent_required": "请先勾选同意把聊天内容发送给模型服务",
+      "contact_not_found": "画像里没有这个联系人",
       "demo_password_fixed": "演示模式的密码固定，无法修改",
+      "draft_handled": "这条回复已经处理过了",
+      "draft_not_found": "这条回复不存在",
+      "draft_text_required": "请写好要发的内容",
       "duplicate_domains": "批量操作不能包含重复板块",
       "duplicate_facts": "批量操作不能包含重复的记忆",
       "estimate_failed": "估算失败，请检查聊天记录和模型设置后重试",
@@ -532,13 +689,18 @@ export default interface Resources {
       "fact_not_found": "这条记忆不存在",
       "location_invalid": "请选择已有维度或主题",
       "login_required": "请先输入访问密码",
+      "memory_not_found": "这条记忆不存在",
       "model_settings_required": "有必填项未填写",
+      "model_unavailable": "模型服务还没有设置，请先在设置里填写",
       "not_set_up": "请先设置密码",
+      "owner_rules_too_long": "规则最多 {{limit}} 字",
       "password_mismatch": "两次输入的密码不一致",
       "password_wrong": "密码错误",
       "probe_failed": "试算失败，模型服务返回错误，请检查模型设置后重试",
       "probe_running": "已有试算正在运行",
+      "profile_import_failed": "导入画像失败，分身仍使用原来的画像：{{reason}}",
       "profile_missing": "暂无画像，请先在「构建画像」页生成",
+      "reply_failed": "分身这次没有回复出来，请稍后再试",
       "request_rejected": "请求被拒绝，请刷新页面后重试",
       "run_building": "此版本正在构建，无法删除",
       "run_current": "无法删除正在显示的版本，请先切换到其他版本",
@@ -569,6 +731,7 @@ export default interface Resources {
       "upload_too_large": "解压后的文件超出磁盘剩余空间",
       "upload_zip_invalid": "无法打开此 zip，文件可能已损坏或设有密码",
       "usage_limit": "模型服务的使用额度已用完，请在额度恢复后重试",
+      "user_not_found": "联系人不存在",
       "whatsapp_key_wrong": "密钥错误。如果备份使用密码加密，请先在 WhatsApp 中改用 64 位密钥，再重新备份",
       "whatsapp_no_chats": "这些 WhatsApp 记录中没有可导入的聊天：群聊和你未发过文字的聊天不会导入",
       "whatsapp_unreadable": "无法读取这些 WhatsApp 记录，文件可能不完整"
@@ -617,6 +780,7 @@ export default interface Resources {
     "modes": {
       "assistant": "助手接入",
       "bots": "机器人接入",
+      "clone": "AI 分身",
       "label": "页面",
       "profile": "人生画像",
       "style": "语言风格",
@@ -775,7 +939,7 @@ export default interface Resources {
         "extraBody": "额外请求参数",
         "extraBodyHint": "JSON 对象，合并到每次请求中，例如服务商自有的思考开关",
         "hideKey": "隐藏 Key",
-        "hint": "构建画像时，聊天记录由此处设置的模型处理。",
+        "hint": "构建画像和 AI 分身都使用此处的模型，聊天记录会发送给它处理。",
         "invalid": {
           "json": "需为 JSON 对象",
           "number": "需为正整数",

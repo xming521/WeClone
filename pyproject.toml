@@ -1,6 +1,6 @@
 [project]
 name = "WeClone"
-version = "1.0.6"
+version = "1.1.0"
 description = "AI that feels more human. Clones that sound more like you. Assistants that know you better."
 authors = [{ name = "xming521" }]
 readme = "README.md"
@@ -25,6 +25,8 @@ dependencies = [
   "httpx[socks]>=0.28",
   "fastapi",
   "uvicorn",
+  # What uvicorn serves WebSockets with, for the clone's channels.
+  "websockets",
   "tiktoken",
   "tokenizers",
   "pip",
@@ -35,7 +37,7 @@ dependencies = [
 
 [tool.weclone]
 # Configuration file version number. This number should be incremented when the configuration file structure or important default values change.
-config_version = "1.0.1"
+config_version = "1.0.2"
 
 [dependency-groups]
 main = [
@@ -116,6 +118,10 @@ exclude = ["*tests*", "*archive*", "weclone-cloud*"]
 "weclone.web" = ["dist/*", "dist/assets/*"]
 "weclone.core.inference" = ["model_prices.json"]
 "weclone.data.chat_parsers.whatsapp" = ["day_periods.json"]
+"weclone.data.agent.distill_style" = ["traits.json"]
+"weclone.harness.db" = ["migrations/*.sql"]
+# Not a package of WeClone's: the plugin AstrBot runs, handed out as a zip.
+"weclone.harness.channels" = ["astrbot_plugin_weclone/*", "astrbot_plugin_weclone/.astrbot-plugin/i18n/*"]
 
 [tool.pyright]
 typeCheckingMode = "basic"

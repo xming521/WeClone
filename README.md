@@ -3,7 +3,8 @@
   <img alt="WeClone" src="https://docs.weclone.love/img/banner-light.webp">
 </picture>
 
-<h3 align="center">AI that feels more human. Clones that sound more like you. Assistants that know you better.</h3>
+<h3 align="center">Open-source Infrastructure for AI Twins</h3>
+<p align="center">AI that feels more human. Clones that sound more like you. Assistants that know you better.</p>
 
 <div align="center">
 
@@ -28,7 +29,9 @@
   <a href="https://docs.weclone.love/en/docs/introduce/what-is-weclone" target="_blank"> Documentation </a> 
 </p>
 
-WeClone distills your identity, goals, preferences and current situation from your digital life into a life portrait, organized into domains such as work, family and health, that you can review, trace and share on your own terms. The portrait serves as long-term memory for your personal assistants and will power clones with your personal style.
+**WeClone provides open-source infrastructure for building AI twins.** Use your chat history to fine-tune a language model for your own AI twin, build a life portrait, or analyze your speaking style.
+
+Your life portrait organizes your background, goals, preferences, and recent updates by topic, from work and family to health. You can review each fact, trace it to the original message, and choose what your personal assistants can use as long-term memory.
 
 <a href="https://docs.weclone.love/img/screenshots/atlas-light-en.webp">
   <picture>
@@ -43,7 +46,7 @@ WeClone distills your identity, goals, preferences and current situation from yo
 - 🗺️ **Interactive life portrait**: your portrait is organized by domain and topic. Every fact traces back to its source and can be reviewed and edited. Extraction runs through Codex or any OpenAI-compatible API.
 - 🧠 **Connect personal assistants**: Claude Code, Codex, dots, Muse, Grok Bot and other personal assistants use your portrait through MCP or their memory. You choose which domains and privacy levels they get.
 - 🗣️ **Speaking style analysis**: 179 style features in ten categories, covering vocabulary, syntax, tone, emotion, rhetoric and conversational rhythm.
-- 🤖 **Agent clone** (in development): no training required. A large model drives the clone in real time from your portrait, memories and speaking style.
+- 🤖 **AI clone**: no training required. A large model replies from your portrait, memories and speaking style, with trial chats, per-contact relationship and reply settings, and rules in the web UI. It connects to chat apps through AstrBot.
 - 🔒 **Privacy first**: encrypted local storage by default, a privacy level on every fact, and full control over what is exported and shared.
 
 <a href="https://docs.weclone.love/img/architecture/overview-light-en.webp">
@@ -60,6 +63,7 @@ WeClone distills your identity, goals, preferences and current situation from yo
 
 ## 📰 Recent Updates
 
+- [26/12/22] AI clone: replies with a large model, your portrait and your speaking style, with trial chats, per-contact relationship and reply settings, and nightly memory tidy-ups in the web UI. It connects to chat apps through AstrBot
 - [26/12/05] WhatsApp added as a data source, from chats exported on the phone or a full Android backup. WhatsApp and Telegram chats can be uploaded in the web UI
 - [26/11/03] Life portrait: `build-profile` extracts, organizes and summarizes your portrait in one command, ready for fact-by-fact review in the web UI
 - [26/11/03] Assistant access: Claude Code, Codex and other personal assistants read your portrait over MCP
@@ -107,7 +111,17 @@ weclone-cli server
 
 Open http://127.0.0.1:5175, set a password, and build your portrait on the Build portrait page, which checks the setup and shows the progress. Then review your portrait fact by fact, approve the summaries on the Portrait summary page, then generate a token on the Assistants page and run the commands it shows for Claude Code or Codex. You can also copy the export text on the Portrait summary page into an assistant's memory. See [Life portrait and assistants](docs/en/profile.md).
 
-### 4. Fine-tune a clone
+### 4. Start your AI clone
+
+The AI clone uses a large model with your portrait and speaking style to reply without training. Choose AI clone as the purpose when building your portrait so your speaking style is extracted too.
+
+```bash
+weclone-cli server
+```
+
+Open the AI clone page at http://127.0.0.1:5175, create your clone, and start a trial chat on the Chats tab. You can set each contact's relationship and reply mode and handle replies waiting on the To do tab. To connect it to chat apps through AstrBot, see [Connect the AI clone](docs/en/chatbot.md#connect-the-ai-clone). For everything else, see [AI clone](docs/en/clone.md).
+
+### 5. Fine-tune a clone
 
 An NVIDIA GPU is required. The default Qwen2.5-7B-Instruct with LoRA needs about 16GB of VRAM. Install the dependencies and download the model as described in [Fine-tuned clone](docs/en/finetune.md), then run:
 
@@ -149,6 +163,7 @@ See [Security](docs/en/security.md).
 | [Installation and configuration](docs/en/installation.md) | What to install, model backend, speaking style and fine-tuning dependencies |
 | [Preparing data](docs/en/data.md) | Supported sources, Telegram and WhatsApp export, generic CSV format |
 | [Life portrait and assistants](docs/en/profile.md) | build-profile, web review, portrait summary, MCP |
+| [AI clone](docs/en/clone.md) | Start and create, reply model, trial chats, contact settings and To do |
 | [Fine-tuned clone](docs/en/finetune.md) | Hardware, model download, training data, training and inference |
 | [Chat bots](docs/en/chatbot.md) | Bot token, AstrBot, LangBot |
 | [Security](docs/en/security.md) | Storage modes, password, keys and tokens, request logs |
@@ -159,7 +174,8 @@ Full tutorials, configuration reference and FAQ are on the [documentation site](
 
 - [x] Life portrait: extraction, review and portrait summary
 - [x] Long-term memory for personal assistants, over MCP or the portrait summary
-- [ ] Agent clone driven by your portrait, memories and speaking style
+- [x] AI clone driven by your portrait, memories and speaking style
+- [x] Connect the AI clone to chat apps through AstrBot
 - [ ] Support more data sources
 - [ ] Richer context: including contextual conversations, chat participant information, time, etc.
 - [ ] Multimodal support: image support already implemented

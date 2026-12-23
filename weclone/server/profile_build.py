@@ -118,8 +118,8 @@ class Builds:
         }
 
     def settle(self):
-        """Opens the latest build once after it succeeds. The owner's conclusions go with it, as they are kept by
-        fact rather than by run."""
+        """Opens the latest build once after it succeeds, unless it was built up to a cutoff for replay. The owner's
+        conclusions go with it, as they are kept by fact rather than by run."""
         run = pipeline.last_build()
         if run is None or self.runs.settings.setting("settled_build") == str(run):
             return
@@ -127,7 +127,7 @@ class Builds:
         if status is None or status["state"] != "succeeded":
             return
         self.runs.settings.save_setting("settled_build", str(run))
-        if pipeline.run_complete(run):
+        if pipeline.of_all_chats(run):
             self.runs.switch(run)
 
     def check(self, purpose: str) -> dict:

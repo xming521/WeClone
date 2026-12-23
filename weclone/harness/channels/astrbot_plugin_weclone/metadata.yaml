@@ -1,0 +1,7 @@
+name: astrbot_plugin_weclone
+display_name: WeClone AI 分身
+short_desc: 让 WeClone 的 AI 分身用 AstrBot 里的机器人聊天。
+desc: 把 AstrBot 里的机器人连接到 WeClone 的 AI 分身：私聊消息交给分身，分身的回复由机器人发出。
+version: 1.0.0
+author: xming521
+astrbot_version: ">=4.10.4"

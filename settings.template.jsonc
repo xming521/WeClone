@@ -1,5 +1,5 @@
 {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "security_args": {
         // encrypted：聊天数据及衍生产物加密保存；plaintext：明文。首次初始化后固定，改变模式须重新处理全部数据。
         "storage_mode": "encrypted"
@@ -31,7 +31,7 @@
     },
     "agent_distill_args": {
         // 抽取和整理的模型结果按输入内容缓存在 dataset/res_csv/agent/llm_cache.sqlite，重跑只请求缺少的；删掉该文件即全部重新请求
-        // state/event distill 使用的 LLM 后端：codex_exec 或 api
+        // 构建画像、画像总结和 AI 分身使用的 LLM 后端：codex_exec 或 api
         "llm_provider": "codex_exec",
         // api 后端可在此设置 batch_size、timeout、max_tokens、context_window（模型的上下文长度，不填按 128000）、
         // reasoning_effort（原样作为 reasoning_effort 发送，可选值见服务商文档）、extra_body（合并进每次请求体的 JSON 对象，如思考开关）
@@ -40,6 +40,17 @@
         // 每窗同时满足条数和正文字符上限；正文不计 ID、时间、角色标签
         "max_samples_per_window": 8,
         "max_content_chars": 400
+    },
+    "harness_args": {
+        // AI 分身运行时，模型用上面 agent_distill_args.llm_provider 选的后端
+        // "data_dir": "", // 分身的聊天记录和导入的画像放在哪，不填放在 security_args.state_dir 下的 harness 目录
+        // "timezone": "Asia/Shanghai", // 本人所在时区，不填取本机时区
+        "interaction": {
+            "dream_hour_share": 0.005 // 本人消息占比低于它的钟点算睡觉时间，分身在这段开头整理当天的记忆
+        },
+        "memory": {
+            "online_extraction": true // 每晚从当天的聊天里记下关于对方的事
+        }
     },
     "make_dataset_args": {
         //数据处理配置
