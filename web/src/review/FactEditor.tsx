@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isDimensionId } from '../data';
+import { displayProfileText, isDimensionId } from '../data';
 import { useProfileStore } from '../store';
 import type { EditTarget, FactDraft } from '../store';
 import { confirm } from '../feedback/confirm';
@@ -8,7 +8,7 @@ import { SelectInput } from '../Dropdown';
 
 function draftOf(target: EditTarget): FactDraft {
   return {
-    value: target.fact?.value ?? '',
+    value: displayProfileText(target.fact?.value ?? ''),
     attr: target.fact?.attr ?? '',
     group_id: target.fact?.group_id ?? target.groupId,
   };
@@ -46,9 +46,10 @@ function FactEditorDialog({ editing }: { editing: EditTarget }) {
   }, []);
   async function close() {
     if (busy) return;
+    const opened = draftOf(editing);
     const dirty =
-      draft.value !== (editing.fact?.value ?? '') ||
-      draft.attr !== (editing.fact?.attr ?? '') ||
+      draft.value !== opened.value ||
+      draft.attr !== opened.attr ||
       (!!editing.fact && draft.group_id !== editing.fact.group_id);
     if (
       dirty &&
@@ -128,7 +129,7 @@ function FactEditorDialog({ editing }: { editing: EditTarget }) {
           <details>
             <summary>{t(($) => $.editor.original)}</summary>
             <p>
-              {editing.fact.original.attr} · {editing.fact.original.value}
+              {editing.fact.original.attr} · {displayProfileText(editing.fact.original.value)}
             </p>
           </details>
         )}

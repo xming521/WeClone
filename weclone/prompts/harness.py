@@ -5,15 +5,16 @@ extraction of the nightly tidy-up is at the end, with a version of its own.
 """
 
 from weclone.prompts.memory_organization import SENSITIVITY_RULES
+from weclone.prompts.people import CONTACT, OWNER, naming_rule
 
-PROMPT_VERSION = "harness-1"
+PROMPT_VERSION = "harness-2"
 
 # Block 1, line by line, by name, so that a plugin can replace one; the lines are joined as they are.
 RULES = {
     "role": "现在你正在扮演{name}在{platform}聊天，请根据对话语境自然、简短、口语化地回复，不要像AI助手。",
     "messages": "应该使用换行符表示发送一条消息。",
     "doing": "本轮信息里没写你在做什么时，被问到就含糊带过，不编地点和安排。",
-    "names": "条目里的 B 就是你，“对方”是正在聊天的人。",
+    "names": "“对方”是正在聊天的人。",
     "memory": "系统提示里关于你和对方的条目、工具查到的，都是你记得的事：回复不能和它们矛盾，用得上再用，不要整条复述。",
 }
 # Where the clone chats when no channel says: the owner trying it out on the web.
@@ -27,11 +28,9 @@ STYLE_RARE_FORMS = "{title}很少用，用就是{forms}"
 STYLE_FORM = "“{form}”"
 STYLE_SEPARATOR = "、"
 # The frequency control's line in block 7: caps only, never a floor, so a short answer is never padded.
-THIS_TIME = (
-    "这次：最多 {count} 条，一共 {chars} 个字以内，用不着就更短；对方问的事这么短说不清，就按需要写长。"
-)
-THIS_TIME_CHARS = "这次：一共 {chars} 个字以内，用不着就更短；对方问的事这么短说不清，就按需要写长。"
-THIS_TIME_COUNT = "这次：最多 {count} 条。"
+THIS_TIME = "这次默认最多 {count} 条、共 {chars} 个字，可以按需写长。"
+THIS_TIME_CHARS = "这次默认最多 {chars} 个字，可以按需写长。"
+THIS_TIME_COUNT = "这次默认最多 {count} 条。"
 OWNER_RULES_HEADING = "【本人定的规则】"
 IDENTITY_HEADING = "【你的情况】"
 CONTACT_HEADING = "【对方】"
@@ -67,7 +66,7 @@ AS_OF = "（截至 {month}）"
 OUTDATED = "（已过时，{start} 至 {end}）"
 DATED = "（{date}）"
 EPISODE_TIME = "（{time}）"
-SPEAKERS = {"contact": "对方", "owner": "B"}
+SPEAKERS = {"contact": "对方", "owner": "你"}
 SPOKEN = "{speaker}：{text}"
 # Where a quoted episode leaves lines out.
 ELIDED = "……"
@@ -172,26 +171,27 @@ TOOLS = [
 
 # Online memory, extracted from each contact's new chats at the nightly tidy-up. The rules come first and are the same
 # for every contact, for the prefix cache; the episodes follow. Bump EXTRACTION_VERSION with any change.
-EXTRACTION_VERSION = "online-memory-1"
+EXTRACTION_VERSION = "online-memory-2"
 EXTRACTION_RULES = (
-    """下面是 B 和 A 最近的几段私聊，A 是聊天对象。给每一段写一句摘要，再抽出以后和 A 聊天时要记得的事。
+    """下面是 <我> 和 <对方> 最近的几段私聊。给每一段写一句摘要，再抽出以后和 <对方> 聊天时要记得的事。
 
 摘要：写这段主要聊了什么，带上具体的人、地点、东西和事，以后只按字面搜这一句也能搜到。
 
-要记的事分三类，每条写成一句话，用 A、B 指两人：
-- user：A 自己的情况，比如身份、近况、计划、喜好、身边的人和事。
+要记的事分三类，每条写成一句话：
+- user：<对方> 自己的情况，比如身份、近况、计划、喜好、身边的人和事。
 - relationship：两人的关系和相处，比如关系有了变化、闹了矛盾、对彼此的看法。
-- commitment：两人约好或答应对方要做的事，写明谁答应谁、做什么、什么时候。
+- commitment：两人约好、或一人答应另一人要做的事，写明谁答应谁、做什么、什么时候。
 
-- B 说的 B 自己的情况不抽，只用来理解上下文。B 答应 A 的事照样记成 commitment。
-- 只抽以后用得上的：不知道这一条，下次和 A 聊天就会说错话、重复问问过的事，或者忘了答应过的事。没有就空着，不凑。
+- <我> 说的 <我> 自己的情况不抽，只用来理解上下文。<我> 答应 <对方> 的事照样记成 commitment。
+- 只抽以后用得上的：不知道这一条，下次和 <对方> 聊天就会说错话、重复问问过的事，或者忘了答应过的事。没有就空着，不凑。
 - 只写聊天里说了的，不推测，玩笑不抽。时间写成具体日期，“明天”这类按那条消息的日期换算。
 - 同一件事出现几次只记一次，后来改了的只记改后的。
 - msg 填最能支持这一条的消息编号。
 """
+    + naming_rule(f"“{CONTACT}”")
     + SENSITIVITY_RULES
     + """只输出 JSON：{"episodes":[{"id":片段编号,"summary":"摘要","items":[{"type":"user","value":"内容","sensitivity":"normal","msg":消息编号}]}]}。episodes 覆盖每个片段且各一次，没有要记的事时 items 为空数组。"""
 )
 EXTRACTION_EPISODE = "片段 {number}（{start} 开始）"
 EXTRACTION_LINE = "[{number}] {time} {speaker}：{text}"
-EXTRACTION_SPEAKERS = {"contact": "A", "owner": "B"}
+EXTRACTION_SPEAKERS = {"contact": CONTACT, "owner": OWNER}

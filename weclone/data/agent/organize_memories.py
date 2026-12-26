@@ -2,9 +2,9 @@
 
 Stages: prepare reads the extracted memories, each named by its memory key, and notes which chat each peer id stands
 for (the stable contact id, P1, P2, ..., from the people files). domains induces the person's life domains from
-extraction tags and maps the tags to them. peers writes one line per chat peer on how they relate to B, from the
+extraction tags and maps the tags to them. peers writes one line per chat peer on how they relate to the owner, from the
 memories that mention them. classify assigns each memory dimensions and, per dimension, the domains it belongs to, in
-batches grouped by the tags' domains, places what passes between B and a peer by that relation, and gives
+batches grouped by the tags' domains, places what passes between the owner and a peer by that relation, and gives
 every memory a privacy level.
 summarize writes facts per (domain, dimension), each with its own privacy level and time scope (stable,
 current, superseded or dated); dimensions 6 and 7 are summarized per chat peer too. A large group is summarized in
@@ -60,6 +60,7 @@ from weclone.prompts.memory_organization import (
     summary_rules,
     tag_domain_prompt,
 )
+from weclone.prompts.people import CONTACT
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
@@ -85,10 +86,8 @@ MAX_DOMAINS = 20
 # A peer's relation is read from at most PEER_MEMORY_LIMIT of the memories that mention the peer.
 PEER_MEMORY_LIMIT = 200
 PEER_RELATION_CHARS = 100
-# Extraction writes the chat peer as A; prompts show the peer id in its place.
 # A contact id written in a memory's text, not part of a longer word such as APP1.
 WRITTEN_ID = re.compile(rf"(?<![A-Za-z0-9_])({CONTACT_ID.pattern})(?!\d)")
-PEER_PLACEHOLDER = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９_])[AＡ](?![A-Za-zＡ-Ｚａ-ｚ0-9０-９_]|股)")
 
 
 def memory_key(session: str, kind: str, content: str) -> str:
@@ -230,7 +229,8 @@ def prompt_record(record: dict, *, include_sample_time: bool = False) -> dict:
     if record.get("sensitivity"):
         row["sensitivity"] = record["sensitivity"]
     if record.get("peer"):
-        row["content"] = PEER_PLACEHOLDER.sub(lambda _: record["peer"], row["content"])
+        # Away from its chat, only an id tells one contact from another.
+        row["content"] = row["content"].replace(CONTACT, record["peer"])
         if record["type"] == "preference":
             row["peer"] = record["peer"]
     return row
@@ -497,7 +497,7 @@ def peer_memories(records: list[dict], limit: int = PEER_MEMORY_LIMIT) -> dict[s
     """Each peer's memories that mention the peer: state memories first, then events by importance, oldest first."""
     mentions = defaultdict(list)
     for row in records:
-        if PEER_PLACEHOLDER.search(row["content"]):
+        if CONTACT in row["content"]:
             mentions[row["peer"]].append(row)
     selected = {}
     for peer in sorted(mentions, key=lambda peer: (len(peer), peer)):
@@ -510,7 +510,7 @@ def peer_memories(records: list[dict], limit: int = PEER_MEMORY_LIMIT) -> dict[s
 
 
 def validate_peer(payload: Any) -> str:
-    """The peer's relation to B in one line; empty when the memories do not show it."""
+    """The peer's relation to the owner in one line; empty when the memories do not show it."""
     if (
         not isinstance(payload, dict)
         or set(payload) != {"relation"}

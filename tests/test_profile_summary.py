@@ -327,6 +327,7 @@ def test_batch_review_is_atomic(setup):
         {"title": "长" * 13, "summary": "在读"},
         {"title": "学业", "summary": "长" * (profile_summary.SUMMARY_MAX_CHARS["normal"] + 1)},
         {"title": "学业", "summary": "和 P3 一起读博"},
+        {"title": "学业", "summary": "<我>在读博士"},
         {"title": "学业", "summary": 1},
     ],
 )

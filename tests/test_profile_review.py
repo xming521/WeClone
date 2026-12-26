@@ -120,6 +120,19 @@ def test_export_leaves_out_rejected_facts_and_run_stays_unwritten(setup):
     assert facts(restarted) == facts(client)
 
 
+def test_the_owner_reads_and_writes_facts_in_the_first_person(setup):
+    client = setup
+    first = facts(client)[0]
+    # The page shows the marks as 我, and sends the text back that way.
+    written = edit(client, first, value="我常说“我行”，妈妈说“我不信”").json()
+    assert written["value"] == "<我>常说“我行”，妈妈说“我不信”"
+    kept = edit(client, written, value="我常说“我行”，妈妈说“我不信”").json()
+    assert kept["version"] == written["version"]
+    assert "<我>" not in client.get("/api/avatar-profile").text
+    added = {"value": "我喜欢写自我总结", "attr": "习惯", "group_id": first["group_id"]}
+    assert client.post("/api/facts", json=added).json()["value"] == "<我>喜欢写自我总结"
+
+
 def test_saving_a_change_adopts_and_keeps_original(setup):
     client = setup
     first = facts(client)[0]
@@ -281,7 +294,7 @@ def test_domain_metadata_only_in_review_profile(tmp_path, storage):
         "domains": [
             {
                 "name": "兴趣",
-                "description": "B的爱好。",
+                "description": "<我>的爱好。",
                 "topics": [{"name": "运动", "fact_indices": [0]}, {"name": "阅读", "fact_indices": [1]}],
             }
         ],
@@ -304,7 +317,7 @@ def test_domain_metadata_only_in_review_profile(tmp_path, storage):
         "sources": {},
     }
     store = ReviewStore(write_run(tmp_path / "run", data))
-    assert store.profile()["domains"] == [{"name": "兴趣", "description": "B的爱好。", "topics": ["运动", "阅读"]}]
+    assert store.profile()["domains"] == [{"name": "兴趣", "description": "<我>的爱好。", "topics": ["运动", "阅读"]}]
     assert "domains" not in store.profile(export=True)
 
 

@@ -16,13 +16,14 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from weclone.data.agent import conclusions
 from weclone.data.agent import profile_pipeline as pipeline
 from weclone.prompts.memory_organization import dimension_name
+from weclone.prompts.people import as_first_person, from_first_person
 from weclone.server import style_view
 from weclone.server.assistant import install_assistant
 from weclone.server.auth import AuthStore, install_auth
@@ -96,6 +97,13 @@ class FactWrite(BaseModel):
 class FactEdit(FactWrite):
     # 0 until the owner first acts on the fact.
     version: int = Field(ge=0)
+
+
+def stored(typed: str, known: list[str]) -> str:
+    """The text of a fact as the owner sent it, the way it is stored: one of the `known` texts when it reads the same,
+    so that saving a text as it stands is no edit."""
+    shown = as_first_person(typed)
+    return next((text for text in known if as_first_person(text) == shown), from_first_person(typed))
 
 
 class ReviewItem(BaseModel):
@@ -335,7 +343,14 @@ class ReviewStore:
             db.execute(
                 "INSERT INTO manual_facts(fact_key,dim,location,attr,value,status,version,at) "
                 "VALUES (?,?,?,?,?,'approved',1,?)",
-                (fact_id, location[0], encode(list(location)), request.attr, request.value, now()),
+                (
+                    fact_id,
+                    location[0],
+                    encode(list(location)),
+                    request.attr,
+                    from_first_person(request.value),
+                    now(),
+                ),
             )
             after = self.view(db, data).fact(fact_id)
             self.record(db, fact_id, "create", None, after)
@@ -349,6 +364,9 @@ class ReviewStore:
             before = view.fact(fact_id)
             if before["version"] != request.version:
                 raise ApiError(409, "fact_changed", "记录已被修改，请刷新数据后核对并重试")
+            known = [before, before["original"], before.get("suggestion")]
+            value = stored(request.value, [version["value"] for version in known if version])
+            request = request.model_copy(update={"value": value})
             # Saving a fact marked as changed as it stands keeps it, against the new machine version.
             unchanged = all(before[key] == getattr(request, key) for key in ("value", "attr", "group_id"))
             if unchanged and not before.get("outdated"):
@@ -639,7 +657,9 @@ def create_app(
     @app.get("/api/avatar-profile")
     def avatar(download: bool = False):
         headers = {"Content-Disposition": 'attachment; filename="avatar_profile.json"'} if download else {}
-        return JSONResponse(runs.store().profile(export=True), headers=headers)
+        # Other programs know nothing of the marks the texts name people by.
+        profile = as_first_person(encode(runs.store().profile(export=True)))
+        return Response(profile, media_type="application/json", headers=headers)
 
     @app.get("/api/facts/{fact_id}/history")
     def history(fact_id: str):

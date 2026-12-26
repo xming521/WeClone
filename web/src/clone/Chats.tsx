@@ -3,6 +3,7 @@ import { Plus, Send, Trash2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { moment } from '../assistant/accessParts';
+import { displayProfileText } from '../data';
 import { SelectInput } from '../Dropdown';
 import { confirm } from '../feedback/confirm';
 import { PrivacyBadge } from '../review/privacy';
@@ -191,7 +192,9 @@ function contactOptions(contacts: Contact[], t: ReturnType<typeof useTranslation
     { value: NO_CONTACT, label: t(($) => $.clone.chats.noContact) },
     ...contacts.map((c) => ({
       value: c.contact_key,
-      label: c.relation ? t(($) => $.clone.chats.contactOption, { name: c.name, relation: c.relation }) : c.name,
+      label: c.relation
+        ? t(($) => $.clone.chats.contactOption, { name: c.name, relation: displayProfileText(c.relation) })
+        : c.name,
     })),
   ];
 }
@@ -442,7 +445,7 @@ function Memories({ character, user }: { character: Character; user: ChatUser })
   async function remove(fact: MemoryFact) {
     const ok = await confirm({
       title: t(($) => $.clone.memory.confirmTitle),
-      body: fact.value,
+      body: displayProfileText(fact.value),
       action: t(($) => $.common.delete),
       tone: 'danger',
     });
@@ -472,7 +475,7 @@ function Memories({ character, user }: { character: Character; user: ChatUser })
         {active.map((fact) => (
           <li key={fact.id}>
             <PrivacyBadge level={fact.sensitivity} />
-            <span className="clone-memory-text">{fact.value}</span>
+            <span className="clone-memory-text">{displayProfileText(fact.value)}</span>
             <span className="clone-meta">{moment(fact.created_at)}</span>
             <button
               className="wc-iconbtn wc-iconbtn--sm"

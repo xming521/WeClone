@@ -57,7 +57,9 @@ def day(moment: str, zone: tzinfo) -> str:
 def fact_line(fact: knowledge.Fact, viewer: str | None, zone: tzinfo) -> str:
     """属性：取值 with the date its time scope calls for: none for stable or dated, the month last seen for current,
     the months it held for superseded."""
-    line = text.ENTRY.format(attr=fact.attr, value=knowledge.render(fact.value, viewer))
+    line = text.ENTRY.format(
+        attr=knowledge.render(fact.attr, viewer), value=knowledge.render(fact.value, viewer)
+    )
     if fact.time_scope == "current" and fact.last_at:
         line += text.AS_OF.format(month=month(fact.last_at, zone))
     elif fact.time_scope == "superseded" and fact.first_at:
@@ -146,7 +148,7 @@ def contact_card(conversation: Conversation, args: HarnessPromptArgs) -> tuple[s
         rows = conversation.library.query("SELECT * FROM contacts WHERE contact_key=?", (viewer,))
         relation = rows[0]["relation"] or rows[0]["relation_label"] if rows else ""
         if relation:
-            head.append(text.RELATION.format(relation=relation))
+            head.append(text.RELATION.format(relation=knowledge.render(relation, viewer)))
     about = [
         f
         for f in conversation.facts

@@ -18,13 +18,9 @@ export function SearchBox() {
             (node) =>
               node.kind !== 'root' &&
               (node.name.toLocaleLowerCase().includes(normalized) ||
-                node.factIndices.some((index) => {
-                  const value = viewModel.facts[index].value;
-                  return (
-                    value.toLocaleLowerCase().includes(normalized) ||
-                    displayProfileText(value).toLocaleLowerCase().includes(normalized)
-                  );
-                })),
+                node.factIndices.some((index) =>
+                  displayProfileText(viewModel.facts[index].value).toLocaleLowerCase().includes(normalized),
+                )),
           )
         : [],
     [viewModel, normalized],

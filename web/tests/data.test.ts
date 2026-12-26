@@ -4,6 +4,7 @@ import {
   buildModel,
   collectFacts,
   dimensionColor,
+  displayProfileText,
   exportProfile,
   factTags,
   filterPrivacy,
@@ -469,4 +470,8 @@ test('sortFacts orders by confidence up, importance and newest source down, miss
   assert.deepEqual(ids('confidence'), ['b', 'a', 'd', 'c']);
   assert.deepEqual(ids('importance'), ['c', 'a', 'd', 'b']);
   assert.deepEqual(ids('recent'), ['a', 'd', 'b', 'c']);
+});
+
+test('displayProfileText shows the marks for the owner and the contact as the owner reads them', () => {
+  assert.equal(displayProfileText('<我>在B站看完后推荐给<对方>'), '我在B站看完后推荐给对方');
 });

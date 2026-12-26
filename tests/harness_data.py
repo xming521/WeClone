@@ -22,21 +22,21 @@ EPISODES = {
 
 # (id, episode, contact, kind, type, content, level, mentions)
 RECORDS = [
-    ("S1", "e1", "P1", "S", "stable_fact", "B在北京读研究生", "public", []),
-    ("S2", "e2", "P1", "S", "goal", "B和A约好周六去爬山", "normal", []),
-    ("ES1", "e3", "P1", "ES", "ES", "A和B聊了泰山日出，B喜欢B站的爬山视频", "normal", []),
-    ("S3", "e4", "P2", "S", "stable_fact", "B觉得老同学很抠门", "private", ["P1"]),
-    ("S4", "e4", "P2", "S", "current_state", "B最近在找工作", "normal", []),
-    ("S5", "e5", "P3", "S", "stable_fact", "B的身份证号是110101199001011234", "sensitive", []),
+    ("S1", "e1", "P1", "S", "stable_fact", "<我>在北京读研究生", "public", []),
+    ("S2", "e2", "P1", "S", "goal", "<我>和<对方>约好周六去爬山", "normal", []),
+    ("ES1", "e3", "P1", "ES", "ES", "<对方>和<我>聊了泰山日出，<我>喜欢B站的爬山视频", "normal", []),
+    ("S3", "e4", "P2", "S", "stable_fact", "<我>觉得老同学很抠门", "private", ["P1"]),
+    ("S4", "e4", "P2", "S", "current_state", "<我>最近在找工作", "normal", []),
+    ("S5", "e5", "P3", "S", "stable_fact", "<我>的身份证号是110101199001011234", "sensitive", []),
 ]
 
 # (key, dim, attr, value, sources, level, scope, support, topic)
 FACTS = [
-    ("f-school", 1, "教育", "B在北京读研究生", ["S1"], "public", "current", 3, "求学"),
-    ("f-hike", 5, "计划", "B和P1约好周六去爬山", ["S2"], "normal", "current", 1, "出行"),
-    ("f-stingy", 6, "看法", "B觉得P1（老同学 发小）很抠门", ["S3"], "private", "current", 1, None),
-    ("f-job", 1, "求职", "B最近在找工作", ["S4"], "normal", "current", 3, "求学"),
-    ("f-id", 1, "证件", "B的身份证号是110101199001011234", ["S5"], "sensitive", "stable", 3, "求学"),
+    ("f-school", 1, "教育", "<我>在北京读研究生", ["S1"], "public", "current", 3, "求学"),
+    ("f-hike", 5, "计划", "<我>和P1约好周六去爬山", ["S2"], "normal", "current", 1, "出行"),
+    ("f-stingy", 6, "看法", "<我>觉得P1（老同学 发小）很抠门", ["S3"], "private", "current", 1, None),
+    ("f-job", 1, "求职", "<我>最近在找工作", ["S4"], "normal", "current", 3, "求学"),
+    ("f-id", 1, "证件", "<我>的身份证号是110101199001011234", ["S5"], "sensitive", "stable", 3, "求学"),
 ]
 
 
@@ -96,7 +96,7 @@ def write_run(run: Path, registry: Path, *, people_only: bool = False) -> Path:
     secure_storage.write_json(run / "memory_organization" / "records.json", records)
     secure_storage.write_json(run / "memory_organization" / "classifications.json", labels)
     peers = {cid: {"chat_with": f"备注{cid}", "relation": ""} for cid in KEYS}
-    peers["P1"]["relation"] = "本人的大学同学，常一起爬山"
+    peers["P1"]["relation"] = "<我>的大学同学，常一起爬山"
     facts = [
         {
             "key": key,

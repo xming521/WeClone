@@ -70,7 +70,7 @@ def test_plain_format_counts_only_normalized_chat_content():
         ],
     }
     assert content_chars(item) == 4
-    assert render_sample(item, sample_id="12", target_role="user") == "#12\nB:甲\n乙\nA:丙"
+    assert render_sample(item, sample_id="12", target_role="user") == "#12\n<我>:甲\n乙\n<对方>:丙"
 
 
 @pytest.mark.parametrize("recent", [False, True])

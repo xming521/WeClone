@@ -46,7 +46,7 @@ STAGES = [
 ]
 PROGRESS_SECONDS = 1.0
 # The format of the profile a run holds, in its profile file and its status file. Runs of other formats are not read.
-PROFILE_FORMAT = 2
+PROFILE_FORMAT = 3
 PROFILE_FILE = Path("profile_hierarchy") / "profile_hierarchy.json"
 # The web settings, beside the conclusions, where the server keeps which run it shows.
 WEB_SETTINGS_FILE = "web.sqlite3"

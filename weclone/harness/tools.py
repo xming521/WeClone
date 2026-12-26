@@ -182,7 +182,7 @@ class Tools:
             if row["type"] == "current_state" and row["sample_at"] < stale:
                 continue
             line = dated(row["content"], row["sample_at"], viewer, zone)
-            hits = hit_count(line + " ".join(json.loads(row["people"])), query)
+            hits = hit_count(line + " ".join(self.people(row)), query)
             if hits and conv.record_visible(row):
                 episode = ("offline", row["episode_key"]) if row["contact_key"] == viewer else None
                 other.append(
@@ -224,8 +224,12 @@ class Tools:
         names = []
         for row in self.records():
             if row["record_key"] in keys:
-                names += json.loads(row["people"])
+                names += [name for name in self.people(row) if knowledge.SOMEONE not in name]
         return terms(names)
+
+    def people(self, row) -> list[str]:
+        """The people a record names, as its text names them to this contact."""
+        return [knowledge.render(name, self.conversation.contact_key) for name in json.loads(row["people"])]
 
     def recall(self, params: dict) -> list[tuple[str, str, str]]:
         keywords, people = terms(params.get("keywords")), terms(params.get("people"))

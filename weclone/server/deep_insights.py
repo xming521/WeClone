@@ -1,8 +1,8 @@
-"""Deep insights of a build-profile run: what B's whole profile implies but no fact says, written by the LLM in one
+"""Deep insights of a build-profile run: what the whole profile implies but no fact says, written by the LLM in one
 request over every fact of the review store that is not rejected.
 
-Implicit facts are conclusions of the same kind as profile facts. Insights summarise what kind of person B is, at most
-insight_limit of them for the number of facts. Each keeps the fact keys of the facts it rests on and the strictest
+Implicit facts are conclusions of the same kind as profile facts. Insights summarise what kind of person the owner is, at
+most insight_limit of them for the number of facts. Each keeps the fact keys of the facts it rests on and the strictest
 sensitivity among them, unknown when one of them has none. The result goes next to the profile as deep_insights.json.
 """
 

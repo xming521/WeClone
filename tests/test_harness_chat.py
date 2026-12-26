@@ -94,12 +94,12 @@ def test_the_prompt_holds_what_this_contact_may_know(clone):
     system = built.messages[0]["content"]
     assert system.startswith("现在你正在扮演小明在聊天软件聊天")
     # Block 4: the identity facts an acquaintance may know; the ID number is sensitive.
-    assert "- 教育：B在北京读研究生（截至 2025-05）" in system and "身份证" not in system
+    assert "- 教育：你在北京读研究生（截至 2025-05）" in system and "身份证" not in system
     # Block 5: the relation and the facts about the contact; what was said about them behind their back stays out.
-    assert "和你的关系：本人的大学同学，常一起爬山" in system
-    assert "- 计划：B和对方约好周六去爬山（截至 2025-05）" in system and "抠门" not in system
+    assert "和你的关系：你的大学同学，常一起爬山" in system
+    assert "- 计划：你和对方约好周六去爬山（截至 2025-05）" in system and "抠门" not in system
     # The older chats are quoted as examples; the newest day is the recent raw chat, as turns.
-    assert "（2025-05-01 20:00）\n对方：最近在干嘛\nB：在北京读研呢\nB：天天写论文" in system
+    assert "（2025-05-01 20:00）\n对方：最近在干嘛\n你：在北京读研呢\n你：天天写论文" in system
     assert built.messages[1:3] == [
         {"role": "user", "content": "（2025-05-03 09:00）\n泰山日出真好看"},
         {"role": "assistant", "content": "哈哈哈 下次还去"},
@@ -119,7 +119,7 @@ def test_chat_runs_the_tools_and_stores_the_run(clone):
     http.post("/api/auth/setup", json={"password": "harness-test", "confirmation": "harness-test"})
     contacts = http.get("/api/v1/contacts", params={"character_id": "c1"}).json()
     p1 = next(c for c in contacts if c["contact_id"] == "P1")
-    assert p1["relation"] == "本人的大学同学，常一起爬山" and p1["episodes"] == 3
+    assert p1["relation"] == "<我>的大学同学，常一起爬山" and p1["episodes"] == 3
     user_id = http.post("/api/v1/users", json={"nickname": "测试", "contact_key": p1["contact_key"]}).json()[
         "id"
     ]
@@ -133,11 +133,11 @@ def test_chat_runs_the_tools_and_stores_the_run(clone):
     # The assistant's tool-call message goes back whole, then what recall found for this contact.
     assert second.messages[-2]["reasoning_content"] == "想想"
     found = second.messages[-1]["content"]
-    assert found == "- 对方和B聊了泰山日出，B喜欢B站的爬山视频（2025-05-03）[片段 E1]"
+    assert found == "- 对方和你聊了泰山日出，你喜欢B站的爬山视频（2025-05-03）[片段 E1]"
     assert second.tools and second.max_tokens is None and second.tool_choice == "auto"
     with runtime.store.connect(write=False) as db:
         run = dict(db.execute("SELECT * FROM reply_runs").fetchone())
-    assert run["decision"] == "reply" and run["snapshot_id"] and run["prompt_version"] == "harness-1"
+    assert run["decision"] == "reply" and run["snapshot_id"] and run["prompt_version"] == "harness-2"
     assert json.loads(run["tool_calls"])[0]["keys"] == ["ES1"]
     assert json.loads(run["usage"])["cached_tokens"] == 120 and json.loads(run["input_message_ids"])
 
@@ -182,11 +182,11 @@ def test_a_reply_handed_to_the_owner_sends_nothing(clone):
     [
         # A stranger gets nothing above public.
         (None, None, ["找工作"], None),
-        # The source contact has the private fact in the prompt already, and its record with it; the one it talks
+        # The contact a private fact came from sees it whatever its level, without its record; the one it talks
         # about sees neither.
-        ("P2", None, ["抠门"], None),
+        ("P2", None, ["抠门"], "- 看法：你觉得某人很抠门（截至 2025-06）"),
         ("P1", "close", ["抠门"], None),
-        ("P3", "close", ["抠门"], "- 看法：B觉得某人很抠门（截至 2025-06）"),
+        ("P3", "close", ["抠门"], "- 看法：你觉得某人很抠门（截至 2025-06）"),
     ],
 )
 def test_recall_shows_only_what_the_contact_may_see(clone, contact, tier, keywords, expected):
@@ -198,17 +198,17 @@ def test_recall_shows_only_what_the_contact_may_see(clone, contact, tier, keywor
     assert result == (expected or "没有相关记录")
 
 
-def test_the_contact_a_fact_came_from_sees_it_whatever_its_level(clone):
+def test_a_relation_told_to_a_contact_about_someone_else_is_not_on_their_card(clone):
     runtime, *_ = clone
     built = prompt.build(conversation(runtime, user(runtime, "P2")), runtime.args.prompt)
-    assert "- 看法：B觉得某人很抠门（截至 2025-06）" in built.messages[0]["content"]
+    assert "抠门" not in built.system and "f-stingy" not in built.shown
 
 
 def test_search_chat_and_open_episode_only_reach_this_contacts_chats(clone):
     runtime, *_ = clone
     runtime.args.prompt.history_before_min_chars = 10
     for contact, expected in (
-        ("P1", "（2025-05-01 20:00）\n对方：最近在干嘛\nB：在北京读研呢\nB：天天写论文"),
+        ("P1", "（2025-05-01 20:00）\n对方：最近在干嘛\n你：在北京读研呢\n你：天天写论文"),
         ("P2", "没有相关记录"),
     ):
         conv = conversation(runtime, user(runtime, contact))
@@ -219,7 +219,7 @@ def test_search_chat_and_open_episode_only_reach_this_contacts_chats(clone):
     assert tools.run("open_episode", '{"handle": "E1"}') == "没有相关记录"
     tools.run("recall", json.dumps({"keywords": ["日出"]}))
     assert tools.run("open_episode", '{"handle": "[片段 E1]"}').endswith(
-        "对方：泰山日出真好看\nB：哈哈哈 下次还去"
+        "对方：泰山日出真好看\n你：哈哈哈 下次还去"
     )
     # Results over the reply's budget lose chat text first.
     tools.budget = 5

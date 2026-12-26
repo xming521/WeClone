@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import { exportProfile } from '../data';
+import { displayProfileText, exportProfile } from '../data';
 import { toast } from '../feedback/toast';
 import type { ReviewView } from '../data';
 import { useProfileStore } from '../store';
@@ -28,7 +28,9 @@ export function ProfileActions() {
   function download() {
     if (!selection) return;
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(selection.profile, null, 2)], { type: 'application/json;charset=utf-8' }),
+      new Blob([displayProfileText(JSON.stringify(selection.profile, null, 2))], {
+        type: 'application/json;charset=utf-8',
+      }),
     );
     const link = document.createElement('a');
     link.href = url;

@@ -22,13 +22,13 @@ def organized():
             {"name": "工作", "description": "没有画像条目"},
         ],
         "facts": [
-            fact(1, "学业", "目标院校", "B申请了甲大学。", "s1"),
-            fact(3, "学业", "读博目标", "B想读博。", "s2"),
-            fact(5, "学业", "面试安排", "B下周面试。", "s3"),
-            fact(1, "学业", "课程", "B在上机器学习课。", "s4"),
-            fact(6, None, "关系状态", "P1是B的同学。", "s5", peer="P1"),
+            fact(1, "学业", "目标院校", "<我>申请了甲大学。", "s1"),
+            fact(3, "学业", "读博目标", "<我>想读博。", "s2"),
+            fact(5, "学业", "面试安排", "<我>下周面试。", "s3"),
+            fact(1, "学业", "课程", "<我>在上机器学习课。", "s4"),
+            fact(6, None, "关系状态", "P1是<我>的同学。", "s5", peer="P1"),
             fact(7, "出行旅行", "天气", "周末下雨。", "s6"),
-            fact(8, "出行旅行", "活动偏好", "B喜欢徒步。", "s7"),
+            fact(8, "出行旅行", "活动偏好", "<我>喜欢徒步。", "s7"),
         ],
         "unused": [],
         "unassigned_ids": [],
@@ -72,7 +72,7 @@ def test_group_topics_numbers_each_domain_and_rewrites_its_description():
     ]
     assert "不超过 30 条" in prompts[1] and "不少于 8 条" in prompts[1]
     assert "## 当前领域\n学业：旧描述二\n" in prompts[1] and "3. 工作：没有画像条目" in prompts[1]
-    assert f"4 课程：B在上机器学习课。（{dimension_name(1)}）" in prompts[1]
+    assert f"4 课程：<我>在上机器学习课。（{dimension_name(1)}）" in prompts[1]
     assert prompts[0].split("## 当前领域")[0] == prompts[1].split("## 当前领域")[0]
 
 

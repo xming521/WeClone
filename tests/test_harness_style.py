@@ -76,9 +76,7 @@ def test_the_shuffle_bag_gives_back_what_the_replies_owe():
     rng = random.Random(1)
     draws = Counter(frequency.draw(table, cards, rng)["bucket"] for _ in range(200))
     assert set(draws) == {"5-8", "17-32"} and draws["5-8"] > draws["17-32"]
-    assert frequency.line({"bucket": "5-8", "count": "2"}) == (
-        "这次：最多 2 条，一共 8 个字以内，用不着就更短；对方问的事这么短说不清，就按需要写长。"
-    )
+    assert frequency.line({"bucket": "5-8", "count": "2"}) == "这次默认最多 2 条、共 8 个字，可以按需写长。"
     assert frequency.line({"bucket": "33+", "count": "4+"}) is None
     assert frequency.measure(["好 的", "明天见"]) == {"bucket": "5-8", "count": 2}
 
@@ -89,7 +87,7 @@ def test_a_reply_gets_this_turns_shape_and_loses_the_line_ends_the_owner_never_w
     service = ChatService(runtime)
     service.chat(user(runtime, "P2"), "c1", "明天几点")
     turn = client.sent[0].messages[-1]["content"]
-    assert "\n这次：" in turn and turn.index("这次：") < turn.index("对方的新消息：")
+    assert "\n这次默认" in turn and turn.index("这次默认") < turn.index("对方的新消息：")
     with runtime.store.connect(write=False) as db:
         sent = [r["content"] for r in db.execute("SELECT content FROM messages WHERE author='clone'")]
         run = db.execute("SELECT shape_drawn, shape_actual FROM reply_runs").fetchone()
@@ -99,7 +97,7 @@ def test_a_reply_gets_this_turns_shape_and_loses_the_line_ends_the_owner_never_w
     # P1 has a shape table of their own: always long, in four or more messages, so no cap to write.
     runtime.clock.advance(60)
     service.chat(user(runtime, "P1"), "c1", "在吗")
-    assert "这次：" not in client.sent[1].messages[-1]["content"]
+    assert "这次默认" not in client.sent[1].messages[-1]["content"]
     p2 = user(runtime, "P2")
     assert service.conversation("c1", p2).taken == [("owner", "5-8"), (KEYS["P1"], "1-2")]
     # A reply counts where it was made, whoever its user is bound to later.

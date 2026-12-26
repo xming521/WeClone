@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from weclone.prompts.memory_organization import dimension_name
+from weclone.prompts.people import OWNER
 from weclone.server import mcp
 from weclone.server.client_access import TokenStore, bearer, local_url
 from weclone.server.errors import ApiError
@@ -120,11 +121,12 @@ def server_version() -> str:
         return "dev"
 
 
-def without_peers(text: str) -> str:
+def for_assistant(text: str) -> str:
+    """A text of the profile as an assistant reads it: the owner is its user."""
     from weclone.data.agent.llm_profile_hierarchy import PEER_ID
 
     # Chat peer ids only mean something next to the chats they number.
-    return PEER_ID.sub("一位联系人", text)
+    return PEER_ID.sub("一位联系人", text.replace(OWNER, "用户"))
 
 
 def search_arguments(arguments: dict) -> tuple[list[str], str | None, int]:
@@ -156,7 +158,7 @@ def fact_line(fact: dict, sources: dict, domain_id: str) -> str:
         f"{fact.get('support_count') or 1} 次",
         first if first == last else f"{first}~{last}",
     ]
-    text = without_peers(f"{fact['attr']}：{clean(fact['value'])}")
+    text = for_assistant(f"{fact['attr']}：{clean(fact['value'])}")
     prefix = f"[{domain_id}] " if domain_id else ""
     return f"- {prefix}{text}（{'，'.join(note for note in notes if note)}）"
 
@@ -253,7 +255,7 @@ class AssistantTools:
         lines = [PROFILE_HEADER, ""]
         for item, row in chosen:
             as_of = f"（截至 {item['as_of']}）" if item["as_of"] else ""
-            lines.append(without_peers(f"- [{ids[item['domain']]}] {row['title']}{as_of}：{row['summary']}"))
+            lines.append(for_assistant(f"- [{ids[item['domain']]}] {row['title']}{as_of}：{row['summary']}"))
         lines += ["", PROFILE_FOOTER]
         return "\n".join(lines), [item["domain"] for item, _ in chosen]
 
@@ -280,7 +282,7 @@ class AssistantTools:
                 continue
             if domain is not None and located.get(index) != domain:
                 continue
-            text = without_peers(f"{fact['attr']} {clean(fact['value'])}").casefold()
+            text = for_assistant(f"{fact['attr']} {clean(fact['value'])}").casefold()
             hits = sum(word in text for word in words)
             if words and not hits:
                 continue

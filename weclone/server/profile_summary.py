@@ -1,4 +1,4 @@
-"""Domain summaries of the reviewed profile for B's personal assistant to keep in context, one per life domain and
+"""Domain summaries of the reviewed profile for the owner's assistant to keep in context, one per life domain and
 level, written by the LLM from the domain's facts.
 
 The full level summarises every fact still true and is written by build-profile. The public and normal levels are
@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from weclone.data.agent import visibility
 from weclone.prompts.memory_organization import dimension_name
+from weclone.prompts.people import OWNER
 from weclone.prompts.profile_summary import SUMMARY_CHARS, SUMMARY_SCHEMA, summary_prompt
 from weclone.server.errors import ApiError
 from weclone.utils import secure_storage as secure
@@ -157,6 +158,8 @@ def validate_summary(payload, level: str) -> dict:
     # Peer ids only mean something next to the chats they number.
     if PEER_ID.search(title) or PEER_ID.search(summary):
         raise ValueError("Summary must not contain chat peer ids")
+    if OWNER in title + summary:
+        raise ValueError("Summary must not name the owner")
     return {"title": title, "summary": summary}
 
 

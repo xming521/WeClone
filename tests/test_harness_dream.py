@@ -94,11 +94,11 @@ def test_a_night_turns_the_days_chat_into_memory_used_once_it_leaves_the_recent_
     dreams.append(
         extracted(
             (
-                "A约B 2026-01-11 下午三点打球",
+                "<对方>约<我> 2026-01-11 下午三点打球",
                 [
                     {
                         "type": "commitment",
-                        "value": "B答应A 2026-01-11 下午三点一起打球",
+                        "value": "<我>答应<对方> 2026-01-11 下午三点一起打球",
                         "sensitivity": "normal",
                         "msg": 1,
                     }
@@ -110,13 +110,13 @@ def test_a_night_turns_the_days_chat_into_memory_used_once_it_leaves_the_recent_
     sent = dream_client.sent[0].messages[0]["content"]
     assert sent.startswith(text.EXTRACTION_RULES)
     assert sent.endswith(
-        "片段 1（2026-01-10 20:00 开始）\n[1] 20:00 A：明天下午三点打球不\n[2] 20:00 B：好啊"
+        "片段 1（2026-01-10 20:00 开始）\n[1] 20:00 <对方>：明天下午三点打球不\n[2] 20:00 <我>：好啊"
     )
     [episode] = rows(runtime, "SELECT * FROM chat_episodes")
-    assert (episode["summary"], episode["summary_status"]) == ("对方约B 2026-01-11 下午三点打球", "ready")
+    assert (episode["summary"], episode["summary_status"]) == ("对方约<我> 2026-01-11 下午三点打球", "ready")
     [memory] = rows(runtime, "SELECT * FROM memory_facts")
     asked = rows(runtime, "SELECT id FROM messages WHERE author='contact'")[0]["id"]
-    assert memory["value"] == "B答应对方 2026-01-11 下午三点一起打球"
+    assert memory["value"] == "<我>答应对方 2026-01-11 下午三点一起打球"
     assert (memory["source_message_id"], memory["evidence"]) == (asked, "明天下午三点打球不")
     [state] = rows(runtime, "SELECT * FROM user_character_states")
     assert state["last_dream_at"] == iso(at(11, 1))
@@ -133,15 +133,15 @@ def test_a_night_turns_the_days_chat_into_memory_used_once_it_leaves_the_recent_
     runtime.clock.set(at(11, 20))
     chat(runtime, replies, uid, "打得开心", "下次再约")
     runtime.clock.set(at(12, 1))
-    dreams.append(extracted(("A和B打完球约下次", [])))
+    dreams.append(extracted(("<对方>和<我>打完球约下次", [])))
     clock.tick()
     conversation = service.conversation("c1", uid)
     system = prompt.build(conversation, runtime.args.prompt).messages[0]["content"]
-    assert "- B答应对方 2026-01-11 下午三点一起打球（2026-01-10）" in system
+    assert "- 你答应对方 2026-01-11 下午三点一起打球（2026-01-10）" in system
     found = service.tools(conversation, prompt.build(conversation, runtime.args.prompt)).run(
         "recall", json.dumps({"keywords": ["打球"]})
     )
-    assert found.startswith("- 对方约B 2026-01-11 下午三点打球（2026-01-10）")
+    assert found.startswith("- 对方约你 2026-01-11 下午三点打球（2026-01-10）")
 
 
 def test_a_message_that_came_after_the_night_but_was_sent_before_it_is_tidied_the_next(clone):
@@ -151,7 +151,7 @@ def test_a_message_that_came_after_the_night_but_was_sent_before_it_is_tidied_th
     chat(runtime, replies, uid, "明天打球不", "好啊")
     clock = tasks.BodyClock(runtime, "c1")
     runtime.clock.set(at(11, 1))
-    dreams.append(extracted(("A约B打球", [])))
+    dreams.append(extracted(("<对方>约<我>打球", [])))
     clock.tick()
     runtime.clock.set(at(11, 9))
     with runtime.store.connect() as db:
@@ -166,9 +166,9 @@ def test_a_message_that_came_after_the_night_but_was_sent_before_it_is_tidied_th
             sent_at=iso(at(10, 23)),
         )
     runtime.clock.set(at(12, 1))
-    dreams.append(extracted(("A想改到周日", [])))
+    dreams.append(extracted(("<对方>想改到周日", [])))
     clock.tick()
-    assert "[1] 23:00 A：改到周日吧" in dream_client.sent[-1].messages[0]["content"]
+    assert "[1] 23:00 <对方>：改到周日吧" in dream_client.sent[-1].messages[0]["content"]
     assert [
         row["start_at"] for row in rows(runtime, "SELECT start_at FROM chat_episodes ORDER BY start_at")
     ] == [
@@ -191,7 +191,7 @@ def test_a_pair_chatting_at_night_is_tidied_once_quiet_in_one_episode(clone):
     assert clock.tick() == utc(at(11, 1, 13, 1))
     assert not rows(runtime, "SELECT * FROM chat_episodes")
     runtime.clock.set(at(11, 1, 13, 1))
-    dreams.append(extracted(("A催B早点睡", [])))
+    dreams.append(extracted(("<对方>催<我>早点睡", [])))
     clock.tick()
     [episode] = rows(runtime, "SELECT * FROM chat_episodes")
     assert (episode["start_at"], episode["end_at"]) == (iso(at(11, 0, 55)), iso(at(11, 1, 3)))
@@ -281,10 +281,12 @@ def test_the_owner_reads_and_edits_the_memory_and_the_clock_runs_with_the_server
                 "sensitivity": "normal",
             },
         ).json()
-        edited = http.patch(f"/api/v1/memory/facts/{added['id']}", json={"value": "对方很怕冷"}).json()
-        assert edited["value"] == "对方很怕冷"
+        edited = http.patch(
+            f"/api/v1/memory/facts/{added['id']}", json={"value": "我答应给对方带外套"}
+        ).json()
+        assert edited["value"] == "<我>答应给对方带外套"
         listed = http.get("/api/v1/memory/facts", params={"user_id": uid, "character_id": "c1"}).json()
-        assert [m["value"] for m in listed] == ["对方很怕冷"]
+        assert [m["value"] for m in listed] == ["<我>答应给对方带外套"]
         assert http.delete(f"/api/v1/memory/facts/{added['id']}").json() == {"ok": True}
         assert http.get("/api/v1/memory/facts", params={"user_id": uid, "character_id": "c1"}).json() == []
         assert http.delete(f"/api/v1/memory/facts/{added['id']}").status_code == 404
@@ -309,7 +311,7 @@ def test_with_extraction_off_a_waiting_job_waits(clone):
 def test_an_answer_of_the_wrong_form_fails_only_its_own_job(clone):
     runtime, replies, _, dream_client = clone
     dream_client.answer = lambda request: (
-        extracted(("A问B在不在", []))
+        extracted(("<对方>问<我>在不在", []))
         if "在吗" in request.messages[0]["content"]
         else LLMResponse(ok=True, parsed_json={"episodes": [{"id": [1], "summary": "坏的", "items": []}]})
     )
@@ -338,11 +340,11 @@ def test_a_message_said_at_the_moment_of_a_tidy_up_goes_to_the_next(clone):
     chat(runtime, replies, uid, "在吗", "在")
     clock = tasks.BodyClock(runtime, "c1")
     runtime.clock.set(at(11, 1))
-    dreams.append(extracted(("A问B在不在", [])))
+    dreams.append(extracted(("<对方>问<我>在不在", [])))
     clock.tick()
     chat(runtime, replies, uid, "这么晚还醒着", "嗯")
     runtime.clock.set(at(12, 1))
-    dreams.append(extracted(("A说B醒得晚", [])))
+    dreams.append(extracted(("<对方>说<我>醒得晚", [])))
     clock.tick()
     starts = [r["start_at"] for r in rows(runtime, "SELECT start_at FROM chat_episodes ORDER BY start_at")]
     assert starts == [iso(at(10, 20)), iso(at(11, 1))]
@@ -354,8 +356,8 @@ def test_a_memory_cites_only_a_message_of_its_own_episode(clone):
     chat(runtime, replies, uid, "周六爬山", "好")
     runtime.clock.set(at(10, 21))
     chat(runtime, replies, uid, "带水", "嗯")
-    item = {"type": "commitment", "value": "A和B周六爬山", "sensitivity": "normal", "msg": 1}
-    dreams.append(extracted(("A约B周六爬山", [item]), ("A提醒B带水", [item])))
+    item = {"type": "commitment", "value": "<对方>和<我>周六爬山", "sensitivity": "normal", "msg": 1}
+    dreams.append(extracted(("<对方>约<我>周六爬山", [item]), ("<对方>提醒<我>带水", [item])))
     runtime.clock.set(at(11, 1))
     tasks.BodyClock(runtime, "c1").tick()
     found = rows(runtime, "SELECT evidence FROM memory_facts ORDER BY evidence IS NULL")
@@ -388,7 +390,7 @@ def test_a_failed_write_back_counts_only_against_the_jobs_sent(clone, monkeypatc
     chat(runtime, replies, user(runtime, "P1"), "在吗", "在")
     chat(runtime, replies, user(runtime, "P2"), "睡了没", "没")
     runtime.clock.set(at(11, 1))
-    dreams += [extracted(("A问B在不在", []))] * 2
+    dreams += [extracted(("<对方>问<我>在不在", []))] * 2
 
     def broken(*args):
         raise sqlite3.OperationalError("disk I/O error")

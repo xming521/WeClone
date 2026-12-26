@@ -14,12 +14,12 @@ from dataclasses import dataclass
 from datetime import tzinfo
 
 from weclone.core.inference.llm_client import INCOMPLETE, LLMRequest, LLMResponse
-from weclone.data.agent.organize_memories import PEER_PLACEHOLDER
 from weclone.data.agent.visibility import LEVELS
 from weclone.harness import history
 from weclone.harness.clock import parse
 from weclone.harness.db import dumps, new_id
 from weclone.prompts import harness as text
+from weclone.prompts.people import CONTACT, from_first_person
 
 KINDS = ("user", "relationship", "commitment")
 EXTRACT = "extract_episodes"
@@ -173,8 +173,8 @@ def read(extraction: Extraction, response: LLMResponse) -> list[dict]:
 
 
 def as_contact(value: str) -> str:
-    """The extraction's A, the contact, as the prompt calls them: memory is only ever shown in chats with them."""
-    return PEER_PLACEHOLDER.sub(text.SPEAKERS["contact"], value.strip())
+    """The contact as the prompt calls them: memory is only ever shown in chats with them."""
+    return value.strip().replace(CONTACT, text.SPEAKERS["contact"])
 
 
 def store(db: sqlite3.Connection, extraction: Extraction, episodes: list[dict], now: str) -> int:
@@ -282,12 +282,14 @@ def add_fact(
     db.execute(
         "INSERT INTO memory_facts (id, user_id, character_id, subject_type, value, sensitivity, status, created_at, "
         "updated_at) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)",
-        (memory_id, user_id, character_id, kind, value, sensitivity, now, now),
+        (memory_id, user_id, character_id, kind, from_first_person(value), sensitivity, now, now),
     )
     return get_fact(db, memory_id)
 
 
 def edit_fact(db: sqlite3.Connection, memory_id: str, changes: dict, now: str) -> dict | None:
+    if "value" in changes:
+        changes = {**changes, "value": from_first_person(changes["value"])}
     if changes:
         assignments = ", ".join(f"{key}=?" for key in changes)
         db.execute(

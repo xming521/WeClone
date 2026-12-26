@@ -19,7 +19,7 @@ FACTS = [
     fact(1, "在读身份", "硕士生", "public", ["s1"], scope="superseded", support=5),
     fact(4, "科研补助", "每月三千元", "private", ["s2"], support=2),
     fact(8, "口味偏好", "爱吃辣", "public", ["s4"], support=2),
-    fact(8, "运动偏好", "喜欢和 P3 一起打球", "normal", ["s4"]),
+    fact(8, "运动偏好", "<我>喜欢和 P3 一起打球", "normal", ["s4"]),
 ]
 TIMES = {
     "s1": "2023-09-01T10:00:00+08:00",
@@ -243,10 +243,10 @@ def test_search_keeps_to_the_chosen_level_and_marks_what_no_longer_holds(owner):
     ]
     assert agent.call("weclone_search", keywords=["补助"]) == (assistant.NOT_FOUND, False)
     played = agent.call("weclone_search", keywords=["打球"])[0]
-    assert "运动偏好：喜欢和 一位联系人 一起打球" in played and "P3" not in played
+    assert "运动偏好：用户喜欢和 一位联系人 一起打球" in played and "P3" not in played
     assert agent.call("weclone_search", domain="d2")[0].splitlines()[1:] == [
         "- [d2] 口味偏好：爱吃辣（兴趣与偏好，当前，2 次，2024-07）",
-        "- [d2] 运动偏好：喜欢和 一位联系人 一起打球（兴趣与偏好，当前，1 次，2024-07）",
+        "- [d2] 运动偏好：用户喜欢和 一位联系人 一起打球（兴趣与偏好，当前，1 次，2024-07）",
     ]
 
     choose(owner, "full")
@@ -263,7 +263,7 @@ def test_search_matches_the_text_the_assistant_sees_not_the_peer_id(owner):
     choose(owner, "normal")
     assert agent.call("weclone_search", keywords=["P3"]) == (assistant.NOT_FOUND, False)
     text, failed = agent.call("weclone_search", keywords=["联系人"])
-    assert not failed and "运动偏好：喜欢和 一位联系人 一起打球" in text and "P3" not in text
+    assert not failed and "运动偏好：用户喜欢和 一位联系人 一起打球" in text and "P3" not in text
 
 
 def test_domains_left_out_are_neither_summarised_nor_searched(owner):

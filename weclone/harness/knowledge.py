@@ -7,8 +7,9 @@ importing an old run again brings its library back. Any failed check leaves no f
 was.
 
 Items are named by stable keys: contacts by contact key, episodes by session key, records by memory key, facts by fact
-key. P ids are aliases that a password reset renumbers, so the library turns every P id, and every "A" a record uses
-for its chat partner, into a placeholder holding the contact key; the prompt renders it as "对方" or "某人".
+key. P ids are aliases that a password reset renumbers, so the library turns every P id, and the mark a record uses
+for its chat's contact, into a placeholder holding the contact key; the prompt renders it as "对方" or "某人", and the
+owner's mark as "你".
 
 The owner's conclusions are not in the library. They live in the conclusions database and are laid over it whenever
 it is read, so an edit on the review page reaches the next reply.
@@ -27,14 +28,14 @@ from pathlib import Path
 from weclone.data.agent import conclusions, visibility
 from weclone.data.agent.chat_snapshot import MANIFEST_NAME
 from weclone.data.agent.contacts import DEFAULT_REGISTRY_PATH
-from weclone.data.agent.organize_memories import PEER_PLACEHOLDER
-from weclone.data.agent.profile_pipeline import PROFILE_FILE, RHYTHM_FILE
+from weclone.data.agent.profile_pipeline import PROFILE_FILE, PROFILE_FORMAT, RHYTHM_FILE
 from weclone.harness.clock import iso, parse
 from weclone.harness.db import HarnessStore, dumps
 from weclone.prompts.memory_organization import SENSITIVITY_LEVELS
+from weclone.prompts.people import CONTACT, OWNER
 from weclone.utils import secure_storage
 
-FORMAT = 1
+FORMAT = 2
 PROFILE_DIMS = (1, 2, 3, 4, 5, 8)
 ORGANIZED_FILE = "memory_organization/organized_memories.json"
 RECORDS_FILE = "memory_organization/records.json"
@@ -111,8 +112,8 @@ def templated(value: str, keys_by_id: dict[str, str]) -> tuple[str, set[str], in
 
 
 def render(text: str, current: str | None) -> str:
-    """A template with its contacts written for the prompt: the one being talked to as 对方, anyone else as 某人."""
-    return PLACEHOLDER.sub(lambda m: "对方" if m.group(1) == current else SOMEONE, text)
+    """A template written for the prompt: the owner as 你, the contact being talked to as 对方, any other as 某人."""
+    return PLACEHOLDER.sub(lambda m: "对方" if m.group(1) == current else SOMEONE, text).replace(OWNER, "你")
 
 
 def _digest(data: bytes) -> str:
@@ -161,6 +162,8 @@ def build_library(run: Path, character_id: str, zone: tzinfo, registry_path: Pat
     keys_by_id = _registry(Path(registry_path))
     organized = _read(run, ORGANIZED_FILE, inputs)
     hierarchy = _read(run, PROFILE_FILE, inputs)
+    if organized is not None and organized.get("format") != PROFILE_FORMAT:
+        raise LibraryError("这个画像不是这个版本的 WeClone 构建的，请重新构建")
     records_in = _read(run, RECORDS_FILE, inputs)
     classifications = _read(run, CLASSIFICATIONS_FILE, inputs)
     rhythm = _read(run, RHYTHM_FILE, inputs)
@@ -234,19 +237,23 @@ def build_library(run: Path, character_id: str, zone: tzinfo, registry_path: Pat
                     raise LibraryError("记录提到的联系人不在登记表里")
                 if keys_by_id[cid] != episode["contact_key"]:
                     mentions.append(keys_by_id[cid])
+            contact = placeholder(episode["contact_key"])
             records[rid] = {
                 "episode_key": row["sample"],
                 "contact_key": episode["contact_key"],
                 "kind": row["kind"],
                 "type": row.get("type", row["kind"]),
-                "content": PEER_PLACEHOLDER.sub(
-                    lambda _, k=episode["contact_key"]: placeholder(k), row["content"]
-                ),
+                "content": row["content"].replace(CONTACT, contact),
                 "sample_at": _time(row["sample_time"], zone, "记录") or episode["end_at"],
                 "importance": row.get("importance"),
                 "confidence": row.get("confidence"),
                 "tags": row.get("tags", []),
-                "people": row.get("people", []),
+                # The two sides themselves are no names to search by.
+                "people": [
+                    name.replace(CONTACT, contact)
+                    for name in row.get("people", [])
+                    if name not in (OWNER, CONTACT)
+                ],
                 "mentions": sorted(set(mentions)),
                 "locations": row.get("locations", []),
                 "sensitivity": _level(label["sensitivity"], "记录"),
@@ -268,8 +275,10 @@ def build_library(run: Path, character_id: str, zone: tzinfo, registry_path: Pat
             sources = sorted({records[sid]["contact_key"] for sid in source_ids})
             mentioned = {key for sid in source_ids for key in records[sid]["mentions"]}
             template, named, unknown = templated(fact["value"], keys_by_id)
-            mentioned |= named
-            unresolved += unknown
+            # The attribute is templated when read (see facts), as the owner may rename it.
+            _, named_by_attr, unknown_in_attr = templated(fact["attr"], keys_by_id)
+            mentioned |= named | named_by_attr
+            unresolved += unknown + unknown_in_attr
             if fact.get("peer") is not None and fact["peer"] not in keys_by_id:
                 raise LibraryError("事实的聊天对象不在登记表里")
             times = sorted(records[sid]["sample_at"] for sid in source_ids)
@@ -293,7 +302,7 @@ def build_library(run: Path, character_id: str, zone: tzinfo, registry_path: Pat
                     "change": fact.get("change"),
                     "sensitivity": _level(fact.get("sensitivity"), "事实"),
                     "time_scope": fact.get("time_scope"),
-                    # The contact a fact of dimension 6 or 7 is about.
+                    # The contact whose chats a fact of dimension 6 was gathered from, not always whom it is about.
                     "peer": keys_by_id.get(fact.get("peer")),
                     "source_ids": source_ids,
                 }
@@ -527,7 +536,7 @@ class Fact:
 
     key: str
     dim: int
-    attr: str
+    attr: str  # a template, as the value
     value: str  # a template: contacts as placeholders
     level: str | None
     status: str
@@ -541,13 +550,11 @@ class Fact:
     source_types: dict = field(default_factory=dict)
     record_keys: tuple[str, ...] = ()
     topic: str | None = None
-    peer: str | None = None
 
     def about(self, contact_key: str | None) -> bool:
-        """Whether the fact is about this contact: one of dimension 6 or 7 on them, or one that names them."""
-        return contact_key is not None and (
-            self.peer == contact_key or placeholder(contact_key) in self.value
-        )
+        """Whether the fact is about this contact: whether it names them. Being gathered from their chats is not
+        enough, since the owner tells them of family and colleagues too."""
+        return contact_key is not None and placeholder(contact_key) in self.attr + self.value
 
     def visible(self, cap: str, viewer: str | None, now: str) -> bool:
         return visibility.visible(
@@ -565,8 +572,8 @@ class Fact:
 def facts(library: Library | None, *, owner_conclusions: bool = True) -> list[Fact]:
     """Every fact as shown now: those of the library with the owner's reviews over them, then those the owner added
     by hand. A review that rewrote a fact's value replaces its text, templated like the library's, and adds the
-    contacts it names; a review that only renamed its attribute keeps the library's text. Facts added by hand are
-    templated the same way. Without `owner_conclusions`, the library's facts as they are."""
+    contacts it names; a review that only renamed its attribute keeps the library's text. Attributes and facts added
+    by hand are templated the same way. Without `owner_conclusions`, the library's facts as they are."""
     reviews, manual = {}, []
     path = conclusions.default_path()
     if owner_conclusions and secure_storage.file_exists(path):
@@ -590,11 +597,13 @@ def facts(library: Library | None, *, owner_conclusions: bool = True) -> list[Fa
             if shown["content"][1] != row["value"]:
                 value, named, _ = templated(shown["content"][1], keys_by_id)
                 mentions |= named
+            attr, named, _ = templated(shown["content"][0], keys_by_id)
+            mentions |= named
             found.append(
                 Fact(
                     key=row["fact_key"],
                     dim=row["dim"],
-                    attr=shown["content"][0],
+                    attr=attr,
                     value=value,
                     level=row["sensitivity"],
                     status=shown["status"],
@@ -608,22 +617,22 @@ def facts(library: Library | None, *, owner_conclusions: bool = True) -> list[Fa
                     source_types=json.loads(row["source_types"]),
                     record_keys=tuple(records),
                     topic=row["topic"],
-                    peer=row["peer"],
                 )
             )
     for row in manual:
         location = json.loads(row["location"])
         value, named, _ = templated(row["value"], keys_by_id)
+        attr, named_by_attr, _ = templated(row["attr"], keys_by_id)
         found.append(
             Fact(
                 key=row["fact_key"],
                 dim=location[0],
-                attr=row["attr"],
+                attr=attr,
                 value=value,
                 level=None,
                 status=row["status"],
                 origin="manual",
-                mentions=tuple(sorted(named)),
+                mentions=tuple(sorted(named | named_by_attr)),
                 topic=location[-1] if len(location) > 2 else None,
             )
         )

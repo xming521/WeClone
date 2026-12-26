@@ -5,6 +5,7 @@ from typing import Any, NamedTuple
 from weclone.core.inference.llm_client import LLMRequest, LLMResponse
 from weclone.data.agent.llm_cache import cache_key
 from weclone.prompts.distill_memory import build_window_extract_prompt
+from weclone.prompts.people import CONTACT, OWNER
 
 
 @dataclass
@@ -30,7 +31,8 @@ def content_chars(item: dict[str, Any]) -> int:
 
 def sample_body(item: dict[str, Any], *, target_role: str) -> str:
     return "\n".join(
-        ("B:" if role == target_role else "A:") + content for role, content in chat_messages(item)
+        (f"{OWNER}:" if role == target_role else f"{CONTACT}:") + content
+        for role, content in chat_messages(item)
     )
 
 
