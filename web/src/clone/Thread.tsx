@@ -14,7 +14,7 @@ export function MessageText({
   message: { kind: string; content: string; metadata: { quote?: string } | null };
 }) {
   const { t } = useTranslation();
-  if (message.kind === 'text') return <>{message.content}</>;
+  if (message.kind === 'text' || message.kind === 'notice') return <>{message.content}</>;
   if (message.kind === 'quote')
     return (
       <>
@@ -87,11 +87,13 @@ function Bubble({ message }: { message: Message }) {
   else if (message.status === 'sending') status = t(($) => $.clone.chats.status.sending);
   else if (message.status === 'unknown') status = t(($) => $.clone.chats.status.unknown);
   else if (message.status === 'failed') status = t(($) => $.clone.chats.status.failed);
+  // Sent by the program, or asked of it: no part of the chat as the clone sees it.
+  const notice = message.kind === 'notice';
   const notes = [message.author === 'owner' ? t(($) => $.clone.chats.byYou) : '', status].filter(Boolean);
   return (
     <>
       <div
-        className={`wc-bubble${message.author === 'clone' ? ' playground-clone' : ''}${waiting ? ' clone-waiting' : ''}`}
+        className={`wc-bubble${notice ? ' clone-notice' : message.author === 'clone' ? ' playground-clone' : ''}${waiting ? ' clone-waiting' : ''}`}
         data-from={ours ? 'you' : 'other'}
       >
         <MessageText message={message} />

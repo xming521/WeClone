@@ -23,6 +23,8 @@
    - 所有机器人共用这一个令牌，服务重启后仍然有效。重新生成或停用后，旧令牌立即失效。
    - 令牌要像密码一样保管，见[数据安全](security.md#密钥与令牌)。
 
+对方单独发送 `weclone` 时，服务会直接回答这个聊天由 WeClone 微调分身自动回复。建议在机器人平台设置欢迎语，提前告诉对方这是 AI。
+
 ## AstrBot
 
 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 是易上手的多平台 LLM 聊天机器人及开发框架，支持 Telegram、飞书等平台。

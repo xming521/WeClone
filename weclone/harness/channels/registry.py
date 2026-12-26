@@ -17,7 +17,7 @@ from weclone.harness.db import new_id
 
 TOKEN_PREFIX = "wcch_"
 STRATEGIES = ("immediate", "im")
-FIELDS = "id, character_id, name, platform, can_push, strategy, created_at, updated_at"
+FIELDS = "id, character_id, name, platform, can_push, strategy, ai_notice, created_at, updated_at"
 
 
 def digest(token: str) -> str:
@@ -32,7 +32,8 @@ def shown(row: sqlite3.Row | None) -> dict | None:
     if row is None:
         return None
     found = dict(row)
-    found["can_push"] = bool(found["can_push"])
+    for key in ("can_push", "ai_notice"):
+        found[key] = bool(found[key])
     return found
 
 

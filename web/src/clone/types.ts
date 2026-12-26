@@ -32,6 +32,9 @@ export interface Channel {
   effective_strategy: Strategy;
   /** What a channel that chose none uses: the settings' default. */
   default_strategy: Strategy;
+  /** Whether a contact is told, before the clone's first message to them, that it is AI, and in what words. */
+  ai_notice: boolean;
+  notice_texts: Record<'zh' | 'en', string>;
   connected: boolean;
 }
 

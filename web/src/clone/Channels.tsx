@@ -28,7 +28,7 @@ export function Channels({
   channels: Channel[] | null;
   onChanged: () => Promise<void>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,7 +95,11 @@ export function Channels({
       api.patch(`v1/channels/${channel.id}`, { strategy: value === DEFAULT ? null : (value as Strategy) }),
     );
 
+  const setNotice = (channel: Channel, on: boolean) =>
+    void run(() => api.patch(`v1/channels/${channel.id}`, { ai_notice: on }));
+
   if (!channels) return null;
+  const locale = i18n.language.startsWith('zh') ? 'zh' : 'en';
   const docs = <a className="wc-link" href={t(($) => $.docs.cloneChannel)} target="_blank" rel="noreferrer" />;
   return (
     <div className="clone-channels">
@@ -166,6 +170,24 @@ export function Channels({
               <p className="wc-field__hint">
                 {pushless ? t(($) => $.clone.channels.cannotPush) : t(($) => $.clone.channels.strategyHint)}
               </p>
+            </div>
+            <div className="wc-field clone-ai-notice">
+              <label className="wc-check">
+                <input
+                  type="checkbox"
+                  checked={channel.ai_notice}
+                  disabled={busy}
+                  aria-describedby={channel.ai_notice ? `notice-${channel.id}` : undefined}
+                  onChange={(event) => setNotice(channel, event.target.checked)}
+                />
+                <span className="wc-check__box" aria-hidden="true" />
+                {t(($) => $.clone.channels.aiNotice)}
+              </label>
+              {channel.ai_notice && (
+                <p className="wc-field__hint" id={`notice-${channel.id}`}>
+                  {t(($) => $.clone.channels.aiNoticeHint, { text: channel.notice_texts[locale] })}
+                </p>
+              )}
             </div>
             <div className="assistant-actions">
               <button className="wc-btn" type="button" disabled={busy} onClick={() => void reissue(channel)}>

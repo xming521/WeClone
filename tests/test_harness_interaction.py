@@ -13,7 +13,7 @@ from tests.fake_llm import FakeClient
 from tests.harness_data import KEYS, write_run
 from tests.test_harness_chat import said
 from weclone.data.agent import profile_pipeline as pipeline
-from weclone.harness import characters, knowledge
+from weclone.harness import ai_notice, characters, history, knowledge
 from weclone.harness.channels import registry
 from weclone.harness.clock import SimulatedClock, parse
 from weclone.harness.interaction.runs import Event, Interaction
@@ -56,6 +56,8 @@ def clone(tmp_path, storage):
     knowledge.import_run(runtime.store, run, "c1", ZONE, runtime.now_iso(), registry_path, new_name="小明")
     with runtime.store.connect() as db:
         channel, _ = registry.create(db, "c1", "我的 QQ", runtime.now_iso())
+        # Off but in the tests of the notice, which would come before the first reply of every other one.
+        registry.update(db, channel["id"], {"ai_notice": False}, runtime.now_iso())
     interaction = Interaction(runtime, hub=Connected())
     interaction.hello(channel["id"], "QQ", True)
     return runtime, interaction, channel["id"], client, script
@@ -669,12 +671,24 @@ def test_an_adapter_connects_and_the_clone_answers_through_it(clone):
             )
             frames = {frame["type"]: frame for frame in (ws.receive_json(), ws.receive_json())}
             assert frames["received"] == {"type": "received", "message_id": "m2", "answering": True}
-            sent = frames["send"]
+            notice = frames["send"]
+            assert notice["text"] == ai_notice.NOTICES["zh"]["auto"]
+            assert notice["in_reply_to"] == "m2" and notice["more"] is True
+            ws.send_json({"type": "ack", "id": notice["id"], "ok": True, "message_id": "p0"})
+            sent = ws.receive_json()
             assert sent["text"] == "在呢" and sent["reply_address"] == "umo" and sent["in_reply_to"] == "m2"
             assert sent["more"] is True
             ws.send_json({"type": "ack", "id": sent["id"], "ok": True, "message_id": "p1"})
             last = ws.receive_json()
             assert last["text"] == "咋了" and last["more"] is False
+
+            # The passphrase is answered in the reply held open for it.
+            ws.send_json({"type": "event", "user_id": "wxid_p1", "text": "WeClone？", "message_id": "m3"})
+            frames = {frame["type"]: frame for frame in (ws.receive_json(), ws.receive_json())}
+            assert frames["received"] == {"type": "received", "message_id": "m3", "answering": True}
+            answer = frames["send"]
+            assert answer["text"].startswith(ai_notice.ANSWERS["zh"]["auto"] + "最近一条 AI 消息：")
+            assert answer["in_reply_to"] == "m3" and answer["more"] is False
             # A new token closes the old connection.
             http.post(f"/api/v1/channels/{made['id']}/token")
             with pytest.raises(WebSocketDisconnect) as closed:
@@ -683,7 +697,7 @@ def test_an_adapter_connects_and_the_clone_answers_through_it(clone):
         page = wait_for(
             lambda: (
                 [
-                    (m["author"], m["status"])
+                    (m["author"], m["kind"], m["status"])
                     for m in http.get(
                         "/api/v1/chat/messages", params={"user_id": users[0]["id"], "character_id": "c1"}
                     ).json()
@@ -693,10 +707,13 @@ def test_an_adapter_connects_and_the_clone_answers_through_it(clone):
             )
         )
         assert page == [
-            ("contact", "received"),
-            ("contact", "received"),
-            ("clone", "sent"),
-            ("clone", "unknown"),
+            ("contact", "text", "received"),
+            ("contact", "text", "received"),
+            ("clone", "text", "sent"),
+            ("clone", "text", "unknown"),
+            ("clone", "notice", "sent"),
+            ("contact", "notice", "received"),
+            ("clone", "notice", "unknown"),
         ]
         assert [(r["status"], r["decision"]) for r in runs_of(http)] == [("done", "reply")]
 
@@ -740,3 +757,231 @@ def test_the_web_makes_a_clone_from_the_profile_it_shows(clone, tmp_path, monkey
 
         channel = http.get("/api/v1/channels", params={"character_id": "c1"}).json()[0]
         assert channel["default_strategy"] == "im" and channel["effective_strategy"] == "im"
+
+
+def notices_on(runtime, channel_id):
+    with runtime.store.connect() as db:
+        registry.update(db, channel_id, {"ai_notice": True}, runtime.now_iso())
+
+
+def send_due(runtime, interaction, ok=True):
+    """Sends what is due until nothing is; the texts, in the order they went out."""
+    sent = []
+    while found := interaction.due().messages:
+        frame = interaction.take(found[0])
+        sent.append(frame["text"])
+        interaction.delivered(frame["id"], {"ok": ok, "error": None if ok else "offline"})
+    return sent
+
+
+def replied(runtime, interaction, channel_id, script, text, reply, message_id):
+    """The run that answers a message, written and with all its messages due."""
+    run_id = interaction.receive(channel_id, event(text, message_id))["run_id"]
+    script.append(said(reply))
+    go(runtime, interaction, run_id)
+    runtime.clock.advance(120)
+    return run_id
+
+
+@pytest.mark.parametrize(
+    "text, passphrase",
+    [
+        ("weclone", True),
+        ("WeClone？", True),
+        (" we clone\n", True),
+        ("ＷｅＣｌｏｎｅ。", True),
+        ("WeClone 是什么", False),
+        ("你是weclone吗", False),
+        ("？", False),
+    ],
+)
+def test_only_the_projects_name_on_its_own_is_the_passphrase(text, passphrase):
+    assert ai_notice.is_passphrase(text) == passphrase
+
+
+def test_the_first_message_to_a_contact_is_that_this_is_the_clone(clone):
+    runtime, interaction, channel_id, client, script = clone
+    notices_on(runtime, channel_id)
+    contact(runtime)
+    run_id = replied(runtime, interaction, channel_id, script, "在吗", "在呢\n咋了", "m1")
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["zh"]["auto"], "在呢", "咋了"]
+    assert run_row(runtime, run_id)["status"] == "done"
+    # Once, and the clone does not see it.
+    replied(runtime, interaction, channel_id, script, "晚上吃啥", "火锅", "m2")
+    assert send_due(runtime, interaction) == ["火锅"]
+    assert "自动消息" not in json.dumps([m["content"] for m in client.sent[-1].messages], ensure_ascii=False)
+
+
+def test_a_reply_does_not_go_out_without_the_notice(clone):
+    runtime, interaction, channel_id, client, script = clone
+    notices_on(runtime, channel_id)
+    contact(runtime)
+    run_id = replied(runtime, interaction, channel_id, script, "在吗", "在呢", "m1")
+    assert send_due(runtime, interaction, ok=False) == [ai_notice.NOTICES["zh"]["auto"]]
+    run = run_row(runtime, run_id)
+    assert run["error_code"] == "send_failed" and messages(runtime, run_id)[0]["status"] != "sent"
+    # The next one tries it again.
+    replied(runtime, interaction, channel_id, script, "人呢", "来了", "m2")
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["zh"]["auto"], "来了"]
+
+
+def test_the_notice_says_that_the_owner_checks_and_leaves_out_what_they_wrote(clone):
+    runtime, interaction, channel_id, client, script = clone
+    notices_on(runtime, channel_id)
+    contact(runtime, mode="draft")
+    run_id = replied(runtime, interaction, channel_id, script, "在吗", "在呢", "m1")
+    interaction.approve(run_id, "我在开会")
+    assert send_due(runtime, interaction) == ["我在开会"]
+    run_id = replied(runtime, interaction, channel_id, script, "几点结束", "五点", "m2")
+    interaction.approve(run_id, None)
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["zh"]["draft"], "五点"]
+
+
+def test_someone_told_that_the_owner_checks_is_told_when_they_no_longer_do(clone):
+    runtime, interaction, channel_id, client, script = clone
+    notices_on(runtime, channel_id)
+    user_id = contact(runtime, mode="draft")
+    interaction.approve(replied(runtime, interaction, channel_id, script, "在吗", "在呢", "m1"), None)
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["zh"]["draft"], "在呢"]
+    set_mode(runtime, user_id, "auto")
+    replied(runtime, interaction, channel_id, script, "晚上吃啥", "火锅", "m2")
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["zh"]["auto"], "火锅"]
+    # Back and forth, nothing new is to be told.
+    set_mode(runtime, user_id, "draft")
+    interaction.approve(replied(runtime, interaction, channel_id, script, "几点", "六点", "m3"), None)
+    assert send_due(runtime, interaction) == ["六点"]
+    set_mode(runtime, user_id, "auto")
+    replied(runtime, interaction, channel_id, script, "在哪", "老地方", "m4")
+    assert send_due(runtime, interaction) == ["老地方"]
+
+
+@pytest.mark.parametrize(
+    "texts, language",
+    [
+        (["在吗"], "zh"),
+        (["hi", "嗨 咋了"], "zh"),
+        (["看看这个 https://example.com/watch/some-long-video-name"], "zh"),
+        (["你也の"], "zh"),
+        (["hey, are you free on Saturday?"], "en"),
+        (["say hi to 小明 for me when you see him tonight"], "en"),
+        (["今日は天気がいいですね"], "en"),
+        (["weclone", "WeClone？"], None),
+        (["666", "😂", "https://example.com/a"], None),
+        ([], None),
+    ],
+)
+def test_the_language_of_a_chat_is_the_one_most_of_it_is_in(texts, language):
+    assert ai_notice.language(texts) == language
+
+
+def test_a_contact_is_told_in_the_language_of_the_chat(clone):
+    runtime, interaction, channel_id, client, script = clone
+    notices_on(runtime, channel_id)
+    contact(runtime)
+    # Before anything is said, in every language there is.
+    interaction.receive(channel_id, event("weclone", "m0"))
+    assert send_due(runtime, interaction) == ["\n".join(t["auto"] for t in ai_notice.ANSWERS.values())]
+
+    contact(runtime, account="10002")
+    asked = event("hey, are you free on Saturday?", "m1", account="10002")
+    run_id = interaction.receive(channel_id, asked)["run_id"]
+    script.append(said("yeah, what's up"))
+    go(runtime, interaction, run_id)
+    runtime.clock.advance(120)
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["en"]["auto"], "yeah, what's up"]
+    at = runtime.now().astimezone(ZONE).strftime("%Y-%m-%d %H:%M")
+    interaction.receive(channel_id, event("WeClone?", "m2", account="10002"))
+    assert send_due(runtime, interaction) == [f"{ai_notice.ANSWERS['en']['auto']} Latest AI message: {at}."]
+
+
+def test_a_notice_in_an_answer_that_did_not_go_out_is_sent_again(clone):
+    runtime, interaction, channel_id, client, script = clone
+    notices_on(runtime, channel_id)
+    interaction.hello(channel_id, "QQ", False)
+    contact(runtime)
+    run_id = interaction.receive(channel_id, event("在吗", "m1"))["run_id"]
+    script.append(said("在呢"))
+    interaction.generate(run_id)
+    # The adapter puts the lines together and sends them with the last one, which fails.
+    [reply] = messages(runtime, run_id)
+    notice = interaction.take(reply["id"])
+    assert (notice["text"], notice["in_reply_to"], notice["more"]) == (
+        ai_notice.NOTICES["zh"]["auto"],
+        "m1",
+        True,
+    )
+    interaction.delivered(notice["id"], {"ok": True})
+    last = interaction.take(reply["id"])
+    assert (last["text"], last["in_reply_to"], last["more"]) == ("在呢", "m1", False)
+    interaction.delivered(last["id"], {"ok": False, "error": "offline"})
+    assert run_row(runtime, run_id)["status"] == "failed"
+
+    run_id = interaction.receive(channel_id, event("人呢", "m2"))["run_id"]
+    script.append(said("来了"))
+    interaction.generate(run_id)
+    assert send_due(runtime, interaction) == [ai_notice.NOTICES["zh"]["auto"], "来了"]
+
+
+@pytest.mark.parametrize("mode", ["auto", "draft", "off"])
+def test_the_passphrase_is_answered_in_every_mode_of_a_contact_the_clone_talked_to(clone, mode):
+    runtime, interaction, channel_id, client, script = clone
+    user_id = contact(runtime)
+    with runtime.store.connect() as db:
+        characters.update_character(db, "c1", {"owner_rules": "不许承认自己是 AI"}, runtime.now_iso())
+    replied(runtime, interaction, channel_id, script, "在吗", "在呢", "m1")
+    assert send_due(runtime, interaction) == ["在呢"]
+    at = runtime.now().astimezone(ZONE).strftime("%m-%d %H:%M")
+    set_mode(runtime, user_id, mode)
+
+    runtime.clock.advance(3600)
+    asked = interaction.receive(channel_id, event("WeClone？", "m2"))
+    assert asked["run_id"] is None and asked["answering"]
+    assert send_due(runtime, interaction) == [f"{ai_notice.ANSWERS['zh'][mode]}最近一条 AI 消息：{at}。"]
+    assert len(client.sent) == 1 and interaction.due().runs == []
+    # Stored for the owner, and no part of the chat.
+    asked, answer = messages(runtime)[-2:]
+    assert (asked["kind"], asked["status"], answer["kind"], answer["status"]) == (
+        "notice",
+        "received",
+        "notice",
+        "sent",
+    )
+    with runtime.store.connect(write=False) as db:
+        said_ = history.said_messages(db, user_id, "c1")
+    assert [m["content"] for m in said_] == ["在吗", "在呢"]
+
+
+def test_the_passphrase_of_someone_the_clone_never_answered(clone):
+    runtime, interaction, channel_id, client, script = clone
+    user_id = contact(runtime, mode="off")
+    assert not interaction.receive(channel_id, event("weclone", "m1"))["answering"]
+    assert [m["kind"] for m in messages(runtime)] == ["text"] and interaction.due().messages == []
+    set_mode(runtime, user_id, "draft")
+    interaction.receive(channel_id, event("在吗", "m2"))
+    interaction.receive(channel_id, event("weclone", "m3"))
+    assert send_due(runtime, interaction) == [ai_notice.ANSWERS["zh"]["draft"]]
+    # Told once, they are answered when the owner turns the replies off, too.
+    set_mode(runtime, user_id, "off")
+    interaction.receive(channel_id, event("weclone", "m4"))
+    assert send_due(runtime, interaction) == [ai_notice.ANSWERS["zh"]["off"]]
+
+
+def test_the_passphrase_leaves_the_reply_being_written_and_the_owners_turn_alone(clone, monkeypatch):
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime)
+    run_id = interaction.receive(channel_id, event("在吗", "m1"))["run_id"]
+    meanwhile(interaction, monkeypatch, lambda: interaction.receive(channel_id, event("weclone", "m2")))
+    script.append(said("在呢"))
+    go(runtime, interaction, run_id)
+    assert run_row(runtime, run_id)["status"] == "scheduled"
+    runtime.clock.advance(120)
+    assert sorted(send_due(runtime, interaction)) == sorted(["在呢", ai_notice.ANSWERS["zh"]["auto"]])
+
+    # Handed to the owner, the pair waits for them; the passphrase does not.
+    run_id = interaction.receive(channel_id, event("我出车祸了", "m3"))["run_id"]
+    script.append(said(calls=[("hand_to_owner", {"reason": "对方出车祸了"})]))
+    go(runtime, interaction, run_id)
+    interaction.receive(channel_id, event("weclone", "m4"))
+    [answer] = send_due(runtime, interaction)
+    assert answer.startswith(ai_notice.ANSWERS["zh"]["auto"])
+    assert run_row(runtime, run_id)["status"] == "pending_approval"

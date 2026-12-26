@@ -852,6 +852,8 @@
       },
       "strategyHint": "「像你一样」按你平时回消息的快慢回复，对方连发几条会一起回。",
       "cannotPush": "这个平台只能在收到消息时立刻回复。",
+      "aiNotice": "首次聊天时说明是 AI",
+      "aiNoticeHint": "对方会先收到：{{text}}",
       "reissue": "重新生成令牌",
       "remove": "停用渠道",
       "confirmRemoveTitle": "停用「{{name}}」？",

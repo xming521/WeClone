@@ -76,7 +76,7 @@ def insert_message(
     db.execute(
         "UPDATE user_character_states SET message_count=message_count+1, "
         "inbound_version=inbound_version+?, updated_at=? WHERE user_id=? AND character_id=?",
-        (int(author == "contact"), now, user_id, character_id),
+        (int(author == "contact" and kind != "notice"), now, user_id, character_id),
     )
     return dict(db.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone())
 

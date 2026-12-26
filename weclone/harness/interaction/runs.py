@@ -23,6 +23,10 @@ clock hour (times a margin) gets no more that hour. Messages a gate stops are st
 pause are looked at when a message comes and again when its run starts, the mode once more as each message goes out,
 since the owner may change it meanwhile. The owner's web user passes every gate.
 
+A contact is told that they are talking to the clone (ai_notice.py): by a notice just before its first message to
+them, or its first automatic one, and whenever they send the passphrase, which is answered at once, past every gate,
+and starts no run.
+
 Everything is in the business database and read again each time, so what is due is found by asking (`due`), a server
 that stopped carries on when it starts, and the loop that drives it (loop.py) keeps nothing of its own. Something more
 than EXPIRY_SECONDS late, after a restart or while a channel was away, is dropped instead.
@@ -37,7 +41,7 @@ from datetime import datetime, timedelta
 from loguru import logger
 
 from weclone.data.agent.chat_snapshot import SESSION_GAP_SECONDS
-from weclone.harness import characters, history, reply
+from weclone.harness import ai_notice, characters, history, reply
 from weclone.harness.channels import registry
 from weclone.harness.channels.hub import Hub
 from weclone.harness.chat import ChatService, Made, insert_message, pair
@@ -188,7 +192,7 @@ class Interaction:
         """When the clone or the owner last said something to the contact."""
         return db.execute(
             "SELECT MAX(COALESCE(sent_at, created_at)) FROM messages WHERE user_id=? AND character_id=? "
-            f"AND author!='contact' AND status IN {history.SAID}",
+            f"AND author!='contact' AND kind!='notice' AND status IN {history.SAID}",
             (user_id, character_id),
         ).fetchone()[0]
 
@@ -199,7 +203,7 @@ class Interaction:
             row["id"]
             for row in db.execute(
                 "SELECT id FROM messages WHERE user_id=? AND character_id=? AND author='contact' "
-                "AND status='received' AND sequence_no>? ORDER BY sequence_no",
+                "AND kind!='notice' AND status='received' AND sequence_no>? ORDER BY sequence_no",
                 (user_id, character_id, history.answered_upto(db, user_id, character_id)),
             )
         ]
@@ -313,6 +317,12 @@ class Interaction:
             (status, error, status, now, run_id),
         )
 
+    def answers_later(self, db: sqlite3.Connection, channel_id: str | None) -> bool:
+        """Whether a reply can still go out after the moment: not to the owner's web user, who has seen it fail, nor
+        on a channel that cannot push."""
+        channel = registry.get(db, channel_id) if channel_id else None
+        return channel is not None and channel["can_push"]
+
     def admit(
         self, db: sqlite3.Connection, channel: dict, user_id: str, character_id: str, now: str
     ) -> str | None:
@@ -366,6 +376,10 @@ class Interaction:
                 (channel_id, *unfinished),
             ).fetchall():
                 self.cancel(db, dict(run), "channel_gone", now)
+            db.execute(
+                "UPDATE messages SET status='cancelled' WHERE channel_id=? AND kind='notice' AND status='planned'",
+                (channel_id,),
+            )
         self.hub.drop(channel_id)
         self.poke()
 
@@ -380,8 +394,9 @@ class Interaction:
         return dict(row)
 
     def receive(self, channel_id: str, event: Event) -> dict | None:
-        """Stores a contact's message once, however often it is sent up, and plans the run that answers it. None
-        when the channel is gone or has not said hello."""
+        """Stores a contact's message once, however often it is sent up, and plans the run that answers it, or the
+        answer itself when it is the passphrase of someone the clone talks to. None when the channel is gone or has
+        not said hello."""
         with self.harness.store.connect() as db:
             now = self.harness.now_iso()
             channel = registry.get(db, channel_id)
@@ -393,9 +408,20 @@ class Interaction:
                     (channel_id, event.message_id),
                 ).fetchone()
                 if found is not None:
-                    return {"message_id": found["id"], "duplicate": True, "run_id": None}
+                    return {"message_id": found["id"], "duplicate": True, "run_id": None, "answering": False}
             user = self.user_of(db, channel, event, now)
-            characters.state(db, user["id"], channel["character_id"], now)
+            mode = characters.state(db, user["id"], channel["character_id"], now)["reply_mode"]
+            last_said = ai_notice.last_said_at(db, user["id"], channel["character_id"])
+            # Someone the clone never talked to is not told that the owner has one.
+            identify = (
+                event.kind == "text"
+                and ai_notice.is_passphrase(event.text)
+                and (
+                    mode != "off"
+                    or last_said is not None
+                    or ai_notice.told(db, user["id"], channel["character_id"], channel_id, mode)
+                )
+            )
             message = insert_message(
                 db,
                 user_id=user["id"],
@@ -406,20 +432,48 @@ class Interaction:
                 now=now,
                 sent_at=iso(parse(now) - timedelta(seconds=event.seconds_ago)),
                 channel_id=channel_id,
-                kind=event.kind,
+                kind=ai_notice.KIND if identify else event.kind,
                 platform_message_id=event.message_id,
                 reply_address=event.reply_address,
                 metadata={"quote": event.quote} if event.quote else None,
             )
-            run_id = self.admit(db, channel, user["id"], channel["character_id"], now)
+            run_id = None
+            if identify:
+                insert_message(
+                    db,
+                    user_id=user["id"],
+                    character_id=channel["character_id"],
+                    author="clone",
+                    content=ai_notice.answer(
+                        mode,
+                        last_said,
+                        parse(now),
+                        self.harness.zone,
+                        ai_notice.chat_language(db, user["id"], channel["character_id"]),
+                    ),
+                    status="planned",
+                    now=now,
+                    channel_id=channel_id,
+                    kind=ai_notice.KIND,
+                    due_at=now,
+                    metadata={"reply_mode": mode, "in_reply_to": event.message_id},
+                )
+            else:
+                run_id = self.admit(db, channel, user["id"], channel["character_id"], now)
         self.poke()
-        return {"message_id": message["id"], "duplicate": False, "run_id": run_id}
+        return {
+            "message_id": message["id"],
+            "duplicate": False,
+            "run_id": run_id,
+            "answering": identify or run_id is not None,
+        }
 
     # What the loop does.
 
     def due(self) -> Due:
         """The runs to start and the messages to send now, and when something is next due. A run waits for the
-        pair's run still going; a message waits for the one before it in its run, and for its channel."""
+        pair's run still going; a message waits for the one before it in its run, for a notice to the contact that is
+        out, and for its channel."""
         with self.harness.store.connect(write=False) as db:
             now = self.harness.now_iso()
             runs = [
@@ -436,7 +490,10 @@ class Interaction:
                 for row in db.execute(
                     "SELECT m.id, m.channel_id FROM messages m WHERE m.status='planned' AND m.due_at<=? "
                     "AND NOT EXISTS (SELECT 1 FROM messages o WHERE o.run_id=m.run_id AND (o.status='sending' "
-                    "OR (o.status='planned' AND o.sequence_no<m.sequence_no))) ORDER BY m.due_at",
+                    "OR (o.status='planned' AND o.sequence_no<m.sequence_no))) "
+                    "AND NOT EXISTS (SELECT 1 FROM messages n WHERE n.user_id=m.user_id "
+                    "AND n.character_id=m.character_id AND n.kind='notice' AND n.status='sending') "
+                    "ORDER BY m.due_at",
                     (now,),
                 )
                 if row["channel_id"] is None or self.hub.connected(row["channel_id"])
@@ -602,13 +659,17 @@ class Interaction:
         """A due message, marked sending, as the send frame for its channel; None when it is not to go out now.
         A message of the owner's web user has nowhere to go: it is sent once due. One too late is dropped. When the
         owner has turned the pair's replies off since it was written, what is left of its run is dropped, and when
-        they have switched to drafts, it becomes one; what the owner approved goes out all the same."""
+        they have switched to drafts, it becomes one; what the owner approved goes out all the same. The frame is of
+        the notice first when the contact is still to be told that this is the clone, and the message itself stays
+        due."""
         harness = self.harness
         with harness.store.connect() as db:
             now = harness.now_iso()
             message = db.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone()
             if message is None or message["status"] != "planned":
                 return None
+            if message["kind"] == ai_notice.KIND:
+                return self.take_answer(db, message, now)
             run = self.run(db, message["run_id"])
             if parse(message["due_at"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
                 db.execute("UPDATE messages SET status='cancelled' WHERE id=?", (message_id,))
@@ -639,45 +700,81 @@ class Interaction:
             channel = registry.get(db, message["channel_id"])
             if channel is None or not self.hub.connected(channel["id"]):
                 return None
-            found = db.execute(
-                "SELECT reply_address FROM messages WHERE user_id=? AND character_id=? AND channel_id=? "
-                "AND author='contact' AND reply_address IS NOT NULL ORDER BY sequence_no DESC LIMIT 1",
-                (message["user_id"], message["character_id"], channel["id"]),
+            ids = json.loads(run["input_message_ids"] or "[]")
+            answered = db.execute(
+                f"SELECT platform_message_id FROM messages WHERE id IN ({','.join('?' * len(ids))}) "
+                "AND platform_message_id IS NOT NULL ORDER BY sequence_no DESC LIMIT 1",
+                ids,
             ).fetchone()
-            address = found["reply_address"] if found else None
-            frame = {"type": "send", "id": message_id, "reply_address": address, "text": message["content"]}
-            if registry.strategy(channel, harness.args.interaction.strategy) == "immediate":
-                ids = json.loads(run["input_message_ids"] or "[]")
-                answered = db.execute(
-                    f"SELECT platform_message_id FROM messages WHERE id IN ({','.join('?' * len(ids))}) "
-                    "AND platform_message_id IS NOT NULL ORDER BY sequence_no DESC LIMIT 1",
-                    ids,
-                ).fetchone()
-                frame["in_reply_to"] = answered[0] if answered else None
-                frame["more"] = bool(
-                    db.execute(
-                        "SELECT 1 FROM messages WHERE run_id=? AND status='planned' AND id!=?",
-                        (run["id"], message_id),
-                    ).fetchone()
+            in_reply_to = answered[0] if answered else None
+            user_id, character_id = message["user_id"], message["character_id"]
+            mode = characters.state(db, user_id, character_id, now)["reply_mode"]
+            if (
+                message["author"] == "clone"
+                and channel["ai_notice"]
+                and not ai_notice.told(db, user_id, character_id, channel["id"], mode)
+            ):
+                notice = insert_message(
+                    db,
+                    user_id=user_id,
+                    character_id=character_id,
+                    author="clone",
+                    content=ai_notice.notice(mode, ai_notice.chat_language(db, user_id, character_id)),
+                    status="planned",
+                    now=now,
+                    channel_id=channel["id"],
+                    kind=ai_notice.KIND,
+                    metadata={"reply_mode": mode, "before_run": run["id"]},
                 )
-            db.execute(
-                "UPDATE messages SET status='sending', reply_address=?, sent_at=? WHERE id=?",
-                (address, now, message_id),
-            )
+                return self.out(db, notice, channel, now, in_reply_to, more=True)
+            more = db.execute(
+                "SELECT 1 FROM messages WHERE run_id=? AND status='planned' AND id!=?",
+                (run["id"], message_id),
+            ).fetchone()
             db.execute(
                 "UPDATE reply_runs SET status='sending', updated_at=? WHERE id=? AND status='scheduled'",
                 (now, run["id"]),
             )
+            return self.out(db, message, channel, now, in_reply_to, more=bool(more))
+
+    def take_answer(self, db: sqlite3.Connection, message: sqlite3.Row, now: str) -> dict | None:
+        """The answer to the passphrase, which no mode or pause holds back; dropped when it is much too late."""
+        if parse(message["due_at"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
+            db.execute("UPDATE messages SET status='cancelled' WHERE id=?", (message["id"],))
+            return None
+        channel = registry.get(db, message["channel_id"])
+        if channel is None or not self.hub.connected(channel["id"]):
+            return None
+        return self.out(db, message, channel, now, json.loads(message["metadata"])["in_reply_to"], more=False)
+
+    def out(self, db, message, channel: dict, now: str, in_reply_to: str | None, *, more: bool) -> dict:
+        """Marks a message sending, to where the contact last wrote from; its send frame, which on an immediate
+        channel names the message it answers and says whether more of the reply follows."""
+        found = db.execute(
+            "SELECT reply_address FROM messages WHERE user_id=? AND character_id=? AND channel_id=? "
+            "AND author='contact' AND reply_address IS NOT NULL ORDER BY sequence_no DESC LIMIT 1",
+            (message["user_id"], message["character_id"], channel["id"]),
+        ).fetchone()
+        address = found["reply_address"] if found else None
+        db.execute(
+            "UPDATE messages SET status='sending', reply_address=?, sent_at=? WHERE id=?",
+            (address, now, message["id"]),
+        )
+        frame = {"type": "send", "id": message["id"], "reply_address": address, "text": message["content"]}
+        if registry.strategy(channel, self.harness.args.interaction.strategy) == "immediate":
+            frame.update(in_reply_to=in_reply_to, more=more)
         return {**frame, "channel_id": channel["id"]}
 
     def delivered(self, message_id: str, ack: dict | None) -> None:
-        """A sent message's ack: sent, failed, or unknown when none came."""
+        """A sent message's ack: sent, failed, or unknown when none came. A notice that failed fails the run it went
+        before, whose next message tries it again."""
         harness = self.harness
         with harness.store.connect() as db:
             now = harness.now_iso()
             message = db.execute("SELECT * FROM messages WHERE id=?", (message_id,)).fetchone()
             if message is None or message["status"] != "sending":
                 return
+            run_id = message["run_id"]
             if ack is None:
                 db.execute("UPDATE messages SET status='unknown' WHERE id=?", (message_id,))
             elif ack.get("ok"):
@@ -707,7 +804,19 @@ class Interaction:
                     "UPDATE messages SET status='failed', metadata=? WHERE id=?",
                     (dumps(metadata), message_id),
                 )
-            self.settle(db, message["run_id"], now)
+                run_id = run_id or metadata.get("before_run")
+                if message["kind"] == ai_notice.KIND:
+                    db.execute(
+                        "UPDATE messages SET status='failed' WHERE run_id=? AND status='planned'", (run_id,)
+                    )
+                elif not self.answers_later(db, message["channel_id"]):
+                    # The notice was in the one message that the whole reply goes out as.
+                    db.execute(
+                        "UPDATE messages SET status='failed' WHERE kind='notice' AND status='sent' "
+                        "AND json_extract(metadata, '$.before_run')=?",
+                        (run_id,),
+                    )
+            self.settle(db, run_id, now)
         self.poke()
 
     def recover(self) -> None:

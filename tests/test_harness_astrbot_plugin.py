@@ -19,6 +19,7 @@ import uvicorn
 
 from tests.test_harness_chat import said
 from tests.test_harness_interaction import clone  # noqa: F401
+from weclone.harness import ai_notice
 from weclone.prompts import harness as prompts
 from weclone.server.app import create_app
 
@@ -204,6 +205,7 @@ def answer_everyone(server):
 
 
 def contents(server):
+    """What was said in the chats, without the notices."""
     users = server.http.get("/api/v1/users", params={"character_id": "c1"}).json()
     return [
         (m["author"], m["content"], m["status"])
@@ -211,6 +213,7 @@ def contents(server):
         for m in server.http.get(
             "/api/v1/chat/messages", params={"user_id": user["id"], "character_id": "c1"}
         ).json()
+        if m["kind"] != "notice"
     ]
 
 
@@ -238,7 +241,8 @@ def test_a_bot_chats_as_the_clone_and_loses_nothing_while_weclone_is_away(server
             server.script.append(said("在呢\n咋了"))
             await star.on_private_message(Event(qq, "周末有空吗", 2))
             address = "qq-1:FriendMessage:10001"
-            await until(lambda: qq.sent == [(address, "在呢"), (address, "咋了")])
+            notice = ai_notice.NOTICES["zh"]["auto"]
+            await until(lambda: qq.sent == [(address, notice), (address, "在呢"), (address, "咋了")])
             await until(lambda: contents(server)[-1] == ("clone", "咋了", "sent"))
 
             # The bot is offline: WeClone hears that the message did not go out.
@@ -282,8 +286,11 @@ def test_a_platform_that_cannot_push_gets_the_whole_reply_as_one_answer(server, 
             await asyncio.to_thread(answer_everyone, server)
             server.script.append(said("在呢\n咋了"))
             await asyncio.wait_for(star.on_private_message(Event(bot, "周末有空吗", 2)), 5)
-            assert bot.sent == [(None, "在呢\n咋了")]
+            assert bot.sent == [(None, f"{ai_notice.NOTICES['zh']['auto']}\n在呢\n咋了")]
             await until(lambda: [c[2] for c in contents(server)][-2:] == ["sent", "sent"])
+
+            await asyncio.wait_for(star.on_private_message(Event(bot, "weclone", 9)), 5)
+            assert bot.sent.pop()[1].startswith(ai_notice.ANSWERS["zh"]["auto"])
 
             # Too late to answer: the reply is not sent, and WeClone is told.
             monkeypatch.setattr(sys.modules["astrbot_plugin_weclone.link"], "HOLD_SECONDS", 0)

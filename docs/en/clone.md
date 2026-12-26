@@ -78,6 +78,8 @@ Each night during the hours you usually sleep, your clone goes over the day's ch
 
 A channel is a chat account your clone sends and receives messages on. A plugin on your bot platform connects to it with the channel's **Address** and **Token**. On the **Channels** tab, click **Add channel** to get a token, which is shown only once, pick a **Reply pace** (**Like you, after a little while** or **Right away**), and **Regenerate token** or **Turn off channel** at any time. Turning off a channel cancels unsent replies and drafts while keeping existing chats.
 
+Before your clone's first message to a contact, it sends one saying that it is an AI. It says so once more after you switch a contact from **Show me first** to **Reply on its own**. To leave that out, uncheck **Say it is AI at the start of a chat** on the channel. A contact your clone can reply to who sends just `weclone` gets a fixed answer right away, saying that an AI clone replies in this chat. This answer cannot be turned off. These messages do not go through the model and are in Chinese or English, whichever the chat is in.
+
 > [!NOTE]
 > Chat apps connect through AstrBot for now. See [Connect the AI clone](chatbot.md#connect-the-ai-clone) for the steps.
 

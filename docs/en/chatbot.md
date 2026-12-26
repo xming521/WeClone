@@ -23,6 +23,8 @@ Bot platforms call the [fine-tuned clone](finetune.md) through the OpenAI-compat
    - All bots share this one token, and it keeps working across server restarts. Regenerating or withdrawing it stops the old one at once.
    - Keep the token as safe as the password, see [Security](security.md#keys-and-tokens).
 
+When someone sends just `weclone`, the server answers that a WeClone fine-tuned clone replies in this chat. We recommend setting a welcome message on the bot platform that tells people it is an AI.
+
 ## AstrBot
 
 [AstrBot](https://github.com/AstrBotDevs/AstrBot) is an easy-to-use multi-platform LLM chatbot and development framework. It supports Discord, Telegram, Slack, Feishu and other platforms.

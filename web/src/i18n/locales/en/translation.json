@@ -902,6 +902,8 @@
       },
       "strategyHint": "“Like you” replies as fast as you usually do and answers several messages in a row together.",
       "cannotPush": "This platform can only reply right when a message arrives.",
+      "aiNotice": "Say it is AI at the start of a chat",
+      "aiNoticeHint": "They first receive: {{text}}",
       "reissue": "Regenerate token",
       "remove": "Turn off channel",
       "confirmRemoveTitle": "Turn off “{{name}}”?",

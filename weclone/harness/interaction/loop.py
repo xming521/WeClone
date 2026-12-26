@@ -52,7 +52,8 @@ async def run(interaction: Interaction) -> None:
             return
         connection = interaction.hub.get(frame.pop("channel_id"))
         ack = await connection.deliver(frame) if connection is not None else None
-        await asyncio.to_thread(interaction.delivered, message_id, ack)
+        # The frame may be of the notice that goes before the message.
+        await asyncio.to_thread(interaction.delivered, frame["id"], ack)
 
     try:
         await asyncio.to_thread(interaction.recover)

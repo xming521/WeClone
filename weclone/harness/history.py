@@ -89,11 +89,12 @@ def shown(message: dict) -> str:
 
 
 def said_messages(db: sqlite3.Connection, user_id: str, character_id: str) -> list[dict]:
-    """The pair's messages that were said, in the order said, their content as the clone reads it."""
+    """The pair's messages that were said, in the order said, their content as the clone reads it. Notices are not
+    among them."""
     messages = [
         {**dict(row), "content": shown(row)}
         for row in db.execute(
-            f"SELECT * FROM messages WHERE user_id=? AND character_id=? AND status IN {SAID}",
+            f"SELECT * FROM messages WHERE user_id=? AND character_id=? AND kind!='notice' AND status IN {SAID}",
             (user_id, character_id),
         )
     ]
@@ -112,8 +113,8 @@ def answered_upto(db: sqlite3.Connection, user_id: str, character_id: str) -> in
     ).fetchone()[0]
     last = db.execute(
         "SELECT m.sequence_no, r.input_message_ids FROM messages m LEFT JOIN reply_runs r ON r.id=m.run_id "
-        f"WHERE m.user_id=? AND m.character_id=? AND m.author!='contact' AND m.status IN {SAID} "
-        "ORDER BY m.sequence_no DESC LIMIT 1",
+        f"WHERE m.user_id=? AND m.character_id=? AND m.author!='contact' AND m.kind!='notice' "
+        f"AND m.status IN {SAID} ORDER BY m.sequence_no DESC LIMIT 1",
         (user_id, character_id),
     ).fetchone()
     if last is None:

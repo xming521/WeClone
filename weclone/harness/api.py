@@ -20,7 +20,7 @@ from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
 from weclone.data.agent.visibility import LEVELS
-from weclone.harness import background, characters, history, knowledge, memory, tasks
+from weclone.harness import ai_notice, background, characters, history, knowledge, memory, tasks
 from weclone.harness.channels import hub as channel_hub
 from weclone.harness.channels import registry
 from weclone.harness.chat import ChatService, pair
@@ -87,6 +87,7 @@ class ChannelEdit(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=40)
     # null: the default strategy.
     strategy: Literal[registry.STRATEGIES] | None = None  # type: ignore[valid-type]
+    ai_notice: bool = True
 
 
 class Approval(BaseModel):
@@ -171,6 +172,7 @@ def create_router(harness: Harness) -> APIRouter:
             **channel,
             "effective_strategy": registry.strategy(channel, harness.args.interaction.strategy),
             "default_strategy": harness.args.interaction.strategy,
+            "notice_texts": {name: texts["auto"] for name, texts in ai_notice.NOTICES.items()},
             "connected": hub.connected(channel["id"]),
         }
 
@@ -286,7 +288,7 @@ def create_router(harness: Harness) -> APIRouter:
                 "COALESCE(m.sent_at, m.created_at) AS last_at, m.channel_id AS last_channel_id "
                 "FROM user_character_states s JOIN users u ON u.id = s.user_id "
                 "LEFT JOIN messages m ON m.id = (SELECT id FROM messages WHERE user_id=u.id AND character_id=s.character_id "
-                f"AND status IN {history.SAID} ORDER BY sequence_no DESC LIMIT 1) "
+                f"AND status IN {history.SAID} ORDER BY COALESCE(sent_at, created_at) DESC, sequence_no DESC LIMIT 1) "
                 "WHERE s.character_id=? AND u.deleted_at IS NULL ORDER BY COALESCE(last_at, s.created_at) DESC",
                 (character_id,),
             ).fetchall()
@@ -443,7 +445,7 @@ def create_router(harness: Harness) -> APIRouter:
                         {
                             "type": "received",
                             "message_id": event.message_id,
-                            "answering": stored["run_id"] is not None,
+                            "answering": stored["answering"],
                         }
                     )
                 elif kind == "ack":

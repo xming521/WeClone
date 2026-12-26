@@ -477,6 +477,8 @@ export default interface Resources {
     "clone": {
       "channels": {
         "add": "添加渠道",
+        "aiNotice": "首次聊天时说明是 AI",
+        "aiNoticeHint": "对方会先收到：{{text}}",
         "cannotPush": "这个平台只能在收到消息时立刻回复。",
         "confirmReissue": "旧令牌将立即失效，插件需要换用新令牌。",
         "confirmReissueTitle": "重新生成令牌？",

@@ -215,6 +215,11 @@
 .clone-note[data-tone='danger'] {
   color: var(--danger);
 }
+.wc-bubble.clone-notice[data-from] {
+  border: 1px dashed var(--line-2);
+  background: transparent;
+  color: var(--ink-2);
+}
 .wc-bubble.clone-waiting {
   opacity: 0.62;
 }
@@ -278,6 +283,9 @@
 }
 .clone-strategy {
   max-width: 360px;
+  margin-top: var(--space-3);
+}
+.clone-ai-notice {
   margin-top: var(--space-3);
 }
 .clone-add {
