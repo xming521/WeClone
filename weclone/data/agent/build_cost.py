@@ -43,8 +43,6 @@ LATER_CHARS = 0.24
 LATER_ANSWER_TOKENS = 950
 LATER_SECONDS = 2.0
 # Student's t at 0.95 for 1 to 9 degrees of freedom: the mean of n probes ± t·sd/√n is a 90% interval.
-# How finely a build's time is split into the price periods it runs in.
-PERIOD_STEP = timedelta(minutes=5)
 T95 = (6.314, 2.920, 2.353, 2.132, 2.015, 1.943, 1.895, 1.860, 1.833)
 
 
@@ -205,8 +203,21 @@ def _interval(values: list[float]) -> tuple[float, float]:
 
 def off_peak_share(price: Price, start: datetime, seconds: float) -> float:
     """The share of a build's time from `start` on that falls in the price's off-peak hours."""
-    steps = max(1, math.ceil(seconds / PERIOD_STEP.total_seconds()))
-    return sum(price.off_peak_at(start + PERIOD_STEP * (step + 0.5)) for step in range(steps)) / steps
+    if price.off_peak is None:
+        return 0.0
+    duration = timedelta(seconds=seconds)
+    if duration <= timedelta(0):
+        return float(price.off_peak_at(start))
+    current = start.astimezone(timezone.utc)
+    end = current + duration
+    off_peak = timedelta(0)
+    while current < end:
+        next_minute = current.replace(second=0, microsecond=0) + timedelta(minutes=1)
+        segment_end = min(next_minute, end)
+        if price.off_peak_at(current):
+            off_peak += segment_end - current
+        current = segment_end
+    return off_peak / duration
 
 
 def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datetime | None = None) -> dict:
