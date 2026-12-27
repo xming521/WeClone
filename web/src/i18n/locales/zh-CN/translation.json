@@ -753,7 +753,8 @@
       "reason": {
         "draft": "草稿",
         "leak": "待确认",
-        "handoff": "分身交给你"
+        "handoff": "分身交给你",
+        "failed": "回复失败"
       },
       "leakHint": "回复里出现了你写给分身的规则原文，请确认后再发。",
       "handoffReason": "原因：{{reason}}。",
@@ -763,7 +764,11 @@
       "placeholder": "写下要发给对方的话",
       "send": "发送",
       "rewrite": "让分身重写",
-      "skip": "不回复"
+      "skip": "不回复",
+      "rewriting": "对方又发来了消息，分身正在重写。你写的内容会保留。",
+      "discard": "放弃我写的",
+      "rewritten": "对方又发来了消息，这里仍是你写的内容。",
+      "takeNew": "改用分身新写的"
     },
     "chats": {
       "unnamed": "未命名",
@@ -826,7 +831,8 @@
       "modelSettings": "设置模型服务",
       "trialPlaceholder": "以{{name}}的身份发消息，Enter 发送，Shift+Enter 换行",
       "send": "发送",
-      "typing": "分身正在回复…"
+      "typing": "分身正在回复…",
+      "later": "分身过一会儿回复"
     },
     "memory": {
       "title": "分身记住的事",

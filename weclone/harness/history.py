@@ -13,12 +13,15 @@ lines when one episode alone is over. What goes is left to search_chat.
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone, tzinfo
+from datetime import datetime, timedelta, timezone, tzinfo
 
 from weclone.data.agent.chat_snapshot import session_starts
+from weclone.harness.clock import parse
 from weclone.harness.knowledge import Library
 from weclone.prompts import harness as text
 
+# What a contact said longer ago than this, the owner has most likely dealt with elsewhere.
+DEALT_WITH = timedelta(days=1)
 # The statuses of a message that was said, as SQL. One handed to its channel but never acked, unknown, most likely
 # arrived: it counts as said, so that it is not said again.
 SAID = "('received', 'sent', 'unknown')"
@@ -126,6 +129,15 @@ def answered_upto(db: sqlite3.Connection, user_id: str, character_id: str) -> in
             f"SELECT MAX(sequence_no) FROM messages WHERE id IN ({','.join('?' * len(ids))})", ids
         ).fetchone()[0]
     return max(answered, dropped or 0)
+
+
+def unanswered(rows: list) -> list:
+    """Of the contact's messages since the last reply, those the next one answers: not the ones left for so long before
+    the newest, as while the pair's replies were off, that they are no more than what was said before."""
+    if not rows:
+        return []
+    start = max(parse(said_at(row)) for row in rows) - DEALT_WITH
+    return [row for row in rows if parse(said_at(row)) >= start]
 
 
 def offline(library: Library | None, contact_key: str | None, before: str) -> list[Episode]:

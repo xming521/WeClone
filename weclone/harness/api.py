@@ -310,8 +310,12 @@ def create_router(harness: Harness) -> APIRouter:
             user_or_404(db, user_id)
             if body.contact_key is not None:
                 known_contact(db, body.contact_key)
-            characters.bind_contact(db, user_id, body.contact_key, harness.now_iso())
-            return characters.get_user(db, user_id)
+            now = harness.now_iso()
+            with interaction.turning_on(db, user_id, now):
+                characters.bind_contact(db, user_id, body.contact_key, now)
+            bound = characters.get_user(db, user_id)
+        interaction.poke()
+        return bound
 
     @router.patch("/users/{user_id}/state")
     def edit_state(user_id: str, body: StateEdit):
@@ -319,7 +323,11 @@ def create_router(harness: Harness) -> APIRouter:
         with harness.store.connect() as db:
             user_or_404(db, user_id)
             character_or_404(db, body.character_id)
-            return characters.update_state(db, user_id, body.character_id, changes, harness.now_iso())
+            now = harness.now_iso()
+            with interaction.turning_on(db, user_id, now):
+                state = characters.update_state(db, user_id, body.character_id, changes, now)
+        interaction.poke()
+        return state
 
     @router.get("/channels")
     def list_channels(character_id: str):

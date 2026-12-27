@@ -73,9 +73,17 @@ export interface Draft {
   channel_id: string | null;
   reason: 'draft' | 'leak' | 'handoff';
   handoff_reason: string | null;
+  /** Why there is no reply yet, for one the clone could not write or send. */
+  error_code: string | null;
   created_at: string;
   asked: { content: string; kind: string; metadata: { quote?: string } | null; at: string }[];
   lines: string[];
+}
+
+/** What the owner has typed over a draft, with the draft as it was. */
+export interface DraftEdit {
+  draft: Draft;
+  text: string;
 }
 
 export interface Message {

@@ -14,7 +14,7 @@ Start the server from the project root:
 weclone-cli server
 ```
 
-Open http://127.0.0.1:5175 in your browser and go to the AI clone page (`#/clone`). Keep the server running so your clone can reply; you don't need to stay signed in to the web UI. After a server restart, your clone resumes on its own. In encrypted mode, creating a clone saves the data key on this computer (see [Security](security.md#keys-and-tokens)).
+Open http://127.0.0.1:5175 in your browser and go to the AI clone page (`#/clone`). Keep the server running so your clone can reply; you don't need to stay signed in to the web UI. Your clone stops when you close the terminal or the computer sleeps, and catches up on unanswered messages once it is back. On Linux and macOS, start it with `nohup weclone-cli server > weclone.log 2>&1 &` to keep it running after you close the terminal. In encrypted mode, creating a clone saves the data key on this computer (see [Security](security.md#keys-and-tokens)).
 
 On your first visit, enter a **Name** (who your clone chats as, usually your name or nickname) and click **Create clone**. This imports the portrait shown on the Portrait page. After you update or switch portraits, open the **Settings** tab and click **Update portrait** so your clone switches to the new one from its next reply. When a build with the **AI clone** purpose finishes, you can also click **Create your AI clone** or **Update your clone's portrait** right there. On the command line, run `weclone-cli import-profile`.
 
@@ -30,7 +30,7 @@ Once your clone is created, the AI clone page has four tabs:
 
 | Tab | Purpose |
 |---|---|
-| To do | View and handle replies waiting for you, including **Draft**, **Check first** and **Handed to you** items |
+| To do | View and handle replies waiting for you, including **Draft**, **Check first**, **Handed to you** and **Couldn't reply** items |
 | Chats | Start a **Trial chat**, view each contact's messages, adjust settings and manage **What your clone remembers** |
 | Channels | Manage the chat accounts your clone sends and receives messages on, their tokens and **Reply pace** |
 | Settings | Change the clone's **Name**, write **Rules for your clone** and click **Update portrait** after updating your portrait |
@@ -44,7 +44,7 @@ On the **Chats** tab, click **New trial chat**, enter a **Name** and click **Sta
 Select any contact on the **Chats** tab to adjust three settings for them:
 
 - **Relationship**: sets the privacy level of portrait entries your clone may share with this person. Your past chats with them are not limited by privacy level.
-- **Replies** (for contacts on a channel): choose **Reply on its own**, **Show me first** or **Don't reply**. With **Show me first**, the clone's replies wait on the **To do** tab until you approve them.
+- **Replies** (for contacts on a channel): choose **Reply on its own**, **Show me first** or **Don't reply**. With **Show me first**, the clone's replies wait on the **To do** tab until you approve them. When you switch from **Don't reply** to one of the other two, your clone answers the messages they sent within the last day that have no reply yet.
 - **Contact in your chat history**: links the conversation to a contact from your portrait so your clone draws on your past chats with them.
 
 Contacts linked to someone in your chat history default to **Someone you know** and **Show me first**. Unlinked contacts default to **Stranger** and **Don't reply**. Each **Relationship** level shares these portrait privacy levels:
@@ -60,13 +60,14 @@ Contacts linked to someone in your chat history default to **Someone you know** 
 
 By default, your clone replies at the **Like you, after a little while** pace and waits until the other person has stopped sending messages. If they send another message before the reply goes out, your clone rewrites it with the new messages included, then sends the lines one by one at your usual speed.
 
-Three kinds of replies wait on the **To do** tab instead of going out right away:
+Four kinds of replies wait on the **To do** tab instead of going out right away:
 
-- **Draft**: replies written for contacts set to **Show me first**.
+- **Draft**: replies written for contacts set to **Show me first**. Drafts skip the reply pace and are written as soon as the other person stops sending messages.
 - **Handed to you**: messages the clone passes to you when something urgent comes up, when your **Rules for your clone** say you should answer yourself, or when it can't answer without making things up and a vague reply would cause trouble. Until you handle it, your clone does not reply to that contact.
 - **Check first**: replies that quote the wording of your rules so you can check them before they go out.
+- **Couldn't reply**: the model call still failed after several tries, or the message couldn't be sent.
 
-On the **To do** tab, you can edit or write a reply (each line goes as one message) and click **Send**, or choose **Have the clone rewrite it** or **Don't reply**.
+On the **To do** tab, you can edit or write a reply (each line goes as one message) and click **Send**, or choose **Have the clone rewrite it** or **Don't reply**. If they send another message while you are editing, your clone rewrites the draft and what you typed is kept.
 
 ### Rules and nightly memories
 

@@ -523,6 +523,7 @@ export default interface Resources {
           "video": "[视频]",
           "voice": "[语音]"
         },
+        "later": "分身过一会儿回复",
         "modelSettings": "设置模型服务",
         "modes": {
           "auto": "自动回复",
@@ -579,6 +580,7 @@ export default interface Resources {
         "title": "创建 AI 分身"
       },
       "drafts": {
+        "discard": "放弃我写的",
         "empty": "没有待处理的回复。回复方式为「先给我看」的联系人，分身写好的回复会先出现在这里。",
         "handoffReason": "原因：{{reason}}。",
         "leakHint": "回复里出现了你写给分身的规则原文，请确认后再发。",
@@ -587,13 +589,17 @@ export default interface Resources {
         "placeholder": "写下要发给对方的话",
         "reason": {
           "draft": "草稿",
+          "failed": "回复失败",
           "handoff": "分身交给你",
           "leak": "待确认"
         },
         "reply": "回复",
         "rewrite": "让分身重写",
+        "rewriting": "对方又发来了消息，分身正在重写。你写的内容会保留。",
+        "rewritten": "对方又发来了消息，这里仍是你写的内容。",
         "send": "发送",
-        "skip": "不回复"
+        "skip": "不回复",
+        "takeNew": "改用分身新写的"
       },
       "intro": "分身用你的画像和说话方式，在聊天软件里替你回复消息。",
       "loadFailed": "AI 分身页暂时无法打开",

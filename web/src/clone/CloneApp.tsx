@@ -8,7 +8,7 @@ import { Channels } from './Channels';
 import { Chats } from './Chats';
 import { CloneSettings } from './CloneSettings';
 import { Drafts } from './Drafts';
-import type { Channel, Character, ChatUser, Contact, Draft } from './types';
+import type { Channel, Character, ChatUser, Contact, Draft, DraftEdit } from './types';
 import '../assistant/assistant.css';
 import '../bots/bots.css';
 import '../summary/summary.css';
@@ -143,6 +143,8 @@ function Workspace({
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [tab, setTab] = useState<Tab | null>(null);
   const [chatUser, setChatUser] = useState<string | null>(null);
+  // By contact, and here rather than on the drafts tab, so that a look at the chat does not lose them.
+  const [edits, setEdits] = useState<Record<string, DraftEdit>>({});
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
@@ -187,6 +189,15 @@ function Workspace({
     setTab('chats');
   }
 
+  function edit(userId: string, found: DraftEdit | null) {
+    setEdits((current) => {
+      const next = { ...current };
+      if (found) next[userId] = found;
+      else delete next[userId];
+      return next;
+    });
+  }
+
   return (
     <div className="summary-page">
       <PageTopbar mode="clone" />
@@ -207,6 +218,7 @@ function Workspace({
                   onClick={() => {
                     setCharacterId(c.id);
                     setChatUser(null);
+                    setEdits({});
                   }}
                 >
                   {c.name}
@@ -246,6 +258,8 @@ function Workspace({
           {shown === 'drafts' && (
             <Drafts
               drafts={drafts}
+              edits={edits}
+              onEdit={edit}
               users={users ?? []}
               contacts={contacts}
               channels={channels ?? []}

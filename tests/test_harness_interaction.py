@@ -478,6 +478,196 @@ def test_a_reply_that_breaks_down_is_failed_and_the_next_goes_on(clone, monkeypa
     assert client.sent[-1].messages[-1]["content"].endswith("在吗\n[20:00] 人呢")
 
 
+def breaks(request):
+    raise OSError("connection reset")
+
+
+def test_a_reply_not_written_is_tried_again_then_left_to_the_owner(clone):
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime)
+    first = interaction.receive(channel_id, event("明天几点见", "m1"))["run_id"]
+    answer, client.answer = client.answer, breaks
+    run_id = first
+    for _ in range(2):
+        runtime.clock.set(parse(run_row(runtime, run_id)["start_after"]))
+        with pytest.raises(OSError):
+            interaction.generate(run_id)
+        run = run_row(runtime, run_id)
+        assert run["cancel_reason"] == "retry" and run["error_code"] == "generation_failed"
+        assert interaction.drafts("c1") == [] and interaction.due().runs == []
+        runtime.clock.advance(60)
+        [run_id] = interaction.due().runs
+    with pytest.raises(OSError):
+        interaction.generate(run_id)
+    [draft] = interaction.drafts("c1")
+    assert draft["error_code"] == "generation_failed" and draft["lines"] == []
+    assert [m["content"] for m in draft["asked"]] == ["明天几点见"]
+    with pytest.raises(ApiError) as empty:
+        interaction.approve(run_id, None)
+    assert empty.value.code == "draft_text_required"
+
+    # The contact's next message has it tried anew, with everything said.
+    client.answer = answer
+    new = interaction.receive(channel_id, event("？", "m2"))["run_id"]
+    script.append(said("九点"))
+    assert go(runtime, interaction, new)["status"] == "scheduled" and interaction.drafts("c1") == []
+    assert client.sent[-1].messages[-1]["content"].endswith("明天几点见\n[20:02] ？")
+
+
+def test_an_empty_reply_is_tried_again(clone):
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime)
+    # At one reply an hour for this contact, which the attempts at it do not use up.
+    runtime.args.interaction.hourly_runs_factor = 0.01
+    run_id = interaction.receive(channel_id, event("在吗", "m1"))["run_id"]
+    script.append(said(""))
+    assert go(runtime, interaction, run_id)["cancel_reason"] == "retry"
+    runtime.clock.advance(60)
+    [again] = interaction.due().runs
+    script.append(said("在"))
+    interaction.generate(again)
+    assert run_row(runtime, again)["status"] == "scheduled"
+
+
+def test_a_reply_the_platform_refuses_is_left_to_the_owner(clone):
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime)
+    run_id = interaction.receive(channel_id, event("在吗", "m1"))["run_id"]
+    script.append(said("在"))
+    go(runtime, interaction, run_id)
+    [message] = messages(runtime, run_id)
+    runtime.clock.set(parse(message["due_at"]))
+    interaction.take(message["id"])
+    interaction.delivered(message["id"], {"ok": False, "error": "blocked"})
+    [draft] = interaction.drafts("c1")
+    assert draft["error_code"] == "send_failed" and draft["lines"] == ["在"]
+    interaction.approve(run_id, None)
+    send_all(runtime, interaction, run_id)
+    run = run_row(runtime, run_id)
+    assert run["status"] == "done" and run["error_code"] is None
+
+    # One the contact has gone on from fails for good: its next run answers.
+    old = interaction.receive(channel_id, event("吃了吗", "m2"))["run_id"]
+    script.append(said("吃了"))
+    go(runtime, interaction, old)
+    [message] = messages(runtime, old)
+    runtime.clock.set(parse(message["due_at"]))
+    interaction.take(message["id"])
+    interaction.receive(channel_id, event("？", "m3"))
+    interaction.delivered(message["id"], {"ok": False})
+    assert run_row(runtime, old)["status"] == "failed" and interaction.drafts("c1") == []
+
+
+def test_replies_turned_on_answer_what_was_said_while_off(clone):
+    runtime, interaction, channel_id, client, script = clone
+    # Someone new writes: not answered until the owner says so.
+    assert interaction.receive(channel_id, event("在吗", "m1", account="999"))["run_id"] is None
+    interaction.receive(channel_id, event("周末爬山不", "m2", account="999"))
+    with runtime.store.connect(write=False) as db:
+        user_id = db.execute("SELECT id FROM users WHERE external_id='QQ:999'").fetchone()["id"]
+
+    def turn(mode):
+        with runtime.store.connect() as db:
+            now = runtime.now_iso()
+            with interaction.turning_on(db, user_id, now):
+                characters.update_state(db, user_id, "c1", {"reply_mode": mode}, now)
+
+    runtime.clock.advance(3600)
+    turn("auto")
+    [run_id] = interaction.due().runs
+    script.append(said("去啊"))
+    interaction.generate(run_id)
+    assert client.sent[-1].messages[-1]["content"].endswith("在吗\n[20:00] 周末爬山不")
+    # Off and on again leaves the reply under way alone, and one answered is not answered twice.
+    turn("off")
+    turn("auto")
+    assert run_row(runtime, run_id)["status"] == "scheduled"
+    send_all(runtime, interaction, run_id)
+    turn("off")
+    turn("draft")
+    assert interaction.due().runs == []
+
+    # By a day later it has been dealt with elsewhere: not answered when replies are turned on, nor with what comes
+    # after it, which it is only the chat before of.
+    turn("off")
+    interaction.receive(channel_id, event("人呢", "m3", account="999"))
+    runtime.clock.advance(25 * 3600)
+    turn("draft")
+    assert interaction.due().runs == []
+    turn("off")
+    interaction.receive(channel_id, event("明天有空吗", "m4", account="999"))
+    turn("draft")
+    runtime.clock.advance(8)
+    [run_id] = interaction.due().runs
+    script.append(said("有啊"))
+    interaction.generate(run_id)
+    assert [m["content"] for m in interaction.drafts("c1")[0]["asked"]] == ["明天有空吗"]
+    before, turn_block = client.sent[-1].messages[-1]["content"].split("【本轮信息】")
+    assert before.strip().endswith("人呢") and "人呢" not in turn_block
+
+
+def test_binding_a_contact_drafts_the_answer_to_what_it_said(clone):
+    runtime, interaction, channel_id, client, script = clone
+    interaction.receive(channel_id, event("在吗", "m1", account="999"))
+    with runtime.store.connect() as db:
+        user_id = db.execute("SELECT id FROM users WHERE external_id='QQ:999'").fetchone()["id"]
+        now = runtime.now_iso()
+        with interaction.turning_on(db, user_id, now):
+            characters.bind_contact(db, user_id, KEYS["P1"], now)
+    runtime.clock.advance(8)
+    [run_id] = interaction.due().runs
+    script.append(said("在"))
+    interaction.generate(run_id)
+    assert interaction.drafts("c1")[0]["lines"] == ["在"]
+
+
+def test_a_draft_is_written_without_the_owners_delay(clone):
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime, mode="draft")
+    run_id = interaction.receive(channel_id, event("在吗", "m1"))["run_id"]
+    run = run_row(runtime, run_id)
+    # Once the contact has stopped typing.
+    assert run["delay_ms"] == 0 and parse(run["start_after"]) - runtime.now() == timedelta(seconds=8)
+    script.append(said("在"))
+    go(runtime, interaction, run_id)
+    runtime.clock.advance(60)
+    # At once when the owner asks for another.
+    assert interaction.regenerate(run_id)["start_after"] == runtime.now_iso()
+
+
+def test_what_waited_while_weclone_was_away_is_still_answered(clone):
+    runtime, interaction, channel_id, client, script = clone
+    contact(runtime)
+    waiting = interaction.receive(channel_id, event("睡了吗", "m1"))["run_id"]
+    # Written, but its channel is back an hour later: written again.
+    runtime.clock.advance(3600)
+    script.append(said("没呢"))
+    interaction.generate(waiting)
+    runtime.clock.advance(3600)
+    [message] = messages(runtime, waiting)
+    assert interaction.take(message["id"]) is None
+    assert run_row(runtime, waiting)["cancel_reason"] == "expired"
+    with runtime.store.connect(write=False) as db:
+        [again] = [r["id"] for r in db.execute("SELECT id FROM reply_runs WHERE status='waiting'")]
+    script.append(said("刚忙完"))
+    go(runtime, interaction, again)
+    send_all(runtime, interaction, again)
+    assert run_row(runtime, again)["status"] == "done"
+
+    # What the owner approved is not written again: it waits for their word once more.
+    with runtime.store.connect() as db:
+        db.execute("UPDATE user_character_states SET reply_mode='draft'")
+    draft = interaction.receive(channel_id, event("明天呢", "m2"))["run_id"]
+    script.append(said("明天可以"))
+    go(runtime, interaction, draft)
+    interaction.approve(draft, "明天九点")
+    runtime.clock.advance(3600)
+    [late] = interaction.due().messages
+    assert interaction.take(late) is None
+    [found] = interaction.drafts("c1")
+    assert found["run_id"] == draft and found["lines"] == ["明天九点"]
+
+
 @pytest.mark.parametrize("contact_key", [None, KEYS["P1"]])
 def test_a_trial_chat_is_written_again_whatever_its_reply_mode(clone, contact_key):
     runtime, interaction, _, client, script = clone
@@ -506,11 +696,13 @@ def test_gates_no_model_is_asked_about(clone):
     assert go(runtime, interaction, second)["cancel_reason"] == "hourly_cap"
     runtime.args.interaction.hourly_runs_factor = 1.5
 
-    # Too late after a restart: dropped.
+    # Too late after a restart for a channel that cannot push: dropped.
+    interaction.hello(channel_id, "QQ", False)
     third = interaction.receive(channel_id, event("人呢", "m3"))["run_id"]
     runtime.clock.set(parse(run_row(runtime, third)["start_after"]) + timedelta(minutes=11))
     interaction.generate(third)
     assert run_row(runtime, third)["cancel_reason"] == "expired"
+    interaction.hello(channel_id, "QQ", True)
 
     # Turned off while it waited.
     fourth = interaction.receive(channel_id, event("？", "m4"))["run_id"]

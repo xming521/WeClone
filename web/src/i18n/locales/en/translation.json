@@ -803,7 +803,8 @@
       "reason": {
         "draft": "Draft",
         "leak": "Check first",
-        "handoff": "Handed to you"
+        "handoff": "Handed to you",
+        "failed": "Couldn't reply"
       },
       "leakHint": "This reply quotes the rules you wrote for your clone. Check it before it goes.",
       "handoffReason": "Reason: {{reason}}.",
@@ -813,7 +814,11 @@
       "placeholder": "Write what to send",
       "send": "Send",
       "rewrite": "Have the clone rewrite it",
-      "skip": "Don't reply"
+      "skip": "Don't reply",
+      "rewriting": "They wrote again, and your clone is rewriting the draft. What you typed is kept.",
+      "discard": "Discard mine",
+      "rewritten": "They wrote again. This is still what you typed.",
+      "takeNew": "Use the clone's new draft"
     },
     "chats": {
       "unnamed": "Unnamed",
@@ -876,7 +881,8 @@
       "modelSettings": "Set up the model service",
       "trialPlaceholder": "Write as {{name}}. Enter to send, Shift+Enter for a new line",
       "send": "Send",
-      "typing": "Your clone is replying…"
+      "typing": "Your clone is replying…",
+      "later": "Your clone will reply in a little while"
     },
     "memory": {
       "title": "What your clone remembers",

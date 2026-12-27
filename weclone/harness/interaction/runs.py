@@ -4,8 +4,8 @@ A run (reply_runs) answers everything the contact said that no reply has answere
 
     waiting           the contact may still be typing; each new message redraws when the run starts and replies
     generating        the reply model is writing it
-    pending_approval  for the owner: a draft of a pair in draft mode, a reply that repeats the rules, or one handed
-                      to the owner, which pauses the pair until handled
+    pending_approval  for the owner: a draft of a pair in draft mode, a reply that repeats the rules, one handed to
+                      the owner, which pauses the pair until handled, or one that could not be written or sent
     scheduled         its messages are planned, each with the time it is due
     sending           one of them is out and its ack awaited
     done, cancelled, failed
@@ -15,7 +15,12 @@ from the owner's rhythm, less the time a reply takes to write, has come. A messa
 cancels it, and a new run is planned with everything said so far; after a few such regenerations the wait is the
 contact's own longest pause between messages, nine times in ten. A message after some of it went out cancels the
 rest. Under `immediate` (a channel that cannot push, or the owner's web user) a run starts at once, with no delay
-between its messages, or after the pair's run still going, with everything that came during that one.
+between its messages, or after the pair's run still going, with everything that came during that one. A pair in
+`draft` mode has no first delay either: the draft is for the owner, not yet a message.
+
+A reply that could not be written is tried again a little later, then left to the owner. One written but not out when
+its channel comes back much later is written again. What a contact said while the pair's replies were off is answered
+once the owner turns them on, when it was said within the last day.
 
 Gates no model is asked about: a pair in `off` mode is not answered, a pair with a reply handed to the owner waits for
 the owner, and a pair that started as many runs within the last hour as the owner ever answered one contact in a
@@ -28,10 +33,11 @@ them, or its first automatic one, and whenever they send the passphrase, which i
 and starts no run.
 
 Everything is in the business database and read again each time, so what is due is found by asking (`due`), a server
-that stopped carries on when it starts, and the loop that drives it (loop.py) keeps nothing of its own. Something more
-than EXPIRY_SECONDS late, after a restart or while a channel was away, is dropped instead.
+that stopped carries on when it starts, and the loop that drives it (loop.py) keeps nothing of its own. On a channel
+that cannot push, a run more than EXPIRY_SECONDS late has nobody waiting for its answer and is dropped.
 """
 
+import contextlib
 import json
 import sqlite3
 import threading
@@ -50,8 +56,13 @@ from weclone.harness.db import dumps, new_id, row_dict
 from weclone.harness.interaction.timing import GENERATION_SECONDS, TIMED_RUNS, Rhythm
 from weclone.server.errors import ApiError
 
-# What is this late, after a restart or a channel's absence, is dropped: the most a first reply ever waits.
+# A message this late, after a restart or a channel's absence, does not go out as it was written: the most a first
+# reply ever waits.
 EXPIRY_SECONDS = SESSION_GAP_SECONDS
+# A reply the model did not write is tried again a minute later, this many times in all: long enough for a short
+# outage, which the model client's own retries, within seconds, do not outlast, and still the same talk.
+ATTEMPTS = 3
+ATTEMPT_GAP = timedelta(seconds=60)
 HOUR = timedelta(hours=1)
 OPEN = ("waiting", "generating", "scheduled", "sending")
 BUSY = ("generating", "scheduled", "sending")
@@ -199,14 +210,21 @@ class Interaction:
     @staticmethod
     def pending_ids(db: sqlite3.Connection, user_id: str, character_id: str) -> list[str]:
         """The contact's messages not answered yet."""
-        return [
-            row["id"]
-            for row in db.execute(
-                "SELECT id FROM messages WHERE user_id=? AND character_id=? AND author='contact' "
-                "AND kind!='notice' AND status='received' AND sequence_no>? ORDER BY sequence_no",
-                (user_id, character_id, history.answered_upto(db, user_id, character_id)),
-            )
-        ]
+        rows = db.execute(
+            "SELECT id, sent_at, created_at FROM messages WHERE user_id=? AND character_id=? AND author='contact' "
+            "AND kind!='notice' AND status='received' AND sequence_no>? ORDER BY sequence_no",
+            (user_id, character_id, history.answered_upto(db, user_id, character_id)),
+        ).fetchall()
+        return [row["id"] for row in history.unanswered(rows)]
+
+    @staticmethod
+    def heard_at(db: sqlite3.Connection, user_id: str, character_id: str) -> str | None:
+        """When the contact's last message came."""
+        return db.execute(
+            "SELECT MAX(created_at) FROM messages WHERE user_id=? AND character_id=? AND author='contact' "
+            "AND kind!='notice' AND status='received'",
+            (user_id, character_id),
+        ).fetchone()[0]
 
     def new_run(
         self,
@@ -227,15 +245,23 @@ class Interaction:
         )
         return self.run(db, run_id)
 
-    def plan(self, db: sqlite3.Connection, run: dict, now: str, *, chatting: bool | None = None) -> None:
-        """Sets when the run starts and when its first message is due, from `now`, the contact's last message or
-        the owner's word to go again: the first delay is drawn as while chatting when the clone or the owner spoke
-        within an episode gap before, else as a cold start."""
+    def plan(
+        self,
+        db: sqlite3.Connection,
+        run: dict,
+        now: str,
+        *,
+        since: str | None = None,
+        chatting: bool | None = None,
+    ) -> None:
+        """Sets when the run starts and when its first message is due, from `since`, the contact's last message or
+        the owner's word to go again, `now` when not given: the first delay is drawn as while chatting when the clone
+        or the owner spoke within an episode gap before, else as a cold start."""
         args = self.harness.args.interaction
         strategy = self.strategy(db, run["channel_id"])
         rhythm = self.rhythm(db, run["character_id"])
-        at = parse(now)
-        if strategy == "immediate" or args.latency == "fast":
+        at = parse(since or now)
+        if strategy == "immediate" or args.latency == "fast" or self.mode(db, run, now) == "draft":
             delay = 0.0
         else:
             if chatting is None:
@@ -248,9 +274,11 @@ class Interaction:
             wait = args.wait_seconds
         else:
             wait = rhythm.contact_gap_p90()
+        heard = self.heard_at(db, run["user_id"], run["character_id"]) or now
         reply_at = at + timedelta(seconds=delay)
         start = max(
-            at + timedelta(seconds=wait),
+            parse(now),
+            parse(heard) + timedelta(seconds=wait),
             reply_at - timedelta(seconds=self.generation_seconds(db, run["character_id"])),
         )
         state = characters.state(db, run["user_id"], run["character_id"], now)
@@ -290,8 +318,8 @@ class Interaction:
         return bool(out)
 
     def settle(self, db: sqlite3.Connection, run_id: str, now: str) -> None:
-        """A run whose messages are all through is done; failed when none went out and one failed; cancelled when
-        none went out at all."""
+        """A run whose messages are all through is done; left to the owner when none went out and one failed;
+        cancelled when none went out at all."""
         run = self.run(db, run_id)
         if run is None or run["status"] not in ("scheduled", "sending"):
             return
@@ -304,17 +332,33 @@ class Interaction:
             if run["status"] == "sending" and not counts.get("sending"):
                 db.execute("UPDATE reply_runs SET status='scheduled', updated_at=? WHERE id=?", (now, run_id))
             return
-        if any(counts.get(s) for s in ("sent", "unknown")):
-            status, error = "done", None
-        elif counts.get("failed"):
-            status, error = "failed", "send_failed"
-        else:
-            status, error = "cancelled", None
+        said = any(counts.get(s) for s in ("sent", "unknown"))
+        if (
+            counts.get("failed")
+            and not said
+            and run["cancel_reason"] is None
+            and self.answers_later(db, run["channel_id"])
+        ):
+            db.execute(
+                "UPDATE messages SET status='pending_approval', due_at=NULL WHERE run_id=? AND status='failed'",
+                (run_id,),
+            )
+            self.leave(db, run, "send_failed", now)
+            return
+        status = "done" if said else "failed" if counts.get("failed") else "cancelled"
         db.execute(
-            "UPDATE reply_runs SET status=?, error_code=COALESCE(?, error_code), "
-            "cancel_reason=CASE WHEN ?='cancelled' THEN COALESCE(cancel_reason, 'expired') ELSE cancel_reason END, "
+            "UPDATE reply_runs SET status=?, error_code=CASE WHEN ?='failed' THEN 'send_failed' ELSE error_code END, "
             "updated_at=? WHERE id=?",
-            (status, error, status, now, run_id),
+            (status, status, now, run_id),
+        )
+
+    @staticmethod
+    def leave(db: sqlite3.Connection, run: dict, error: str, now: str) -> None:
+        """Leaves a run that did not work out to the owner, as a draft with why."""
+        db.execute(
+            "UPDATE reply_runs SET status='pending_approval', review_reason=COALESCE(review_reason, 'draft'), "
+            "error_code=?, updated_at=? WHERE id=?",
+            (error, now, run["id"]),
         )
 
     def answers_later(self, db: sqlite3.Connection, channel_id: str | None) -> bool:
@@ -322,6 +366,42 @@ class Interaction:
         on a channel that cannot push."""
         channel = registry.get(db, channel_id) if channel_id else None
         return channel is not None and channel["can_push"]
+
+    def failed(self, db: sqlite3.Connection, run: dict, error: str, now: str) -> None:
+        """A run whose reply was not written: another one tries again, and the last one is left to the owner."""
+        if not self.answers_later(db, run["channel_id"]):
+            db.execute(
+                "UPDATE reply_runs SET status='failed', error_code=?, updated_at=? WHERE id=?",
+                (error, now, run["id"]),
+            )
+            return
+        # The contact said nothing new between the attempts at one reply.
+        tried = db.execute(
+            "SELECT COUNT(*) FROM reply_runs WHERE user_id=? AND character_id=? AND inbound_version=? "
+            "AND cancel_reason='retry'",
+            (run["user_id"], run["character_id"], run["inbound_version"]),
+        ).fetchone()[0]
+        # Without a model service, or Codex, trying again is no use until the owner sets it up.
+        if tried + 1 >= ATTEMPTS or error in ("model_unavailable", "codex_unavailable"):
+            self.leave(db, run, error, now)
+            return
+        db.execute(
+            "UPDATE reply_runs SET status='cancelled', cancel_reason='retry', error_code=?, updated_at=? WHERE id=?",
+            (error, now, run["id"]),
+        )
+        new = self.new_run(
+            db,
+            run["user_id"],
+            run["character_id"],
+            run["channel_id"],
+            now,
+            regenerations=run["regenerations"],
+        )
+        start = iso(parse(now) + ATTEMPT_GAP)
+        db.execute(
+            "UPDATE reply_runs SET input_message_ids=?, delay_ms=?, reply_at=?, start_after=? WHERE id=?",
+            (run["input_message_ids"], run["delay_ms"], run["reply_at"], start, new["id"]),
+        )
 
     def admit(
         self, db: sqlite3.Connection, channel: dict, user_id: str, character_id: str, now: str
@@ -355,6 +435,40 @@ class Interaction:
         run = self.new_run(db, user_id, character_id, channel["id"], now, regenerations=regenerations)
         self.plan(db, run, now)
         return run["id"]
+
+    @contextlib.contextmanager
+    def turning_on(self, db: sqlite3.Connection, user_id: str, now: str):
+        """Around a change of a user's settings: a pair whose replies it turns on is answered what it said lately."""
+        off = "SELECT character_id FROM user_character_states WHERE user_id=? AND reply_mode='off'"
+        before = {row["character_id"] for row in db.execute(off, (user_id,))}
+        yield
+        for character_id in before - {row["character_id"] for row in db.execute(off, (user_id,))}:
+            self.catch_up(db, user_id, character_id, now)
+
+    def catch_up(self, db: sqlite3.Connection, user_id: str, character_id: str, now: str) -> None:
+        """Plans the answer to what the contact said while the pair's replies were off, as if they had been on when
+        its last message came, unless that was so long ago that going through the contacts would fill the drafts with
+        old chats. A run or a draft still there goes on by itself, and a channel that cannot push had to answer as the
+        message came."""
+        ids = self.pending_ids(db, user_id, character_id)
+        unfinished = (*OPEN, "pending_approval")
+        if (
+            not ids
+            or db.execute(
+                "SELECT 1 FROM reply_runs WHERE user_id=? AND character_id=? AND status IN "
+                f"({','.join('?' * len(unfinished))})",
+                (user_id, character_id, *unfinished),
+            ).fetchone()
+        ):
+            return
+        last = db.execute("SELECT channel_id, created_at FROM messages WHERE id=?", (ids[-1],)).fetchone()
+        if (
+            not self.answers_later(db, last["channel_id"])
+            or parse(last["created_at"]) < parse(now) - history.DEALT_WITH
+        ):
+            return
+        run = self.new_run(db, user_id, character_id, last["channel_id"], now, regenerations=0)
+        self.plan(db, run, now, since=last["created_at"])
 
     # A channel's messages coming in.
 
@@ -513,8 +627,10 @@ class Interaction:
         if self.paused(db, user_id, character_id):
             return "paused"
         cap = self.rhythm(db, character_id).hourly_cap(self.harness.args.interaction.hourly_runs_factor)
+        # The attempts at one reply count once.
         started = db.execute(
-            "SELECT COUNT(*) FROM reply_runs WHERE user_id=? AND character_id=? AND generation_started_at>=?",
+            "SELECT COUNT(*) FROM reply_runs WHERE user_id=? AND character_id=? AND generation_started_at>=? "
+            "AND cancel_reason IS NOT 'retry'",
             (user_id, character_id, iso(parse(now) - HOUR)),
         ).fetchone()[0]
         if started >= cap:
@@ -530,7 +646,8 @@ class Interaction:
             run = self.run(db, run_id)
             if run is None or run["status"] != "waiting":
                 return None
-            if parse(run["start_after"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
+            late = parse(run["start_after"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS)
+            if late and run["channel_id"] is not None and not self.answers_later(db, run["channel_id"]):
                 self.cancel(db, run, "expired", now)
                 return None
             user_id, character_id = run["user_id"], run["character_id"]
@@ -548,8 +665,8 @@ class Interaction:
         return conversation, (channel["platform"] if channel else None)
 
     def generate(self, run_id: str) -> None:
-        """Makes a run's reply, one pair's runs one at a time, and stores it. A run that breaks down on the way is
-        failed, so that the pair's next one does not wait for it."""
+        """Makes a run's reply, one pair's runs one at a time, and stores it. A run that breaks down on the way counts
+        as one whose reply was not written, so that the pair's next one does not wait for it."""
         harness = self.harness
         with harness.store.connect(write=False) as db:
             run = self.run(db, run_id)
@@ -571,11 +688,9 @@ class Interaction:
                 self.store(run_id, made)
             except Exception:
                 with harness.store.connect() as db:
-                    db.execute(
-                        "UPDATE reply_runs SET status='failed', error_code='generation_failed', updated_at=? "
-                        "WHERE id=? AND status IN ('waiting', 'generating')",
-                        (harness.now_iso(), run_id),
-                    )
+                    run = self.run(db, run_id)
+                    if run["status"] in ("waiting", "generating"):
+                        self.failed(db, run, "generation_failed", harness.now_iso())
                 raise
         self.poke()
 
@@ -620,7 +735,7 @@ class Interaction:
                 mode = self.mode(db, run, now)
                 review, cancel = made.review, None
                 if made.decision is None:
-                    status = "failed"
+                    status = "generating"  # Until `failed` settles it, below.
                 elif review is not None:
                     status = "pending_approval"
                 elif mode == "draft":
@@ -635,6 +750,9 @@ class Interaction:
                 f"UPDATE reply_runs SET {assignments}, updated_at=? WHERE id=?",
                 (*columns.values(), now, run_id),
             )
+            if run["status"] == "generating" and made.decision is None:
+                self.failed(db, self.run(db, run_id), made.error_code, now)
+                return
             if run["status"] != "generating" or made.decision != "reply" or columns["status"] == "cancelled":
                 return
             due = [None] * len(made.lines)
@@ -657,11 +775,11 @@ class Interaction:
 
     def take(self, message_id: str) -> dict | None:
         """A due message, marked sending, as the send frame for its channel; None when it is not to go out now.
-        A message of the owner's web user has nowhere to go: it is sent once due. One too late is dropped. When the
-        owner has turned the pair's replies off since it was written, what is left of its run is dropped, and when
-        they have switched to drafts, it becomes one; what the owner approved goes out all the same. The frame is of
-        the notice first when the contact is still to be told that this is the clone, and the message itself stays
-        due."""
+        A message of the owner's web user has nowhere to go: it is sent once due. One too late does not go out as it
+        was written (`late`). When the owner has turned the pair's replies off since it was written, what is left of
+        its run is dropped, and when they have switched to drafts, it becomes one; what the owner approved goes out
+        all the same. The frame is of the notice first when the contact is still to be told that this is the clone,
+        and the message itself stays due."""
         harness = self.harness
         with harness.store.connect() as db:
             now = harness.now_iso()
@@ -671,31 +789,19 @@ class Interaction:
             if message["kind"] == ai_notice.KIND:
                 return self.take_answer(db, message, now)
             run = self.run(db, message["run_id"])
-            if parse(message["due_at"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
-                db.execute("UPDATE messages SET status='cancelled' WHERE id=?", (message_id,))
-                db.execute(
-                    "UPDATE reply_runs SET cancel_reason=COALESCE(cancel_reason, 'expired'), updated_at=? WHERE id=?",
-                    (now, run["id"]),
-                )
-                self.settle(db, run["id"], now)
-                return None
             if message["channel_id"] is None:
                 db.execute("UPDATE messages SET status='sent', sent_at=? WHERE id=?", (now, message_id))
                 self.settle(db, run["id"], now)
+                return None
+            if parse(message["due_at"]) < parse(now) - timedelta(seconds=EXPIRY_SECONDS):
+                self.late(db, run, now)
                 return None
             mode = self.mode(db, run, now) if run["review_reason"] is None else "auto"
             if mode == "off":
                 self.cancel(db, run, "reply_off", now)
                 return None
             if mode == "draft":
-                db.execute(
-                    "UPDATE messages SET status='pending_approval', due_at=NULL WHERE run_id=? AND status='planned'",
-                    (run["id"],),
-                )
-                db.execute(
-                    "UPDATE reply_runs SET status='pending_approval', review_reason='draft', updated_at=? WHERE id=?",
-                    (now, run["id"]),
-                )
+                self.hold(db, run, now)
                 return None
             channel = registry.get(db, message["channel_id"])
             if channel is None or not self.hub.connected(channel["id"]):
@@ -765,6 +871,35 @@ class Interaction:
             frame.update(in_reply_to=in_reply_to, more=more)
         return {**frame, "channel_id": channel["id"]}
 
+    def late(self, db: sqlite3.Connection, run: dict, now: str) -> None:
+        """A run whose messages were still to go when its channel, or the server, went away for long: what the owner
+        approved waits for their word again, the clone's own is written again as of now, and when part of it went
+        out, the rest is dropped."""
+        out = db.execute(
+            f"SELECT 1 FROM messages WHERE run_id=? AND status IN ({','.join('?' * len(OUT))})",
+            (run["id"], *OUT),
+        ).fetchone()
+        if run["review_reason"] is not None and not out:
+            self.hold(db, run, now)
+        elif not self.cancel(db, run, "expired", now) and self.answers_later(db, run["channel_id"]):
+            new = self.new_run(
+                db, run["user_id"], run["character_id"], run["channel_id"], now, regenerations=0
+            )
+            self.plan(db, new, now, chatting=False)
+
+    @staticmethod
+    def hold(db: sqlite3.Connection, run: dict, now: str) -> None:
+        """Turns what has not gone out of the run into a draft."""
+        db.execute(
+            "UPDATE messages SET status='pending_approval', due_at=NULL WHERE run_id=? AND status='planned'",
+            (run["id"],),
+        )
+        db.execute(
+            "UPDATE reply_runs SET status='pending_approval', review_reason=COALESCE(review_reason, 'draft'), "
+            "updated_at=? WHERE id=?",
+            (now, run["id"]),
+        )
+
     def delivered(self, message_id: str, ack: dict | None) -> None:
         """A sent message's ack: sent, failed, or unknown when none came. A notice that failed fails the run it went
         before, whose next message tries it again."""
@@ -821,7 +956,7 @@ class Interaction:
 
     def recover(self) -> None:
         """Run as the server starts: a message that was out has an unknown fate and is not sent again, and a run
-        that was being written is written again, unless it is by now too late."""
+        that was being written is written again."""
         with self.harness.store.connect() as db:
             now = self.harness.now_iso()
             db.execute("UPDATE messages SET status='unknown' WHERE status='sending'")
@@ -861,6 +996,7 @@ class Interaction:
                         "channel_id": run["channel_id"],
                         "reason": run["review_reason"],
                         "handoff_reason": run["handoff_reason"],
+                        "error_code": run["error_code"],
                         "created_at": run["created_at"],
                         "asked": [
                             {
@@ -894,18 +1030,18 @@ class Interaction:
             )
 
     def approve(self, run_id: str, text: str | None) -> dict:
-        """Sends a draft, as it is or as the owner rewrote it, or the owner's own reply to one handed to them.
+        """Sends a draft, as it is or as the owner rewrote it, or the owner's own reply when there is none.
         Only the gaps between messages are drawn: the contact has waited already."""
         with self.harness.store.connect() as db:
             now = self.harness.now_iso()
             run = self.draft(db, run_id)
             lines = reply.split(text) if text is not None else None
-            if lines == [] or (lines is None and run["decision"] == "hand_to_owner"):
-                raise ApiError(422, "draft_text_required", "请写好要发的内容")
             drafts = db.execute(
                 "SELECT * FROM messages WHERE run_id=? AND status='pending_approval' ORDER BY sequence_no",
                 (run_id,),
             ).fetchall()
+            if lines == [] or (lines is None and not drafts):
+                raise ApiError(422, "draft_text_required", "请写好要发的内容")
             if lines is None or lines == [m["content"] for m in drafts]:
                 times = self.times(db, run, [m["content"] for m in drafts], parse(now))
                 for message, at in zip(drafts, times):
@@ -931,7 +1067,10 @@ class Interaction:
                         due_at=at,
                     )
             self.take_in(db, run)
-            db.execute("UPDATE reply_runs SET status='scheduled', updated_at=? WHERE id=?", (now, run_id))
+            db.execute(
+                "UPDATE reply_runs SET status='scheduled', error_code=NULL, updated_at=? WHERE id=?",
+                (now, run_id),
+            )
             found = self.run(db, run_id)
         self.poke()
         return found

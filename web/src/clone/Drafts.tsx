@@ -3,13 +3,19 @@ import { RotateCcw, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { moment } from '../assistant/accessParts';
-import { MessageText } from './Thread';
-import { userName, type Channel, type ChatUser, type Contact, type Draft } from './types';
+import { draftCards } from './draftCards';
+import { MessageText, RunError } from './Thread';
+import { userName, type Channel, type ChatUser, type Contact, type Draft, type DraftEdit } from './types';
 
 /** Replies waiting for the owner: drafts of contacts whose replies wait for them, replies the clone handed to them,
- * and replies that quote the owner's rules. */
+ * replies that quote the owner's rules, and those the clone could not write or send.
+ *
+ * A contact that writes again has its draft written again, under a new run. What the owner has typed meanwhile stays,
+ * by contact: on a card of its own until the new draft is there, then on that one. */
 export function Drafts(props: {
   drafts: Draft[] | null;
+  edits: Record<string, DraftEdit>;
+  onEdit: (userId: string, edit: DraftEdit | null) => void;
   users: ChatUser[];
   contacts: Contact[];
   channels: Channel[];
@@ -17,16 +23,21 @@ export function Drafts(props: {
   onOpenChat: (userId: string) => void;
 }) {
   const { t } = useTranslation();
-  if (!props.drafts) return null;
-  if (!props.drafts.length) return <p className="clone-empty">{t(($) => $.clone.drafts.empty)}</p>;
+  const { drafts, edits } = props;
+  if (!drafts) return null;
+  const cards = draftCards(drafts, edits);
+  if (!cards.length) return <p className="clone-empty">{t(($) => $.clone.drafts.empty)}</p>;
   return (
     <div className="clone-drafts">
-      {props.drafts.map((draft) => (
+      {cards.map(({ key, draft, edit, gone }) => (
         <DraftCard
-          key={draft.run_id}
+          key={key}
           draft={draft}
+          edit={edit}
+          gone={gone}
           name={userName(draft, props.contacts) ?? t(($) => $.clone.chats.unnamed)}
           channel={props.channels.find((c) => c.id === draft.channel_id)?.name ?? null}
+          onEdit={(found) => props.onEdit(draft.user_id, found)}
           onChanged={props.onChanged}
           onOpenChat={() => props.onOpenChat(draft.user_id)}
         />
@@ -37,20 +48,27 @@ export function Drafts(props: {
 
 function DraftCard({
   draft,
+  edit,
+  gone,
   name,
   channel,
+  onEdit,
   onChanged,
   onOpenChat,
 }: {
   draft: Draft;
+  edit: DraftEdit | null;
+  /** The draft is being written again: there is nothing to send yet. */
+  gone: boolean;
   name: string;
   channel: string | null;
+  onEdit: (edit: DraftEdit | null) => void;
   onChanged: () => Promise<void>;
   onOpenChat: () => void;
 }) {
   const { t } = useTranslation();
   const written = draft.lines.join('\n');
-  const [text, setText] = useState(written);
+  const text = edit ? edit.text : written;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const handed = draft.reason === 'handoff';
@@ -62,9 +80,11 @@ function DraftCard({
       // The draft as written goes without a text, so its lines keep the clone's name on them.
       const body = action === 'approve' && text.trim() !== written ? { text } : {};
       await api.post(`v1/drafts/${draft.run_id}/${action}`, body);
-      await onChanged();
+      onEdit(null);
     } catch (reason) {
       setError((reason as Error).message);
+    } finally {
+      await onChanged();
       setBusy(false);
     }
   }
@@ -79,7 +99,7 @@ function DraftCard({
           <span className="clone-meta">{[channel, moment(draft.created_at)].filter(Boolean).join(' · ')}</span>
         </h2>
         <span className={`assistant-state on${handed ? ' clone wc-clone' : ''}`}>
-          {t(($) => $.clone.drafts.reason[draft.reason])}
+          {t(($) => $.clone.drafts.reason[draft.error_code ? 'failed' : draft.reason])}
         </span>
       </div>
       <div className="wc-thread clone-asked">
@@ -95,6 +115,11 @@ function DraftCard({
           {t(($) => $.clone.drafts.paused)}
         </p>
       )}
+      {draft.error_code && (
+        <p className="summary-hint">
+          <RunError code={draft.error_code} />
+        </p>
+      )}
       {draft.reason === 'leak' && <p className="summary-hint">{t(($) => $.clone.drafts.leakHint)}</p>}
       <div className="wc-field clone-reply">
         <label className="wc-field__label" htmlFor={`draft-${draft.run_id}`}>
@@ -106,10 +131,18 @@ function DraftCard({
             rows={Math.max(2, Math.min(6, text.split('\n').length))}
             value={text}
             maxLength={4000}
-            placeholder={handed ? t(($) => $.clone.drafts.placeholder) : undefined}
-            onChange={(event) => setText(event.target.value)}
+            placeholder={draft.lines.length ? undefined : t(($) => $.clone.drafts.placeholder)}
+            onChange={(event) => onEdit({ draft: edit?.draft ?? draft, text: event.target.value })}
           />
         </div>
+        {(gone || (edit && edit.draft.run_id !== draft.run_id)) && (
+          <p className="clone-suggest" role="status">
+            <span>{gone ? t(($) => $.clone.drafts.rewriting) : t(($) => $.clone.drafts.rewritten)}</span>
+            <button className="wc-btn wc-btn--sm" type="button" disabled={busy} onClick={() => onEdit(null)}>
+              {gone ? t(($) => $.clone.drafts.discard) : t(($) => $.clone.drafts.takeNew)}
+            </button>
+          </p>
+        )}
         <p className="wc-field__hint">{t(($) => $.clone.drafts.lineHint)}</p>
       </div>
       {error && (
@@ -121,17 +154,22 @@ function DraftCard({
         <button
           className="wc-btn wc-btn--primary"
           type="button"
-          disabled={busy || !text.trim()}
+          disabled={busy || gone || !text.trim()}
           onClick={() => void act('approve')}
         >
           <Send size={13} strokeWidth={1.8} aria-hidden="true" />
           {t(($) => $.clone.drafts.send)}
         </button>
-        <button className="wc-btn" type="button" disabled={busy} onClick={() => void act('regenerate')}>
+        <button className="wc-btn" type="button" disabled={busy || gone} onClick={() => void act('regenerate')}>
           <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
           {t(($) => $.clone.drafts.rewrite)}
         </button>
-        <button className="wc-btn wc-btn--ghost" type="button" disabled={busy} onClick={() => void act('reject')}>
+        <button
+          className="wc-btn wc-btn--ghost"
+          type="button"
+          disabled={busy || gone}
+          onClick={() => void act('reject')}
+        >
           {t(($) => $.clone.drafts.skip)}
         </button>
       </div>

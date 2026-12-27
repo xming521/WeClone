@@ -61,7 +61,9 @@ class Conversation:
 
     def pending(self) -> list[dict]:
         """The contact's messages not answered yet: what this reply answers."""
-        return [m for m in self.messages if m["author"] == "contact" and m["sequence_no"] > self.answered]
+        return history.unanswered(
+            [m for m in self.messages if m["author"] == "contact" and m["sequence_no"] > self.answered]
+        )
 
     @cached_property
     def offline(self) -> list[Episode]:

@@ -35,8 +35,19 @@ function said(message: Message) {
 }
 
 /** The clone's chat with one contact: what each side said, the clone's messages still to go, and the replies that
- * failed, by their error only. `asked` is what the owner has just sent in a trial chat and waits for an answer to. */
-export function Thread({ messages, failed, asked }: { messages: Message[]; failed: Run[]; asked?: string }) {
+ * failed, by their error only. `asked` is what the owner has just sent in a trial chat and waits for an answer to;
+ * `next` says that a reply is on its way. */
+export function Thread({
+  messages,
+  failed,
+  asked,
+  next,
+}: {
+  messages: Message[];
+  failed: Run[];
+  asked?: string;
+  next?: string;
+}) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const shown = messages.filter((m) => m.status !== 'cancelled');
@@ -50,7 +61,7 @@ export function Thread({ messages, failed, asked }: { messages: Message[]; faile
   useEffect(() => {
     const thread = ref.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [lastId, asked]);
+  }, [lastId, asked, next]);
 
   return (
     <div className="wc-thread clone-thread" ref={ref} aria-live="polite">
@@ -71,7 +82,9 @@ export function Thread({ messages, failed, asked }: { messages: Message[]; faile
           {asked}
         </div>
       )}
-      {asked && <p className="clone-note ours playground-typing">{t(($) => $.clone.chats.typing)}</p>}
+      {(asked || next) && (
+        <p className="clone-note ours playground-typing">{asked ? t(($) => $.clone.chats.typing) : next}</p>
+      )}
     </div>
   );
 }
@@ -119,13 +132,22 @@ const RUN_ERRORS = [
 ] as const;
 
 function FailedRun({ run }: { run: Run }) {
-  const { t } = useTranslation();
-  const known = RUN_ERRORS.find((code) => code === run.error_code);
-  const reason = known
-    ? t(($) => $.clone.chats.runErrors[known])
-    : t(($) => $.clone.chats.runErrors.other, { code: run.error_code ?? '' });
   return (
     <p className="clone-note ours" data-tone="danger">
+      <RunError code={run.error_code} />
+    </p>
+  );
+}
+
+/** Why a reply did not go out, with the way to the settings when that is what it takes. */
+export function RunError({ code }: { code: string | null }) {
+  const { t } = useTranslation();
+  const known = RUN_ERRORS.find((item) => item === code);
+  const reason = known
+    ? t(($) => $.clone.chats.runErrors[known])
+    : t(($) => $.clone.chats.runErrors.other, { code: code ?? '' });
+  return (
+    <>
       {t(($) => $.clone.chats.failedRun, { reason })}
       {known === 'model_unavailable' && (
         <>
@@ -135,6 +157,6 @@ function FailedRun({ run }: { run: Run }) {
           </a>
         </>
       )}
-    </p>
+    </>
   );
 }

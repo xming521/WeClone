@@ -214,7 +214,7 @@ function ChatDetail({
 }) {
   const { t } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
-  const [failed, setFailed] = useState<Run[]>([]);
+  const [runs, setRuns] = useState<Run[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const trial = user.external_id === null;
@@ -222,12 +222,12 @@ function ChatDetail({
 
   const load = useCallback(async () => {
     try {
-      const [found, runs] = await Promise.all([
+      const [found, latest] = await Promise.all([
         api.get<Message[]>(`v1/chat/messages?${query}`),
-        api.get<Run[]>(`v1/runs?${query}&status=failed`),
+        api.get<Run[]>(`v1/runs?${query}`),
       ]);
       setMessages(found);
-      setFailed(runs);
+      setRuns(latest);
     } catch (reason) {
       setError((reason as Error).message);
     }
@@ -260,6 +260,18 @@ function ChatDetail({
     change(() => api.put(`v1/users/${user.id}/contact`, { contact_key: contactKey }));
   const suggested = user.contact_key ? null : contacts.find((c) => c.suggested_user_ids.includes(user.id));
   const name = userName(user, contacts) ?? t(($) => $.clone.chats.unnamed);
+  // Those left to the owner wait among the drafts, and show here why.
+  const failed = runs.filter((r) => r.status === 'failed' || (r.status === 'pending_approval' && r.error_code));
+  const coming =
+    trial || user.reply_mode !== 'off'
+      ? runs.find((r) => r.status === 'waiting' || r.status === 'generating')
+      : undefined;
+  // A draft is written as soon as the contact pauses; a reply on its own waits as long as the owner would.
+  const next =
+    coming &&
+    (coming.status === 'waiting' && user.reply_mode === 'auto'
+      ? t(($) => $.clone.chats.later)
+      : t(($) => $.clone.chats.typing));
 
   return (
     <section className="clone-detail" aria-label={name}>
@@ -345,9 +357,17 @@ function ChatDetail({
         </p>
       )}
       {trial ? (
-        <TrialChat character={character} user={user} name={name} messages={messages} failed={failed} onSent={load} />
+        <TrialChat
+          character={character}
+          user={user}
+          name={name}
+          messages={messages}
+          failed={failed}
+          next={next}
+          onSent={load}
+        />
       ) : (
-        <Thread messages={messages} failed={failed} />
+        <Thread messages={messages} failed={failed} next={next} />
       )}
       <Memories character={character} user={user} />
     </section>
@@ -361,6 +381,7 @@ function TrialChat({
   name,
   messages,
   failed,
+  next,
   onSent,
 }: {
   character: Character;
@@ -368,6 +389,7 @@ function TrialChat({
   name: string;
   messages: Message[];
   failed: Run[];
+  next?: string;
   onSent: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -394,7 +416,7 @@ function TrialChat({
 
   return (
     <>
-      <Thread messages={messages} failed={failed} asked={asked} />
+      <Thread messages={messages} failed={failed} asked={asked} next={next} />
       {error && (
         <p className="wc-field__hint" data-tone="danger" role="alert">
           {error}

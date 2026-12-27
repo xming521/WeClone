@@ -66,7 +66,7 @@ WeClone currently supports AstrBot 4.10.4 and later. Set up the bot (messaging p
 3. On the **Channels** tab, click **Add channel** to get a connection address and token. The token is shown only once. Then click **Download the AstrBot plugin** to save `astrbot_plugin_weclone.zip`.
 4. On AstrBot's plugins page, choose to install from a file and upload `astrbot_plugin_weclone.zip`.
 5. Open the plugin settings, add a channel and enter the connection address, token and bot ID. You can find the bot ID on AstrBot's bots page, or leave it blank if you only have one bot. After saving, the **Channels** tab in WeClone shows **Connected**.
-6. Once someone sends the bot a private message, they appear on the **Chats** tab. New contacts default to **Don't reply**. Change the reply mode to **Show me first** (replies go to **To do** and are sent only after you confirm) or **Reply on its own**. Select the matching person in **Contact in your chat history** so the clone refers to your past chats.
+6. Once someone sends the bot a private message, they appear on the **Chats** tab. New contacts default to **Don't reply**. Change the reply mode to **Show me first** (replies go to **To do** and are sent only after you confirm) or **Reply on its own**, and the clone then answers what they sent within the last day. Select the matching person in **Contact in your chat history** so the clone refers to your past chats.
 
 ### Notes
 
@@ -74,6 +74,7 @@ WeClone currently supports AstrBot 4.10.4 and later. Set up the bot (messaging p
 - When a connected bot receives a private message, only the clone replies. AstrBot's own model, commands and other plugins do not reply to those private messages. Group chats and other bots are not affected.
 - The clone sends text only. When someone sends an image, voice message or sticker, the clone knows what type of message arrived but cannot see the content. If speech-to-text is enabled in AstrBot, voice messages are handled as text.
 - While WeClone is not running, the plugin holds incoming messages and delivers them after reconnecting. The clone understands them using the time they were originally sent. Held messages are lost if AstrBot restarts.
-- WeChat Official Accounts, WeCom smart bots and WeChat Customer Service do not allow bots to send proactive messages at any time. On these platforms, the clone replies immediately when a message arrives and combines multiple replies into one message.
+- WeChat Official Accounts, WeCom smart bots and WeChat Customer Service do not allow bots to send proactive messages at any time. On these platforms, the clone replies immediately when a message arrives and combines multiple replies into one message. Messages it misses are not answered later.
+- Scanning the code with a personal WeChat account gives you a separate bot. Messages that friends send to your own WeChat account do not reach the clone, so it cannot reply to your WeChat friends for you.
 - Uninstall the old plugin in AstrBot before installing a new version.
 - Only one AstrBot can connect to a channel at a time.

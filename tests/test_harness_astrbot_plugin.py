@@ -245,11 +245,11 @@ def test_a_bot_chats_as_the_clone_and_loses_nothing_while_weclone_is_away(server
             await until(lambda: qq.sent == [(address, notice), (address, "在呢"), (address, "咋了")])
             await until(lambda: contents(server)[-1] == ("clone", "咋了", "sent"))
 
-            # The bot is offline: WeClone hears that the message did not go out.
+            # The bot is offline: WeClone hears that the message did not go out, and leaves it to the owner.
             qq.online = False
             server.script.append(said("好"))
             await star.on_private_message(Event(qq, "那就周六", 3))
-            await until(lambda: contents(server)[-1] == ("clone", "好", "failed"))
+            await until(lambda: contents(server)[-1] == ("clone", "好", "pending_approval"))
             qq.online = True
 
             # WeClone is away: what comes is kept, and handed over once it is back.
