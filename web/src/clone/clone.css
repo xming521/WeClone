@@ -182,6 +182,9 @@
   color: var(--you-ink);
   font: var(--text-caption);
 }
+.clone-outdated {
+  margin-top: var(--space-4);
+}
 .clone-settings-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

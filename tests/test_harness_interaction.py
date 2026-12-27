@@ -934,11 +934,17 @@ def test_the_web_makes_a_clone_from_the_profile_it_shows(clone, tmp_path, monkey
             library = runtime.libraries.active(db, made["id"])
         [imported] = library.query("SELECT value FROM snapshot_meta WHERE key='run'")
         assert json.loads(imported["value"]) == str(shown)
+        assert listed[made["id"]]["profile_run"] == info["name"]
+        assert listed[made["id"]]["profile_style"] == info["style"]
 
+        # A newer version with nothing new in it is the one the clone uses all the same.
         runtime.clock.advance(3600)
-        http.post(f"/api/v1/characters/{made['id']}/profile")
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state.runs, "run_dir", lambda: newer)
+            http.post(f"/api/v1/characters/{made['id']}/profile")
         listed = {c["id"]: c for c in http.get("/api/v1/characters").json()}
         assert listed[made["id"]]["profile_imported_at"] == runtime.now_iso()
+        assert listed[made["id"]]["profile_run"] == newer.name
 
         monkeypatch.setattr(app.state.runs, "run_dir", lambda: tmp_path / "empty")
         failed = http.post(f"/api/v1/characters/{made['id']}/profile")
@@ -946,6 +952,17 @@ def test_the_web_makes_a_clone_from_the_profile_it_shows(clone, tmp_path, monkey
         monkeypatch.setattr(app.state.runs, "run_dir", lambda: None)
         assert http.post("/api/v1/characters", json={"name": "小蓝"}).json()["code"] == "profile_missing"
         assert len(http.get("/api/v1/characters").json()) == 2
+
+        # With no profile yet, a quick build is enough to chat.
+        quick = pipeline.RUNS_DIR / "20260103-000000"
+        write_run(quick, tmp_path / "contacts.json", people_only=True)
+        pipeline.write_status(quick, {**pipeline.new_status("clone", level="quick"), "state": "succeeded"})
+        made = http.post("/api/v1/characters", json={"name": "小蓝"}).json()
+        listed = {c["id"]: c for c in http.get("/api/v1/characters").json()}
+        assert (listed[made["id"]]["profile_run"], listed[made["id"]]["profile_level"]) == (
+            quick.name,
+            "quick",
+        )
 
         channel = http.get("/api/v1/channels", params={"character_id": "c1"}).json()[0]
         assert channel["default_strategy"] == "im" and channel["effective_strategy"] == "im"

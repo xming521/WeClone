@@ -1,5 +1,7 @@
 // Shapes of the AI clone's routes under /api/v1, served by weclone/harness/api.py.
 
+import type { Level } from '../build/progress';
+
 export type ReplyMode = 'auto' | 'draft' | 'off';
 export type Tier = 'stranger' | 'acquaintance' | 'close' | 'self';
 export type Strategy = 'immediate' | 'im';
@@ -19,6 +21,10 @@ export interface Character {
   name: string;
   owner_rules: string;
   profile_imported_at: string | null;
+  /** The build it uses, by the name GET /api/run gives it, its level, and whether it has the speaking style. */
+  profile_run: string | null;
+  profile_level: Level | null;
+  profile_style: boolean;
 }
 
 export interface Channel {

@@ -266,6 +266,12 @@ export default interface Resources {
         },
         "log": "日志文件：\n{{log}}",
         "open": "打开新画像",
+        "quick": {
+          "hint": "分身现在根据聊天记录和打字习惯回复。提高强度后，它会更了解你的经历和偏好。",
+          "raise": "提高强度",
+          "title": "可以和 AI 分身聊天了",
+          "update": "更新分身"
+        },
         "requestsFailing": {
           "balance": "模型服务余额不足，请充值后重新构建，已完成的请求不会重复计费。",
           "key": "API Key 无效或无权限。请检查模型服务的 Key，测试连接通过后重新构建。",
@@ -292,9 +298,34 @@ export default interface Resources {
       "indicator": {
         "done": "新画像已生成",
         "open": "查看构建",
+        "quickDone": "可以和分身聊天了",
         "running": "正在构建 {{step}}/{{steps}}"
       },
       "intro": "从聊天记录中整理出你的画像。构建在后台进行，完成后自动打开。",
+      "levels": {
+        "covered": "当前画像已包含",
+        "full": {
+          "hint": "整理全部聊天，并学习你的说话方式",
+          "label": "完整"
+        },
+        "hint": "之后可随时提高，已处理的部分不会重复处理",
+        "label": "选择强度",
+        "quick": {
+          "hint": "根据聊天记录和打字习惯回复，对你的事了解不多",
+          "label": "快速"
+        },
+        "standard": {
+          "hint": "从最能体现你的一部分聊天中整理画像，了解你的主要情况",
+          "label": "标准"
+        },
+        "times": {
+          "hours": "几小时或更久",
+          "minute": "约 1 分钟",
+          "minutes": "几分钟",
+          "tens": "几十分钟"
+        },
+        "typing": "打字习惯"
+      },
       "loading": "正在读取构建状态",
       "prepare": {
         "backend": "模型服务",
@@ -302,6 +333,7 @@ export default interface Resources {
         "backendHint": "在<a>设置</a>页的模型服务中更改",
         "chatCount": "{{count}} 个聊天",
         "checking": "正在检查",
+        "commands": "安装命令",
         "confirm": "确认并开始",
         "consent": "我有权处理这些聊天，并同意发送给上方的模型服务（服务商可能留存内容）",
         "last": "上次构建完成于 {{time}}，已打开。",
@@ -331,7 +363,7 @@ export default interface Resources {
         "codex_logged_out": "Codex CLI 未登录，请在终端中登录后重新检查",
         "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
         "config_invalid": "设置文件有误，请按错误详情修改后重新检查",
-        "style_deps_missing": "AI 分身需要先安装语言风格组件，安装方法见<a>文档</a>"
+        "style_deps_missing": "「完整」强度需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>"
       },
       "purposes": {
         "assistant": {
@@ -378,6 +410,11 @@ export default interface Resources {
         "summaries": {
           "any": ["马上就能见到画像里的你"],
           "write": ["正在给每个板块写总结", "快好了，正在写最后几段"]
+        },
+        "typing": {
+          "look": ["正在看你用不用句号"],
+          "sort": ["正在数你一句话会分几条发"],
+          "type": ["正在记下你断句的习惯"]
         }
       },
       "requests": "{{count, number}} 次请求",
@@ -421,7 +458,8 @@ export default interface Resources {
         "organize": "划分板块，合并重复的信息",
         "snapshot": "准备聊天数据",
         "style": "抽取语言风格",
-        "summaries": "生成画像总结"
+        "summaries": "生成画像总结",
+        "typing": "统计打字习惯"
       },
       "states": {
         "cancelled": "已取消",
@@ -572,10 +610,12 @@ export default interface Resources {
         "unnamed": "未命名"
       },
       "create": {
-        "busy": "正在导入画像…",
+        "busy": "正在创建分身…",
         "name": "名字",
         "nameHint": "分身以这个身份聊天，一般填你的名字或常用昵称。",
-        "noProfile": "分身要用到你的画像，请先<a>构建画像</a>。",
+        "noProfile": "分身要用到你的聊天记录。请先<a>构建 AI 分身</a>，最快约 1 分钟就能开始聊天。",
+        "noStyle": "当前画像没有语言风格，分身说话会不太像你。可以先<a>构建带语言风格的画像</a>。",
+        "quick": "当前强度是「快速」，分身对你的事了解不多，之后可随时<a>提高强度</a>。",
         "submit": "创建分身",
         "title": "创建 AI 分身"
       },
@@ -609,8 +649,13 @@ export default interface Resources {
         "empty": "分身每晚整理当天的聊天，记下的事会列在这里。",
         "title": "分身记住的事"
       },
+      "outdated": "分身用的不是「人生画像」页现在显示的画像。",
+      "outdatedNoStyle": "分身用的不是「人生画像」页现在显示的画像。现在显示的画像没有语言风格，更新后分身说话会不太像你。",
+      "outdatedQuick": "分身还没有用上最近一次构建的聊天数据。",
       "settings": {
         "importedAt": "当前画像导入于 {{time}}。",
+        "importedAtQuick": "聊天数据导入于 {{time}}。",
+        "level": "强度：{{level}}",
         "noProfile": "还没有导入画像。",
         "profile": "画像",
         "rules": "给分身的规则",
@@ -619,6 +664,7 @@ export default interface Resources {
         "saved": "已保存",
         "update": "更新画像",
         "updateHint": "更新后，分身从下一条回复起使用画像页当前显示的画像。",
+        "updateHintQuick": "更新后，分身从下一条回复起使用最近一次构建的聊天数据。",
         "updated": "画像已更新"
       },
       "tabs": {

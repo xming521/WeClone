@@ -1263,6 +1263,7 @@ def test_from_scratch_asks_again_and_replaces_answers_but_keeps_peer_relations(t
 def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch, storage, tmp_path):
     from weclone.data.agent import build_cost, chat_snapshot, distill_event, distill_profile, llm_profile_hierarchy
     from weclone.data.agent import profile_pipeline as pipeline
+    from weclone.data.agent.distill_style import run as distill_style
     from weclone.server import profile_summary
 
     codex = {"model": "m", "effort": "low", "batch_size": 1, "timeout": 30, "command": "codex", "sandbox": "read-only"}
@@ -1272,7 +1273,7 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
     monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people, **_: None)
     monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
     wholes = []
-    monkeypatch.setattr(build_cost, "count", lambda chats, args, purpose, whole: wholes.append(whole) or ({}, {}))
+    monkeypatch.setattr(build_cost, "count", lambda chats, args, purpose, whole, level: wholes.append(whole) or ({}, {}))
     monkeypatch.setattr(build_cost, "chats_of_snapshot", lambda people: [])
     monkeypatch.setattr(build_cost, "describe", lambda *args: None)
     for module in (distill_profile, distill_event):
@@ -1286,12 +1287,13 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
         (output / "profile_hierarchy.json").write_text("{}")
 
     monkeypatch.setattr(organize, "main", lambda argv: argvs.update(organize=argv))
+    monkeypatch.setattr(distill_style, "main", lambda argv: None)
     monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
     monkeypatch.setattr(profile_summary, "build_summaries", lambda run: (lambda: "", ""))
 
     def build(run, shown, **kwargs):
         monkeypatch.setattr(pipeline, "shown_run", lambda: shown)
-        pipeline.run(with_style=False, output_dir=tmp_path / run, config_path=settings, confirmed=True, **kwargs)
+        pipeline.run(purpose="assistant", output_dir=tmp_path / run, config_path=settings, confirmed=True, **kwargs)
         organize_argv, hierarchy_argv = argvs["organize"], argvs["hierarchy"]
         previous = organize_argv[organize_argv.index("--previous-run") + 1] if "--previous-run" in organize_argv else None
         return previous, "--from-scratch" in organize_argv, "--from-scratch" in hierarchy_argv, wholes[-1]

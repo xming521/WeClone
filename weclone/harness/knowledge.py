@@ -28,7 +28,14 @@ from pathlib import Path
 from weclone.data.agent import conclusions, visibility
 from weclone.data.agent.chat_snapshot import MANIFEST_NAME
 from weclone.data.agent.contacts import DEFAULT_REGISTRY_PATH
-from weclone.data.agent.profile_pipeline import PROFILE_FILE, PROFILE_FORMAT, RHYTHM_FILE
+from weclone.data.agent.profile_pipeline import (
+    PROFILE_FILE,
+    PROFILE_FORMAT,
+    RHYTHM_FILE,
+    STYLE_DIR,
+    level_of,
+    read_status,
+)
 from weclone.harness.clock import iso, parse
 from weclone.harness.db import HarnessStore, dumps
 from weclone.prompts.memory_organization import SENSITIVITY_LEVELS
@@ -422,7 +429,7 @@ def build_library(run: Path, character_id: str, zone: tzinfo, registry_path: Pat
         "orphan_conclusions": len(
             {row["key"] for row in conclusions.review_candidates()} - {fact["fact_key"] for fact in facts}
         ),
-        "style": bool(db.execute("SELECT COUNT(*) FROM style_traits").fetchone()[0]),
+        "style": bool(db.execute("SELECT COUNT(*) FROM style_runs WHERE path=?", (STYLE_DIR,)).fetchone()[0]),
         "interaction": rhythm is not None,
     }
     meta = {
@@ -460,7 +467,13 @@ def import_run(
     snapshot_id, data, report = build_library(run, character_id, zone, registry_path)
     path = store.snapshots_dir / f"{snapshot_id}.sqlite3"
     secure_storage.write_bytes(path, data)
-    report = {**report, "snapshot_id": snapshot_id, "imported_at": now}
+    report = {
+        **report,
+        "snapshot_id": snapshot_id,
+        "run": run.name,
+        "level": level_of(read_status(run)),
+        "imported_at": now,
+    }
     with store.connect() as db:
         if new_name is not None:
             from weclone.harness.characters import create_character

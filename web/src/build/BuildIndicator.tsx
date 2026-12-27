@@ -19,11 +19,12 @@ export function BuildIndicator() {
       </a>
     );
   }
-  if (status?.state === 'succeeded' && (!status.current || status.run !== seen))
+  const quick = status?.level === 'quick';
+  if (status?.state === 'succeeded' && ((!quick && !status.current) || status.run !== seen))
     return (
       <a className="build-pill build-pill--done" href="#/build" title={t(($) => $.build.indicator.open)}>
         <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
-        {t(($) => $.build.indicator.done)}
+        {quick ? t(($) => $.build.indicator.quickDone) : t(($) => $.build.indicator.done)}
       </a>
     );
   return null;

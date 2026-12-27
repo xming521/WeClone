@@ -4,18 +4,32 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { moment } from '../assistant/accessParts';
 import { toast } from '../feedback/toast';
+import type { RunInfo } from '../settings/SettingsApp';
 import type { Character } from './types';
+
+// Opens the build page on the clone's purpose, where its level is chosen.
+export const BUILD_HREF = '#/build/clone';
 
 // The server's cap on the owner's rules (harness_args.prompt.owner_rules_chars); it says so again when it differs.
 const RULES_CHARS = 400;
 
 /** The clone's name and the owner's rules, and the profile it uses. */
-export function CloneSettings({ character, onChanged }: { character: Character; onChanged: () => Promise<void> }) {
+export function CloneSettings({
+  character,
+  run: shown,
+  onChanged,
+}: {
+  character: Character;
+  run: RunInfo;
+  onChanged: () => Promise<void>;
+}) {
   const { t } = useTranslation();
   const [name, setName] = useState(character.name);
   const [rules, setRules] = useState(character.owner_rules);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Null for a clone given its portrait before there were levels.
+  const level = character.profile_level;
   const changed = name.trim() !== character.name || rules !== character.owner_rules;
 
   async function run(request: () => Promise<unknown>, done: string) {
@@ -88,12 +102,19 @@ export function CloneSettings({ character, onChanged }: { character: Character; 
       <section className="assistant-card" aria-labelledby="clone-profile-title">
         <div className="assistant-card-head">
           <h2 id="clone-profile-title">{t(($) => $.clone.settings.profile)}</h2>
+          {level && (
+            <span className="assistant-state">
+              {t(($) => $.clone.settings.level, { level: t(($) => $.build.levels[level].label) })}
+            </span>
+          )}
         </div>
         <p className="summary-hint">
           {character.profile_imported_at
-            ? t(($) => $.clone.settings.importedAt, { time: moment(character.profile_imported_at) })
+            ? t(($) => (level === 'quick' ? $.clone.settings.importedAtQuick : $.clone.settings.importedAt), {
+                time: moment(character.profile_imported_at),
+              })
             : t(($) => $.clone.settings.noProfile)}{' '}
-          {t(($) => $.clone.settings.updateHint)}
+          {shown.name ? t(($) => $.clone.settings.updateHint) : t(($) => $.clone.settings.updateHintQuick)}
         </p>
         <div className="assistant-actions">
           <button
@@ -108,8 +129,15 @@ export function CloneSettings({ character, onChanged }: { character: Character; 
             }
           >
             <RefreshCw size={14} strokeWidth={1.8} aria-hidden="true" />
-            {t(($) => $.clone.settings.update)}
+            {level === 'quick' && !shown.name
+              ? t(($) => $.build.finished.quick.update)
+              : t(($) => $.clone.settings.update)}
           </button>
+          {level && level !== 'full' && (
+            <a className="wc-btn" href={BUILD_HREF}>
+              {t(($) => $.build.finished.quick.raise)}
+            </a>
+          )}
         </div>
       </section>
     </div>

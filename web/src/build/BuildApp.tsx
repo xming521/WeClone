@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, CircleMinus, LoaderCircle } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api, ApiError, errorCode } from '../api';
+import { CopyField } from '../assistant/accessParts';
 import { replayNightIntro } from '../atlas/nightIntro';
 import i18n from '../i18n';
 import { BrandMark } from '../BrandMark';
@@ -26,12 +27,17 @@ import { useSources } from './useSources';
 import {
   buildStep,
   clock,
+  LEVELS,
+  nextLevel,
   overspent,
   projectBuild,
+  roughTime,
   type BuildCheck,
   type BuildStage,
   type BuildStatus,
   type Estimate,
+  type Estimates,
+  type Level,
   type Problem,
   type Purpose,
   type StageState,
@@ -43,13 +49,16 @@ import '../settings/settings.css';
 import './build.css';
 
 const PURPOSES: Purpose[] = ['assistant', 'clone'];
-// What each build makes, named by the pages that show it: the clone's build adds the speaking style (stage_list in
-// weclone/data/agent/profile_pipeline.py).
-const OUTPUTS = {
-  assistant: ['profile', 'summary'],
-  clone: ['profile', 'summary', 'style'],
-} as const satisfies Record<Purpose, readonly ('profile' | 'summary' | 'style')[]>;
-// The clone's own requirement, shown on its card instead of in the list.
+// What a build of each level makes, most of it named by the page that shows it (stage_list in
+// weclone/data/agent/profile_pipeline.py). A build for assistants makes a portrait and its summary.
+type Output = 'typing' | 'profile' | 'summary' | 'style';
+const ASSISTANT_OUTPUTS: readonly Output[] = ['profile', 'summary'];
+const CLONE_OUTPUTS: Record<Level, readonly Output[]> = {
+  quick: ['typing'],
+  standard: ['profile', 'summary', 'typing'],
+  full: ['profile', 'summary', 'style'],
+};
+// What only the full level of a clone needs, shown under the levels with what installs it instead of in the list.
 const STYLE_PROBLEM = 'style_deps_missing';
 // No chats uploaded yet, which the reminder under the start button says.
 const CHATS_PROBLEM = 'chats_missing';
@@ -102,6 +111,13 @@ function stageSpend(stage: BuildStage): string | null {
     usage.cost !== null ? amountText(usage.cost) : null,
   ].filter(Boolean);
   return parts.join(' · ') || null;
+}
+
+/** What a build is for, with its level when that is the owner's choice. */
+function buildLabel({ purpose, level }: BuildStatus): string {
+  const label = i18n.t(($) => $.build.purposes[purpose].label);
+  if (purpose !== 'clone' || !level) return label;
+  return [label, i18n.t(($) => $.build.levels[level].label)].join(i18n.t(($) => $.settings.run.separator));
 }
 
 function StageList({ status }: { status: BuildStatus }) {
@@ -162,19 +178,19 @@ function Step({
   );
 }
 
-/** One purpose as a card to pick: its picture, what it is for and the pages the build fills. */
+/** One purpose as a card to pick: its picture, what it is for and what the build makes. */
 function PurposeCard({
   purpose,
+  outputs,
   checked,
   disabled,
   onPick,
-  children,
 }: {
   purpose: Purpose;
+  outputs: readonly Output[];
   checked: boolean;
   disabled: boolean;
   onPick: () => void;
-  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -188,13 +204,73 @@ function PurposeCard({
         </span>
         <span className="build-purpose__hint">{t(($) => $.build.purposes[purpose].hint)}</span>
         <span className="build-purpose__outputs">
-          {OUTPUTS[purpose].map((page) => (
-            <span key={page} data-extra={!(OUTPUTS.assistant as readonly string[]).includes(page) || undefined}>
-              {t(($) => $.modes[page])}
+          {outputs.map((output) => (
+            <span key={output} data-extra={!ASSISTANT_OUTPUTS.includes(output) || undefined}>
+              {output === 'typing' ? t(($) => $.build.levels.typing) : t(($) => $.modes[output])}
             </span>
           ))}
         </span>
-        {children}
+      </span>
+    </label>
+  );
+}
+
+/** How long a build of a level takes: by its estimate once a trial has timed it, else by its number of requests, or
+ * with no estimate as for someone with many chats. */
+function levelTime(level: Level, estimate: Estimate | undefined, unsaved: boolean): string {
+  const timed = !unsaved && estimate?.probe && estimate.seconds;
+  return [
+    timed
+      ? i18n.t(($) => $.build.cost.about, { amount: timeText(timed.low, timed.high) })
+      : i18n.t(($) => $.build.levels.times[level === 'quick' ? 'minute' : roughTime(level, estimate)]),
+    estimate && i18n.t(($) => $.build.requests, { count: estimate.requests }),
+  ]
+    .filter(Boolean)
+    .join(i18n.t(($) => $.settings.run.separator));
+}
+
+/** One level of a clone as a card to pick: how strong it is, what it gives the clone and how long it takes. */
+function LevelCard({
+  level,
+  time,
+  checked,
+  covered,
+  disabled,
+  onPick,
+}: {
+  level: Level;
+  time: string;
+  checked: boolean;
+  /** The portrait shown has all of it already. */
+  covered: boolean;
+  disabled: boolean;
+  onPick: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <label className="build-purpose build-level" data-covered={covered || undefined}>
+      <input
+        type="radio"
+        name="level"
+        className="wc-sr"
+        checked={checked}
+        disabled={disabled || covered}
+        onChange={onPick}
+      />
+      <span className="build-purpose__body">
+        <span className="build-purpose__head">
+          <span className="build-purpose__name build-level__name">
+            <span className="build-level__bars" aria-hidden="true">
+              {LEVELS.map((item) => (
+                <i key={item} data-on={LEVELS.indexOf(item) <= LEVELS.indexOf(level) || undefined} />
+              ))}
+            </span>
+            {t(($) => $.build.levels[level].label)}
+          </span>
+          <span className="build-purpose__check" aria-hidden="true" />
+        </span>
+        <span className="build-purpose__hint">{t(($) => $.build.levels[level].hint)}</span>
+        <span className="build-level__time">{covered ? t(($) => $.build.levels.covered) : time}</span>
       </span>
     </label>
   );
@@ -203,13 +279,23 @@ function PurposeCard({
 function Prepare({ last }: { last: BuildStatus | null }) {
   const { t } = useTranslation();
   const purposeId = useId();
+  const levelId = useId();
   const chatsId = useId();
   const confirmId = useId();
   const needsId = useId();
   const reorganizeId = useId();
   // With a portrait open, a build updates it from every source, and may group its domains anew.
-  const profiled = Boolean(useRun()?.name);
-  const [purpose, setPurpose] = useState<Purpose>(last?.purpose ?? 'assistant');
+  const run = useRun();
+  const profiled = Boolean(run?.name);
+  // The clone's page links to its own purpose.
+  const [purpose, setPurpose] = useState<Purpose>(() =>
+    window.location.hash.startsWith('#/build/clone') ? 'clone' : (last?.purpose ?? 'assistant'),
+  );
+  // Until the owner picks one: the level that adds to what a clone would be given now.
+  const [pickedLevel, setLevel] = useState<Level | null>(null);
+  const cloneLevel = pickedLevel ?? nextLevel(run?.clone?.level);
+  const level = purpose === 'clone' ? cloneLevel : 'full';
+  const quick = level === 'quick';
   const [reorganize, setReorganize] = useState(false);
   // Runs the check and reads the sources again.
   const [round, setRound] = useState(0);
@@ -221,8 +307,10 @@ function Prepare({ last }: { last: BuildStatus | null }) {
   const [pendingBackend, setPendingBackend] = useState<Provider | null>(null);
   const saveBackend = useRef<() => Promise<boolean>>(null);
   const [error, setError] = useState('');
-  // The estimate of what the build sends and costs, for the saved settings, and the trial that makes it more exact.
-  const [estimate, setEstimate] = useState<Estimate | null>(null);
+  // The estimates of what a build of each level sends and costs, for the saved settings, and the trial that makes
+  // them more exact.
+  const [estimates, setEstimates] = useState<Estimates | null>(null);
+  const estimate = estimates?.[level] ?? null;
   const [estimating, setEstimating] = useState(false);
   const [estimateError, setEstimateError] = useState('');
   const [estimateRound, setEstimateRound] = useState(0);
@@ -259,18 +347,18 @@ function Prepare({ last }: { last: BuildStatus | null }) {
 
   // The estimate waits for a check that found nothing, and is made again after each check and after a retry, which is
   // also what changing the purpose or saving the model settings leads to.
-  const estimable = Boolean(check) && !check?.problems.length && !checking;
+  const estimable = Boolean(check) && !check?.problems.some(({ code }) => code !== STYLE_PROBLEM) && !checking;
   useEffect(() => {
-    setEstimate(null);
+    setEstimates(null);
     setEstimateError('');
     if (!estimable) return;
     let stale = false;
     const asked = Date.now();
     setEstimating(true);
     api
-      .get<Estimate>(`build/estimate?${new URLSearchParams({ purpose, reorganize: String(reorganize) })}`)
+      .get<Estimates>(`build/estimate?${new URLSearchParams({ purpose, reorganize: String(reorganize) })}`)
       .then((result) => {
-        if (!stale && asked >= probedAt.current) setEstimate(result);
+        if (!stale && asked >= probedAt.current) setEstimates(result);
       })
       .catch((reason: Error) => {
         if (!stale) setEstimateError(reason.message);
@@ -290,10 +378,10 @@ function Prepare({ last }: { last: BuildStatus | null }) {
     setProbeError(null);
     try {
       if (pendingBackend && !(await saveBackend.current?.())) return;
-      const result = await api.post<Estimate>('build/probe', { purpose, reorganize });
+      const result = await api.post<Estimates>('build/probe', { purpose, level, reorganize });
       probedAt.current = Date.now();
       setEstimateError('');
-      setEstimate(result);
+      setEstimates(result);
     } catch (reason) {
       const detail = reason instanceof ApiError ? reason.data.reason : null;
       setProbeError({
@@ -316,11 +404,13 @@ function Prepare({ last }: { last: BuildStatus | null }) {
       // does not price the new ones, which then wait for their own.
       if (pendingBackend) {
         if (!(await saveBackend.current?.())) return;
-        const query = new URLSearchParams({ purpose, reorganize: String(reorganize) });
-        const fresh = await api.get<Estimate>(`build/estimate?${query}`);
-        if (trialNeeded(fresh, false)) return;
+        if (!quick) {
+          const query = new URLSearchParams({ purpose, reorganize: String(reorganize) });
+          const fresh = await api.get<Estimates>(`build/estimate?${query}`);
+          if (trialNeeded(fresh[level] ?? null, false)) return;
+        }
       }
-      const body = { purpose, consent, reorganize };
+      const body = { purpose, level, consent, reorganize };
       useBuildStore.setState({ status: await api.post<BuildStatus>('build', body) });
       void useBuildStore.getState().refresh();
     } catch (reason) {
@@ -335,21 +425,24 @@ function Prepare({ last }: { last: BuildStatus | null }) {
 
   // What the check found about the saved model service is out of date while the form has changes, which starting
   // saves and checks again.
-  const problems = (check?.problems ?? []).filter((problem) => !(pendingBackend && problem.backend));
+  const problems = (check?.problems ?? []).filter(
+    (problem) => !(pendingBackend && problem.backend) && !(problem.code === STYLE_PROBLEM && level !== 'full'),
+  );
   const listed = problems.filter((problem) => problem.code !== STYLE_PROBLEM && problem.code !== CHATS_PROBLEM);
   const styleProblems = problems.filter((problem) => problem.code === STYLE_PROBLEM);
   const backend = check?.backend;
   const chats = check?.chats;
   const ready = Boolean(check) && !problems.length && !checking;
-  // A build starts once a trial has priced it, unless it has nothing to try or the estimate could not be made.
+  // A build starts once a trial has priced it, unless it has nothing to try or the estimate could not be made. A quick
+  // one costs nothing.
   const trialMissing = trialNeeded(estimate, Boolean(pendingBackend));
-  const startable = ready && consent && !trialMissing && Boolean(estimate || estimateError);
+  const startable = ready && consent && !trialMissing && Boolean(quick || estimate || estimateError);
   // What starting waits for, said under the button; the check and the estimate in progress say so themselves.
   const needs = [
     ...(!checking && problems.some((problem) => problem.code === CHATS_PROBLEM)
       ? [t(($) => $.build.prepare.needs.chats)]
       : []),
-    ...(listed.length && !checking ? [t(($) => $.build.prepare.needs.problems)] : []),
+    ...((listed.length || styleProblems.length) && !checking ? [t(($) => $.build.prepare.needs.problems)] : []),
     ...(trialMissing && !probing
       ? [
           (pendingBackend ?? estimate?.backend) === 'codex_exec'
@@ -362,7 +455,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
 
   return (
     <form className="build-form" onSubmit={(event) => void start(event)}>
-      {last?.state === 'succeeded' && last.current && (
+      {last?.state === 'succeeded' && last.current && last.level !== 'quick' && (
         <p className="summary-hint build-last">
           {t(($) => $.build.prepare.last, {
             time: new Date(last.finished_at ?? last.started_at).toLocaleString(i18n.language, {
@@ -385,19 +478,47 @@ function Prepare({ last }: { last: BuildStatus | null }) {
             <PurposeCard
               key={item}
               purpose={item}
+              outputs={item === 'clone' ? CLONE_OUTPUTS[cloneLevel] : ASSISTANT_OUTPUTS}
               checked={purpose === item}
               disabled={busy || probing}
               onPick={() => setPurpose(item)}
-            >
-              {item === purpose &&
-                styleProblems.map((problem) => (
-                  <span key={problem.code} className="build-purpose__problem" role="alert">
-                    <ProblemText problem={problem} />
-                  </span>
-                ))}
-            </PurposeCard>
+            />
           ))}
         </div>
+        {purpose === 'clone' && (
+          <div className="build-levels-block">
+            <div className="build-levels__head">
+              <h3 id={levelId}>{t(($) => $.build.levels.label)}</h3>
+              <span className="build-step__aside">{t(($) => $.build.levels.hint)}</span>
+            </div>
+            <div className="build-levels" role="radiogroup" aria-labelledby={levelId}>
+              {LEVELS.map((item) => (
+                <LevelCard
+                  key={item}
+                  level={item}
+                  time={levelTime(item, estimates?.[item], Boolean(pendingBackend))}
+                  checked={level === item}
+                  covered={Boolean(run?.level) && LEVELS.indexOf(item) < LEVELS.indexOf(run!.level!)}
+                  disabled={busy || probing}
+                  onPick={() => setLevel(item)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        {styleProblems.map((problem) => (
+          <div key={problem.code} className="build-problems" role="alert">
+            <p>
+              <ProblemText problem={problem} />
+            </p>
+            {Array.isArray(problem.params.commands) && (
+              <CopyField label={t(($) => $.build.prepare.commands)} text={problem.params.commands.join('\n')} />
+            )}
+            <button className="wc-btn wc-btn--sm" type="button" disabled={checking} onClick={recheck}>
+              {t(($) => $.build.prepare.recheck)}
+            </button>
+          </div>
+        ))}
       </Step>
 
       <Step
@@ -499,7 +620,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
             </div>
           )}
 
-          {estimable && (
+          {estimable && !quick && (
             <EstimateRow
               estimate={estimate}
               unsaved={pendingBackend}
@@ -635,7 +756,7 @@ function Running({ status }: { status: BuildStatus }) {
   return (
     <section className="assistant-card build-card">
       <div className="assistant-card-head">
-        <h2>{t(($) => $.build.purposes[status.purpose].label)}</h2>
+        <h2>{buildLabel(status)}</h2>
         <span className="assistant-state on">{t(($) => $.build.running.state)}</span>
       </div>
       <Now status={status} />
@@ -678,6 +799,8 @@ function useClones(): Character[] | undefined {
 function Celebration({ status }: { status: BuildStatus }) {
   const { t } = useTranslation();
   const forClone = status.purpose === 'clone';
+  // A quick build has no portrait to open: the clone is all there is to go on to.
+  const quick = status.level === 'quick';
   const clones = useClones();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -688,13 +811,13 @@ function Celebration({ status }: { status: BuildStatus }) {
   const failed = status.stages.reduce((sum, stage) => sum + (stage.failed ?? 0), 0);
   const see = () => useBuildStore.getState().see(status.run);
 
-  /** Opens the new portrait, and the page at `hash` once `then` is done. */
+  /** Opens the new portrait, if there is one, and the page at `hash` once `then` is done. */
   async function open(hash: string, then?: () => Promise<void>) {
     setBusy(true);
     setError('');
     try {
       // The server opens a build on finishing, but another version may have been opened since.
-      if (!status.current) {
+      if (!quick && !status.current) {
         await api.put('run', { name: status.run });
         useProfileStore.getState().resetSession();
         await useBuildStore.getState().refresh();
@@ -702,7 +825,7 @@ function Celebration({ status }: { status: BuildStatus }) {
       await then?.();
       see();
       // The new portrait opens as on a first visit, with the night intro.
-      replayNightIntro();
+      if (!quick) replayNightIntro();
       window.location.hash = hash;
     } catch (reason) {
       setError((reason as Error).message);
@@ -728,8 +851,10 @@ function Celebration({ status }: { status: BuildStatus }) {
       >
         <Party key={round} />
       </button>
-      <span className="assistant-state on">{t(($) => $.build.purposes[status.purpose].label)}</span>
-      <h2 className="build-done__title">{t(($) => $.build.finished.succeeded.title)}</h2>
+      <span className="assistant-state on">{buildLabel(status)}</span>
+      <h2 className="build-done__title">
+        {quick ? t(($) => $.build.finished.quick.title) : t(($) => $.build.finished.succeeded.title)}
+      </h2>
       <p className="build-done__facts">
         {status.chats != null && <span>{t(($) => $.build.finished.succeeded.read, { count: status.chats })}</span>}
         <span>{t(($) => $.build.finished.succeeded.took, { time: took })}</span>
@@ -737,10 +862,14 @@ function Celebration({ status }: { status: BuildStatus }) {
       </p>
       {failed > 0 && <p className="summary-hint">{t(($) => $.build.finished.succeeded.failed, { count: failed })}</p>}
       <p className="summary-hint">
-        <Trans
-          i18nKey={status.current ? ($) => $.build.finished.succeeded.opened : ($) => $.build.finished.succeeded.hint}
-          components={{ a: <a className="wc-link" href="#/settings" /> }}
-        />
+        {quick ? (
+          t(($) => $.build.finished.quick.hint)
+        ) : (
+          <Trans
+            i18nKey={status.current ? ($) => $.build.finished.succeeded.opened : ($) => $.build.finished.succeeded.hint}
+            components={{ a: <a className="wc-link" href="#/settings" /> }}
+          />
+        )}
       </p>
       {error && (
         <div className="summary-error" role="alert">
@@ -752,17 +881,19 @@ function Celebration({ status }: { status: BuildStatus }) {
       )}
       <div className="build-actions build-done__actions">
         <button className="wc-btn wc-btn--lg" type="button" onClick={see}>
-          {t(($) => $.build.finished.another)}
+          {quick ? t(($) => $.build.finished.quick.raise) : t(($) => $.build.finished.another)}
         </button>
-        <button
-          className={`wc-btn wc-btn--lg ${forClone ? '' : 'wc-btn--primary'}`}
-          type="button"
-          disabled={busy}
-          onClick={() => void open('#/')}
-        >
-          {status.current ? t(($) => $.build.finished.succeeded.view) : t(($) => $.build.finished.open)}
-          {!forClone && <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />}
-        </button>
+        {!quick && (
+          <button
+            className={`wc-btn wc-btn--lg ${forClone ? '' : 'wc-btn--primary'}`}
+            type="button"
+            disabled={busy}
+            onClick={() => void open('#/')}
+          >
+            {status.current ? t(($) => $.build.finished.succeeded.view) : t(($) => $.build.finished.open)}
+            {!forClone && <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />}
+          </button>
+        )}
         {forClone && clones && (
           <button
             className="wc-btn wc-btn--primary wc-btn--lg"
@@ -770,7 +901,11 @@ function Celebration({ status }: { status: BuildStatus }) {
             disabled={busy}
             onClick={() => void open('#/clone', updateClones)}
           >
-            {clones.length ? t(($) => $.build.finished.succeeded.updateClone) : t(($) => $.clone.create.title)}
+            {!clones.length
+              ? t(($) => $.clone.create.title)
+              : quick
+                ? t(($) => $.build.finished.quick.update)
+                : t(($) => $.build.finished.succeeded.updateClone)}
             <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
@@ -802,7 +937,7 @@ function Finished({ status, onAgain }: { status: BuildStatus; onAgain: () => voi
     <section className="assistant-card build-card">
       <div className="assistant-card-head">
         <h2>{t(($) => $.build.finished[state].title)}</h2>
-        <span className="assistant-state">{t(($) => $.build.purposes[status.purpose].label)}</span>
+        <span className="assistant-state">{buildLabel(status)}</span>
       </div>
       <p className="summary-hint">{t(($) => $.build.finished[state].hint)}</p>
       {spent && (

@@ -185,8 +185,9 @@ def create_router(harness: Harness) -> APIRouter:
         raise ApiError(404, "contact_not_found", "画像里没有这个联系人")
 
     def import_profile(request: Request, character_id: str, new_name: str | None = None) -> dict:
-        """Gives the clone the profile the web shows, a new clone when `new_name` is given."""
-        run = request.app.state.runs.run_dir()
+        """Gives the clone the profile the web shows, or a quick build while there is none; a new clone when
+        `new_name` is given."""
+        run = request.app.state.runs.clone_run()
         if run is None:
             raise ApiError(404, "profile_missing", "画像数据尚未生成，请先完成抽取和整理")
         try:
@@ -198,17 +199,26 @@ def create_router(harness: Harness) -> APIRouter:
 
     @router.get("/characters")
     def list_characters():
-        """The clones, each with when the profile it uses was imported."""
+        """The clones, each with the profile it uses: its version and level, when it was imported, and whether it has
+        the speaking style, more than the typing habits."""
         with harness.store.connect(write=False) as db:
-            imported = {
-                row["character_id"]: json.loads(row["report"]).get("imported_at")
+            reports = {
+                row["character_id"]: json.loads(row["report"])
                 for row in db.execute(
                     "SELECT character_id, report FROM knowledge_snapshots WHERE status='active'"
                 )
             }
-            return [
-                {**c, "profile_imported_at": imported.get(c["id"])} for c in characters.list_characters(db)
-            ]
+            found = [(c, reports.get(c["id"], {})) for c in characters.list_characters(db)]
+        return [
+            {
+                **character,
+                "profile_imported_at": report.get("imported_at"),
+                "profile_run": report.get("run"),
+                "profile_level": report.get("level"),
+                "profile_style": bool(report.get("style")),
+            }
+            for character, report in found
+        ]
 
     @router.post("/characters")
     def create_character(body: NewCharacter, request: Request):

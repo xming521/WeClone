@@ -19,6 +19,7 @@ import sqlite3
 import unicodedata
 from pathlib import Path
 
+from weclone.data.agent.profile_pipeline import STYLE_DIR, TYPING_DIR
 from weclone.harness import frequency
 from weclone.harness.knowledge import Library
 from weclone.prompts import harness as text
@@ -26,7 +27,6 @@ from weclone.utils import secure_storage
 from weclone.utils.config_models import HarnessPromptArgs
 
 CATALOG = Path(__file__).resolve().parents[1] / "data" / "agent" / "distill_style" / "traits.json"
-STYLE_DIR = "style"
 # As on the style page: a few short forms, nothing spanning lines, and for its traits no lone punctuation mark or
 # symbol. The extra items are marks and emoji, whose forms are such characters.
 FORMS = 4
@@ -57,19 +57,21 @@ def forms_of(item: dict, path: str, *, marks: bool) -> list[str]:
 
 
 def import_style(db: sqlite3.Connection, run: Path, inputs: dict, keys_by_id: dict[str, str]) -> None:
-    """Copies what the prompt needs of the run's style extraction into the library, when the run has one."""
+    """Copies what the prompt needs of the run's style extraction into the library, when the run has one: the whole
+    speaking style, or else the typing habits."""
     from weclone.server import style_view
 
-    style = Path(run) / STYLE_DIR
-    if not style_view.complete(style):
+    name = next((n for n in (STYLE_DIR, TYPING_DIR) if style_view.complete(Path(run) / n)), None)
+    if name is None:
         return
+    style = Path(run) / name
     view = style_view.build_view(style)
     manifest = secure_storage.read_json(style / "manifest.json")
     corpora = (
         manifest.get("grouping", {}).get("corpora", {}) if manifest.get("grouping", {}).get("enabled") else {}
     )
-    for name in ["manifest.json", "person/metrics.json", *(f"{g}/metrics.json" for g in sorted(corpora))]:
-        inputs[f"{STYLE_DIR}/{name}"] = hashlib.sha256(secure_storage.read_bytes(style / name)).hexdigest()
+    for file in ["manifest.json", "person/metrics.json", *(f"{g}/metrics.json" for g in sorted(corpora))]:
+        inputs[f"{name}/{file}"] = hashlib.sha256(secure_storage.read_bytes(style / file)).hexdigest()
 
     traits = []
     for spec in specs():
@@ -107,7 +109,7 @@ def import_style(db: sqlite3.Connection, run: Path, inputs: dict, keys_by_id: di
     )
     db.execute(
         "INSERT INTO style_runs VALUES (?, ?, ?)",
-        (STYLE_DIR, inputs[f"{STYLE_DIR}/manifest.json"], json.dumps(groups, sort_keys=True)),
+        (name, inputs[f"{name}/manifest.json"], json.dumps(groups, sort_keys=True)),
     )
 
 

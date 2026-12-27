@@ -6,7 +6,7 @@ The AI clone replies using a large model, your life portrait and your speaking s
 
 ## Start and create
 
-Build your portrait first as described in [Life portrait and assistants](profile.md). Choose **AI clone** as the purpose so your speaking style is extracted too (install the [speaking style dependencies](installation.md#speaking-style-dependencies) first). A portrait built for **Personal assistant** still works for creating a clone, though without speaking style.
+Start with a build as described in [Life portrait and assistants](profile.md). Choose **AI clone** as the purpose, then a level: **Quick** is ready to chat in about a minute but knows little about your life, **Standard** builds a portrait from part of your chats, and **Full** reads every chat and extracts your speaking style too (install the [speaking style dependencies](installation.md#speaking-style-dependencies) first; the web page lists the install commands you still need). You can go up a level at any time without asking the model again for the parts already processed. A portrait built for **Personal assistant** also works for creating a clone, though without speaking style.
 
 Start the server from the project root:
 
@@ -16,7 +16,7 @@ weclone-cli server
 
 Open http://127.0.0.1:5175 in your browser and go to the AI clone page (`#/clone`). Keep the server running so your clone can reply; you don't need to stay signed in to the web UI. Your clone stops when you close the terminal or the computer sleeps, and catches up on unanswered messages once it is back. On Linux and macOS, start it with `nohup weclone-cli server > weclone.log 2>&1 &` to keep it running after you close the terminal. In encrypted mode, creating a clone saves the data key on this computer (see [Security](security.md#keys-and-tokens)).
 
-On your first visit, enter a **Name** (who your clone chats as, usually your name or nickname) and click **Create clone**. This imports the portrait shown on the Portrait page. After you update or switch portraits, open the **Settings** tab and click **Update portrait** so your clone switches to the new one from its next reply. When a build with the **AI clone** purpose finishes, you can also click **Create your AI clone** or **Update your clone's portrait** right there. On the command line, run `weclone-cli import-profile`.
+On your first visit, enter a **Name** (who your clone chats as, usually your name or nickname) and click **Create clone**. This imports the portrait shown on the Portrait page, or the latest **Quick** build while you have no portrait. After you update or switch portraits, a notice appears at the top of the AI clone page. Click **Update your clone's portrait** so your clone switches to the new one from its next reply. When a build with the **AI clone** purpose finishes, you can also click **Create your AI clone** or **Update your clone's portrait** right there. On the command line, run `weclone-cli import-profile`.
 
 ## Reply model
 

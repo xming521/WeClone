@@ -220,14 +220,106 @@
   color: var(--clone-ink);
 }
 
-.build-purpose__problem {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--danger-tint);
-  color: var(--danger);
+/* How much a clone's build reads, under the purposes: three smaller cards of the same kind, with no picture. */
+.build-levels-block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.build-step > .build-purposes + .build-levels-block {
+  margin-top: var(--space-5);
+}
+
+.build-levels__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.build-levels__head h3 {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+.build-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 650px) {
+  .build-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.build-level .build-purpose__body {
+  flex: 1;
+  grid-template-rows: auto 1fr auto;
+  padding: var(--space-4);
+}
+
+.build-level__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Bars rising like a phone's signal, as many filled as the level is strong. */
+.build-level__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 16px;
+}
+
+.build-level__bars i {
+  width: 4px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--line-2);
+}
+
+.build-level__bars i:nth-child(2) {
+  height: 11px;
+}
+
+.build-level__bars i:nth-child(3) {
+  height: 16px;
+}
+
+.build-level__bars i[data-on] {
+  background: var(--you);
+}
+
+.build-level .build-purpose__hint {
   font: var(--text-caption);
-  overflow-wrap: anywhere;
+}
+
+.build-level__time {
+  color: var(--ink-1);
+  font: var(--text-caption);
+  font-weight: 500;
+}
+
+.build-level[data-covered] {
+  background: var(--sunken);
+  box-shadow: none;
+}
+
+.build-level[data-covered] :is(.build-purpose__name, .build-purpose__hint, .build-level__time) {
+  color: var(--ink-3);
+}
+
+.build-level[data-covered] .build-level__bars i[data-on] {
+  background: var(--line-3);
+}
+
+.build-level[data-covered] .build-purpose__check {
+  visibility: hidden;
 }
 
 /* A purpose's picture, on the map's ground: paper, soft washes and a dot grid. Colours are the tokens, so it
@@ -995,6 +1087,10 @@
 .build-problems p {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
+}
+
+.build-problems > .wc-btn {
+  margin-top: var(--space-3);
 }
 
 .build-start {

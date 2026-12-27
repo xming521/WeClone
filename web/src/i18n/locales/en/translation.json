@@ -789,8 +789,10 @@
       "name": "Name",
       "nameHint": "Who your clone chats as: usually your name or the nickname you go by.",
       "submit": "Create clone",
-      "busy": "Importing your portrait…",
-      "noProfile": "Your clone needs your portrait. <a>Build your portrait</a> first."
+      "busy": "Creating your clone…",
+      "noProfile": "Your clone works from your chats. <a>Build your AI clone</a> first. The quickest level is ready to chat in about a minute.",
+      "noStyle": "This portrait has no speaking style, so your clone won't sound much like you. You can <a>build one with it</a> first.",
+      "quick": "This is the Quick level, so your clone knows little about your life. You can <a>go up a level</a> any time later."
     },
     "tabs": {
       "drafts": "To do",
@@ -931,8 +933,14 @@
       "noProfile": "No portrait imported yet.",
       "updateHint": "From its next reply, your clone uses the portrait the Portrait page shows now.",
       "update": "Update portrait",
-      "updated": "Portrait updated"
-    }
+      "updated": "Portrait updated",
+      "level": "Level: {{level}}",
+      "importedAtQuick": "Chats imported {{time}}.",
+      "updateHintQuick": "From its next reply, your clone uses the chats from the latest build."
+    },
+    "outdated": "Your clone isn't using the portrait shown on the Portrait page now.",
+    "outdatedNoStyle": "Your clone isn't using the portrait shown on the Portrait page now. That one has no speaking style, so after updating your clone won't sound much like you.",
+    "outdatedQuick": "Your clone isn't using the chats from the latest build yet."
   },
   "toast": {
     "undo": "Undo",
@@ -1108,7 +1116,8 @@
     "indicator": {
       "running": "Building {{step}}/{{steps}}",
       "done": "New portrait ready",
-      "open": "Open the build page"
+      "open": "Open the build page",
+      "quickDone": "Your clone is ready to chat"
     },
     "stages": {
       "snapshot": "Prepare chats",
@@ -1117,7 +1126,8 @@
       "organize": "Sort into domains and merge repeats",
       "hierarchy": "Build the portrait hierarchy",
       "summaries": "Write the portrait summary",
-      "style": "Extract speaking style"
+      "style": "Extract speaking style",
+      "typing": "Count typing habits"
     },
     "stageStates": {
       "pending": "waiting",
@@ -1213,7 +1223,8 @@
         "trial": "run the cost trial",
         "trialCodex": "run the usage trial",
         "consent": "tick the confirmation"
-      }
+      },
+      "commands": "Install commands"
     },
     "upload": {
       "sourceLabel": "Where your chats come from",
@@ -1322,6 +1333,11 @@
         "look": ["Learning how you talk"],
         "any": ["Picking up your catchphrases"],
         "type": ["Your clone is practising typing like you"]
+      },
+      "typing": {
+        "look": ["Checking whether you use full stops"],
+        "sort": ["Counting how many messages you split a thought into"],
+        "type": ["Noting where you break your lines"]
       }
     },
     "finished": {
@@ -1364,7 +1380,13 @@
       "log": "Log file:\n{{log}}",
       "another": "Build another",
       "open": "Open the new portrait",
-      "again": "Build again"
+      "again": "Build again",
+      "quick": {
+        "title": "Your AI clone is ready to chat",
+        "hint": "It replies from your chats and typing habits for now. At a higher level it knows more of your life and preferences.",
+        "update": "Update your clone",
+        "raise": "Go up a level"
+      }
     },
     "problems": {
       "config_invalid": "The settings file has a problem. Fix it as the error details say, then check again",
@@ -1372,8 +1394,32 @@
       "api_config_missing": "The API's base URL, key or model is missing. Fill them in above and save",
       "codex_missing": "Codex CLI isn't on this computer. Install it first, or use the API",
       "codex_logged_out": "Codex CLI isn't signed in. Sign in from a terminal, then check again",
-      "style_deps_missing": "A clone needs the speaking style components installed first. See the <a>docs</a> for how",
+      "style_deps_missing": "The Full level needs the speaking style components installed first. In a terminal, go to the WeClone folder, activate its virtual environment and run the commands below. See the <a>docs</a> for more",
       "build_running": "A build is already running"
+    },
+    "levels": {
+      "label": "Choose a level",
+      "hint": "You can go up a level any time, and what's already processed isn't redone",
+      "covered": "Already in your portrait",
+      "typing": "Typing habits",
+      "quick": {
+        "label": "Quick",
+        "hint": "Replies from your chats and typing habits, without knowing much about your life"
+      },
+      "standard": {
+        "label": "Standard",
+        "hint": "Adds a portrait from the chats that say the most about you, enough for the main facts"
+      },
+      "full": {
+        "label": "Full",
+        "hint": "Reads every chat and learns your way of talking"
+      },
+      "times": {
+        "minute": "About 1 min",
+        "minutes": "A few minutes",
+        "tens": "Tens of minutes",
+        "hours": "Hours or longer"
+      }
     }
   },
   "docs": {

@@ -457,7 +457,7 @@ class ReviewStore:
                 else None
             ),
             "reviewed_at": self.reviewed_at(),
-            "style": style_view.complete(self.run / "style"),
+            "style": style_view.complete(self.run / pipeline.STYLE_DIR),
         }
 
     def intro(self):
@@ -579,6 +579,10 @@ class Runs:
         pair = self.pair
         return pair[0].run if pair else None
 
+    def clone_run(self) -> Path | None:
+        """The run a clone is given now: the one shown, or a quick build while there is no profile."""
+        return self.run_dir() or pipeline.quick_run()
+
     def switch(self, run: Path):
         if not pipeline.run_complete(run):
             raise ApiError(409, "run_incomplete", "这个版本没有生成完整的画像")
@@ -648,7 +652,15 @@ def create_app(
             info = runs.store().run_info()
         except FileNotFoundError:
             info = {"name": None, "path": None, "generated_at": None, "reviewed_at": None, "style": False}
-        return {**info, "version": weclone_version()}
+        shown, clone = runs.run_dir(), runs.clone_run()
+        return {
+            **info,
+            "level": pipeline.level_of(pipeline.read_status(shown)) if shown else None,
+            "clone": {"run": clone.name, "level": pipeline.level_of(pipeline.read_status(clone))}
+            if clone
+            else None,
+            "version": weclone_version(),
+        }
 
     @app.get("/api/profile/intro")
     def intro():
@@ -703,7 +715,7 @@ def create_app(
     def style():
         # The style of the run the profile comes from. Read per request: the files are read with the session key,
         # and a style stage that finishes after the server started shows up without a restart.
-        run = runs.store().run / "style"
+        run = runs.store().run / pipeline.STYLE_DIR
         if not style_view.complete(run):
             raise ApiError(
                 404, "style_missing", "这个版本没有抽取语言风格，要用 AI 分身，请在构建画像时选择 AI 分身"

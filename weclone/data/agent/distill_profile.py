@@ -405,8 +405,10 @@ def plan_file(
     limit_records: int | None,
     max_samples_per_window: int,
     max_content_chars: int,
+    sessions: set[str] | None = None,
 ) -> ChatFile | None:
-    """A chat file with its cached answers filled in, or None when it has no chat records."""
+    """A chat file with its cached answers filled in, or None when it has no chat records to read, of `sessions`
+    alone when given."""
     field = TASK_OUTPUTS[task][1]
     source_data = load_json(source_path)
     all_items = chat_items(source_data)
@@ -415,6 +417,10 @@ def plan_file(
     if not items:
         logger.warning(f"Skip {source_path}: no chat records found")
         return None
+    if sessions is not None:
+        items = [item for item in items if item.get("id") in sessions]
+        if not items:
+            return None
     plan = plan_samples(
         items,
         current_state_since,
@@ -614,9 +620,11 @@ def run_task(
     confirmed: bool = False,
     dry_run: bool = False,
     on_progress: Callable[[int, int, int], None] | None = None,
+    sessions: set[str] | None = None,
 ) -> FileStats:
-    """on_progress is told how many of the requests are done, of how many, and how many of them failed, before the
-    first and after each. Raises when every request failed; some failing leave their samples out."""
+    """Reads every session, or those of `sessions` alone. on_progress is told how many of the requests are done, of
+    how many, and how many of them failed, before the first and after each. Raises when every request failed; some
+    failing leave their samples out."""
     args = default_args()
     args.input_dir, args.output_dir = input_dir, output_dir
     if config_path is not None:
@@ -671,6 +679,7 @@ def run_task(
             limit_records=args.limit_records,
             max_samples_per_window=args.max_samples_per_window,
             max_content_chars=args.max_content_chars,
+            sessions=sessions,
         )
         if chat is not None:
             chats.append(chat)
@@ -749,6 +758,7 @@ def main(
     confirmed: bool = False,
     dry_run: bool = False,
     on_progress: Callable[[int, int, int], None] | None = None,
+    sessions: set[str] | None = None,
 ) -> FileStats:
     return run_task(
         TASK,
@@ -758,4 +768,5 @@ def main(
         confirmed=confirmed,
         dry_run=dry_run,
         on_progress=on_progress,
+        sessions=sessions,
     )

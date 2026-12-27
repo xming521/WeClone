@@ -12,6 +12,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
+from weclone.data.agent.build_levels import LEVELS
 from weclone.utils.config import load_config
 from weclone.utils.config_models import CliArgs
 from weclone.utils.log import capture_output, configure_log_level_from_config, logger
@@ -157,8 +158,15 @@ def distill_style(ctx: click.Context):
 @click.option(
     "--purpose",
     type=click.Choice(["assistant", "clone"]),
-    help="assistant: for personal assistants, extracts the portrait and events. clone: for a clone, "
-    "also extracts speaking style and needs the ltp package and LTP model. Asked interactively when omitted.",
+    help="assistant: for personal assistants, extracts the portrait and events. clone: for a clone. Asked "
+    "interactively when omitted.",
+)
+@click.option(
+    "--level",
+    type=click.Choice(LEVELS),
+    help="How much a clone's build reads. quick: no portrait, only the chats and your typing habits, in about "
+    "a minute. standard: also a portrait from the chats that say the most about you. full: a portrait of every "
+    "chat and your speaking style, which needs the ltp package and LTP model. Defaults to full.",
 )
 @click.option(
     "--output-dir",
@@ -189,6 +197,7 @@ def distill_style(ctx: click.Context):
 @apply_common_decorators()
 def build_profile(
     purpose: str | None,
+    level: str | None,
     output_dir: Path | None,
     max_context_tokens: int | None,
     reorganize: bool,
@@ -198,13 +207,24 @@ def build_profile(
     from weclone.data.agent.profile_pipeline import run
 
     if purpose is None:
-        click.echo("1. 给个人助手用：抽取画像和事件\n2. AI 分身：另外抽取语言风格，需要 ltp 包和 LTP 模型")
+        click.echo("1. 给个人助手用\n2. AI 分身")
         choice = click.prompt("请选择用途", type=click.Choice(["1", "2"]), default="1")
         purpose = "clone" if choice == "2" else "assistant"
+        if purpose == "clone" and level is None:
+            click.echo(
+                "1. 快速：直接用聊天记录聊天，模仿你打字的习惯，构建不调用模型\n"
+                "2. 标准：另外从最能体现你的一部分聊天里抽取画像\n"
+                "3. 完整：抽取全部聊天的画像和语言风格，需要 ltp 包和 LTP 模型"
+            )
+            choice = click.prompt("请选择分身的强度", type=click.Choice(["1", "2", "3"]), default="1")
+            level = LEVELS[int(choice) - 1]
+    if purpose == "assistant" and level not in (None, "full"):
+        raise click.UsageError("--level 只用于 AI 分身（--purpose clone）。")
     config_path = Path(os.environ.get("WECLONE_CONFIG_PATH", "settings.jsonc"))
     try:
         result = run(
-            with_style=purpose == "clone",
+            purpose=purpose,
+            level=level or "full",
             output_dir=output_dir,
             config_path=config_path,
             max_context_tokens=max_context_tokens,
@@ -214,9 +234,9 @@ def build_profile(
         )
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc
-    click.echo(f"画像生成完成：{result}")
+    click.echo(f"{'分身的数据已就绪' if level == 'quick' else '画像生成完成'}：{result}")
     if cutoff is None:
-        click.echo("要让 AI 分身用上这份画像，运行 weclone-cli import-profile。")
+        click.echo("要让 AI 分身用上，运行 weclone-cli import-profile。")
 
 
 @cli.command(
@@ -562,7 +582,7 @@ def import_profile(run: Path | None, character_id: str | None, name: str | None)
     from weclone.harness.db import new_id
     from weclone.harness.runtime import Harness
 
-    run = run or pipeline.shown_run()
+    run = run or pipeline.shown_run() or pipeline.quick_run()
     if run is None:
         raise click.ClickException("还没有构建好的画像，请先运行 weclone-cli build-profile。")
     harness = Harness()

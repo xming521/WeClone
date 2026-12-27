@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { BrandMark } from '../BrandMark';
+import { useBuildStore } from '../build/buildState';
+import { toast } from '../feedback/toast';
 import { PageTopbar } from '../settings/PageTopbar';
 import type { RunInfo } from '../settings/SettingsApp';
 import { Channels } from './Channels';
 import { Chats } from './Chats';
-import { CloneSettings } from './CloneSettings';
+import { BUILD_HREF, CloneSettings } from './CloneSettings';
 import { Drafts } from './Drafts';
 import type { Channel, Character, ChatUser, Contact, Draft, DraftEdit } from './types';
 import '../assistant/assistant.css';
@@ -60,11 +62,11 @@ export function CloneApp() {
         <h1>{t(($) => $.clone.loading)}</h1>
       </div>
     );
-  if (!characters.length) return <CreateClone hasProfile={Boolean(run.name)} onCreated={load} />;
-  return <Workspace characters={characters} onCharacterChanged={load} />;
+  if (!characters.length) return <CreateClone run={run} onCreated={load} />;
+  return <Workspace run={run} characters={characters} onCharacterChanged={load} />;
 }
 
-function CreateClone({ hasProfile, onCreated }: { hasProfile: boolean; onCreated: () => Promise<void> }) {
+function CreateClone({ run, onCreated }: { run: RunInfo; onCreated: () => Promise<void> }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,6 +79,8 @@ function CreateClone({ hasProfile, onCreated }: { hasProfile: boolean; onCreated
     setError('');
     try {
       await api.post('v1/characters', { name: name.trim() });
+      // On to the clone: the build page need not celebrate the build any more.
+      if (run.clone) useBuildStore.getState().see(run.clone.run);
       await onCreated();
     } catch (reason) {
       setError((reason as Error).message);
@@ -92,7 +96,7 @@ function CreateClone({ hasProfile, onCreated }: { hasProfile: boolean; onCreated
           <h1>{t(($) => $.clone.create.title)}</h1>
           <p>{t(($) => $.clone.intro)}</p>
         </section>
-        {hasProfile ? (
+        {run.clone ? (
           <form className="assistant-card clone-create" onSubmit={(event) => void create(event)}>
             <div className="wc-field">
               <label className="wc-field__label" htmlFor="clone-name">
@@ -103,6 +107,14 @@ function CreateClone({ hasProfile, onCreated }: { hasProfile: boolean; onCreated
               </div>
               <p className="wc-field__hint">{t(($) => $.clone.create.nameHint)}</p>
             </div>
+            {(run.clone.level === 'quick' || (run.clone.level === 'full' && !run.style)) && (
+              <p className="summary-hint">
+                <Trans
+                  i18nKey={run.clone.level === 'quick' ? ($) => $.clone.create.quick : ($) => $.clone.create.noStyle}
+                  components={{ a: <a className="wc-link" href={BUILD_HREF} /> }}
+                />
+              </p>
+            )}
             {error && (
               <p className="wc-field__hint" data-tone="danger" role="alert">
                 {error}
@@ -118,7 +130,7 @@ function CreateClone({ hasProfile, onCreated }: { hasProfile: boolean; onCreated
           <p className="assistant-card summary-hint">
             <Trans
               i18nKey={($) => $.clone.create.noProfile}
-              components={{ a: <a className="wc-link" href="#/build" /> }}
+              components={{ a: <a className="wc-link" href={BUILD_HREF} /> }}
             />
           </p>
         )}
@@ -128,9 +140,11 @@ function CreateClone({ hasProfile, onCreated }: { hasProfile: boolean; onCreated
 }
 
 function Workspace({
+  run,
   characters,
   onCharacterChanged,
 }: {
+  run: RunInfo;
   characters: Character[];
   onCharacterChanged: () => Promise<void>;
 }) {
@@ -145,6 +159,7 @@ function Workspace({
   const [chatUser, setChatUser] = useState<string | null>(null);
   // By contact, and here rather than on the drafts tab, so that a look at the chat does not lose them.
   const [edits, setEdits] = useState<Record<string, DraftEdit>>({});
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
@@ -198,6 +213,24 @@ function Workspace({
     });
   }
 
+  // A clone keeps the portrait it was given until it is given another.
+  const outdated = Boolean(run.clone && character.profile_run && character.profile_run !== run.clone.run);
+  const quick = run.clone?.level === 'quick';
+  async function updateProfile() {
+    setUpdating(true);
+    try {
+      await api.post(`v1/characters/${character.id}/profile`);
+      if (run.clone) useBuildStore.getState().see(run.clone.run);
+      await onCharacterChanged();
+      await loadContacts();
+      toast(t(($) => $.clone.settings.updated));
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   return (
     <div className="summary-page">
       <PageTopbar mode="clone" />
@@ -234,6 +267,25 @@ function Workspace({
               {t(($) => $.common.retry)}
             </button>
           </div>
+        )}
+        {outdated && (
+          <p className="clone-suggest clone-outdated" role="status">
+            <span>
+              {quick
+                ? t(($) => $.clone.outdatedQuick)
+                : !run.style && character.profile_style
+                  ? t(($) => $.clone.outdatedNoStyle)
+                  : t(($) => $.clone.outdated)}
+            </span>
+            <button
+              className="wc-btn wc-btn--sm"
+              type="button"
+              disabled={updating}
+              onClick={() => void updateProfile()}
+            >
+              {quick ? t(($) => $.build.finished.quick.update) : t(($) => $.build.finished.succeeded.updateClone)}
+            </button>
+          </p>
         )}
         <div className="wc-tabs clone-tabs" role="tablist">
           {TABS.map((name) => (
@@ -287,6 +339,7 @@ function Workspace({
             <CloneSettings
               key={character.id}
               character={character}
+              run={run}
               onChanged={async () => {
                 await onCharacterChanged();
                 await loadContacts();

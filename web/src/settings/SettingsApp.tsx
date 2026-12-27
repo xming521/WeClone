@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode
 import { ChevronRight, Info, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
-import type { RunVersion } from '../build/progress';
+import type { Level, RunVersion } from '../build/progress';
 import { SourceList } from '../build/SourceList';
 import { useSources } from '../build/useSources';
 import { PRIVACY_LEVELS } from '../data';
@@ -36,6 +36,9 @@ export interface RunInfo {
   /** When a review or an edit was last saved, for any version: reviews belong to the portrait, not one build. */
   reviewed_at: string | null;
   style: boolean;
+  level: Level | null;
+  /** What a clone is given now: the portrait shown, or a quick build while there is none. */
+  clone: { run: string; level: Level } | null;
   version: string | null;
 }
 
@@ -354,6 +357,7 @@ function VersionList({
             <span className="settings-row__hint">
               {[
                 version.purpose && t(($) => $.build.purposes[version.purpose!].label),
+                version.level !== 'full' && t(($) => $.build.levels[version.level].label),
                 version.style && t(($) => $.settings.run.withStyle),
               ]
                 .filter(Boolean)

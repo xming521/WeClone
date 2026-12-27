@@ -9,7 +9,7 @@ from weclone.core.inference import llm_client
 from weclone.core.inference.llm_client import LLMResponse
 from weclone.core.inference.model_prices import Price, in_windows, lookup
 from weclone.core.inference.usage import Meter, RequestsFailing, UsageLimitReached, read_usage
-from weclone.data.agent import build_cost, distill_profile
+from weclone.data.agent import build_cost, build_levels, distill_profile
 from weclone.data.agent import profile_pipeline as pipeline
 from weclone.data.agent.llm_cache import LLMCache
 
@@ -130,6 +130,31 @@ def test_requests_are_the_windows_of_samples_without_an_answer():
     assert plan["distill_profile"] == 5 and plan["distill_event"] == 6
 
 
+def test_the_standard_level_reads_the_sessions_that_tell_the_most(monkeypatch):
+    # The square roots of 100, 25 and 1 share 16 sessions about 10 : 5 : 1, and no contact gives more than it has.
+    assert build_levels.shares([100, 25, 1], 16) == [10, 5, 1]
+    assert build_levels.shares([3, 2], 200) == [3, 2]
+    monkeypatch.setattr(build_levels, "STANDARD_SESSIONS", 3)
+    chats = [chat(40), chat(4, "b")]
+    for index, sessions in enumerate(chats):
+        for session in sessions:
+            session["id"] = f"{index}-{session['id']}"
+    # Old, said by the contact, and recent: only the last one is worth reading.
+    chats[0][0]["messages"][0]["content"] *= 9
+    chats[0][38]["messages"] = [{"role": "user", "content": "字" * 900}]
+    chats[0][37]["messages"][0]["content"] *= 9
+    chosen = build_levels.standard_sessions(chats)
+    assert len(chosen) == 3 and "0-37" in chosen and not chosen & {"0-0", "0-38"}
+    assert any(sid.startswith("1-") for sid in chosen)
+
+    monkeypatch.setattr(build_cost, "style_requests", lambda config, sessions: 5)
+    standard, pending = build_cost.count(chats, settings(), "clone", True, "standard")
+    full, _ = build_cost.count(chats, settings(), "clone", True)
+    asked = {sample.item["id"] for window in pending["state"] for sample in window}
+    assert asked == chosen and standard["later"] < full["later"]
+    assert (standard["style"], full["style"]) == (0, 5)
+
+
 def probe_windows(seconds=4.0, output=200, reasoning=0, metered=True):
     return [
         {
@@ -176,12 +201,15 @@ def test_the_estimate_shows_only_what_is_known():
     assert unpriced["cost"] is None and unpriced["input_tokens"] > 0 and unpriced["seconds"]
     silent = build_cost.describe(plan, {"at": "x", "windows": probe_windows(metered=False)}, args)
     assert silent["unmetered"] and silent["input_tokens"] is None and silent["seconds"]
-    # Codex has tokens and no money, and starts a request a second however many may run.
+    # Codex has tokens and no money, and starts a request a second however many may run; only the wait for the last
+    # answers of each step depends on how long a request takes.
     codex = build_cost.describe(
         plan, probe, settings(llm_provider="codex_exec", batch_size=40, launch_interval=1.0)
     )
     assert codex["cost"] is None and codex["input_tokens"] == after["input_tokens"]
-    assert codex["seconds"]["low"] == codex["seconds"]["high"] == 124
+    seconds = codex["probe"]["seconds"]
+    waits = 2 * seconds + build_cost.LATER_STEPS * build_cost.LATER_SECONDS * seconds
+    assert 124 < codex["seconds"]["low"] < 124 + waits < codex["seconds"]["high"]
 
 
 class FakeClient:
@@ -244,13 +272,13 @@ def configured(storage, tmp_path, monkeypatch):
 def test_a_probe_measures_real_windows_and_caches_their_answers(configured, monkeypatch):
     client = FakeClient()
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *args, **kwargs: client)
-    before = build_cost.estimate(configured, "assistant")
+    before = build_cost.estimate(configured, "assistant")["full"]
     assert before["probe"] is None
-    probed = build_cost.probe(configured, "assistant")
+    probed = build_cost.probe(configured, "assistant")["full"]
     assert len(client.sent) == 2 * build_cost.PROBE_WINDOWS
     assert probed["probe"]["input_tokens"] == 1200 and probed["cost"]["source"] == "official"
     # The probed windows are answered now, and the estimate keeps the probe for these settings only.
-    after = build_cost.estimate(configured, "assistant")
+    after = build_cost.estimate(configured, "assistant")["full"]
     assert after["requests"] == before["requests"] - 2 * build_cost.PROBE_WINDOWS
     assert after["probe"] == probed["probe"]
     stored = json.loads(build_cost.probes_path().read_text())
@@ -259,18 +287,19 @@ def test_a_probe_measures_real_windows_and_caches_their_answers(configured, monk
     # Larger windows send more per request, so they need a trial of their own, as another model does.
     config["agent_distill_args"]["max_content_chars"] = 800
     configured.write_text(json.dumps(config))
-    assert build_cost.estimate(configured, "assistant")["probe"] is None
+    assert build_cost.estimate(configured, "assistant")["full"]["probe"] is None
     del config["agent_distill_args"]["max_content_chars"]
     config["make_dataset_args"]["model_name"] = "deepseek-v4-pro"
     configured.write_text(json.dumps(config))
-    assert build_cost.estimate(configured, "assistant")["probe"] is None
+    assert build_cost.estimate(configured, "assistant")["full"]["probe"] is None
 
 
 def test_the_later_stages_scale_by_what_an_update_sends_or_else_by_everything(configured, monkeypatch):
     monkeypatch.setattr(build_cost, "LATER_REQUESTS", 1.0)
+    monkeypatch.setattr(build_cost, "LATER_SCRATCH", (1.0, 1.0))
 
     def later(**kwargs):
-        return build_cost.estimate(configured, "assistant", **kwargs)["plan"]["later"]
+        return build_cost.estimate(configured, "assistant", **kwargs)["full"]["plan"]["later"]
 
     args = build_cost.llm_settings(configured)
     _, pending = build_cost.count(build_cost.chats_of_sources(), args, "assistant")
@@ -297,15 +326,15 @@ def test_a_probe_that_gets_no_answer_says_why(configured, monkeypatch):
 
 def test_a_probe_counts_every_attempt_the_client_sent(configured, monkeypatch):
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *args, **kwargs: FakeClient(retried=True))
-    assert build_cost.probe(configured, "assistant")["probe"]["input_tokens"] == 2 * 1200
+    assert build_cost.probe(configured, "assistant")["full"]["probe"]["input_tokens"] == 2 * 1200
 
 
 def test_a_probe_that_meets_the_usage_limit_keeps_the_answers_it_got(configured, monkeypatch):
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *args, **kwargs: FakeClient(answers=3))
-    before = build_cost.estimate(configured, "assistant")["requests"]
+    before = build_cost.estimate(configured, "assistant")["full"]["requests"]
     with pytest.raises(UsageLimitReached, match="usage limit"):
         build_cost.probe(configured, "assistant")
-    assert build_cost.estimate(configured, "assistant")["requests"] == before - 3
+    assert build_cost.estimate(configured, "assistant")["full"]["requests"] == before - 3
 
 
 def test_a_stage_that_met_the_usage_limit_ends_the_build(tmp_path, monkeypatch, storage):
@@ -367,7 +396,7 @@ def test_the_status_keeps_what_each_stage_used(tmp_path, monkeypatch, storage):
         meter.record(None)
         build.progress(4, 4)
     status = pipeline.read_status(tmp_path)
-    stage = status["stages"][1]
+    stage = next(stage for stage in status["stages"] if stage["key"] == "distill_profile")
     assert (stage["done"], stage["total"], stage["unit"]) == (4, 4, "requests")
     assert stage["usage"]["requests"] == status["usage"]["requests"] == 2
     assert stage["usage"]["unmetered"] == 1 and stage["usage"]["cost"] > 0

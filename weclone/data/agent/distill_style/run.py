@@ -112,6 +112,8 @@ PARSES = {
 }
 # Every orthographic measure is local, so this group never calls the judge.
 LOCAL_ONLY = {"orthographic_style"}
+# The groups of --typing: what the text itself shows, with no parser and no model.
+TYPING = ("orthographic_style", "interactional_style")
 # Groups run concurrently, but a group whose requests another group also sends starts after that group and
 # reads them from the cache. Register sends lexical and rhetorical requests in its joint batches, and
 # affective re-annotates laughter with the paralinguistic prompt.
@@ -131,6 +133,11 @@ def parse_args(argv=None):
         "--chapter",
         choices=(*CATEGORIES, "all"),
         default="all",
+    )
+    parser.add_argument(
+        "--typing",
+        action="store_true",
+        help="Only the typing habits the text itself shows, such as punctuation and message lengths: no LTP, no LLM",
     )
     parser.add_argument("--format", choices=("canonical", "chat"), default="chat")
     parser.add_argument(
@@ -217,6 +224,7 @@ def parse_args(argv=None):
         "--review-model", default=None, help="Optional different model for the same random QA subset"
     )
     args = parser.parse_args(argv)
+    args.llm = args.llm and not args.typing
     for key in (
         "short_words",
         "long_characters",
@@ -399,7 +407,7 @@ def run_module(name, args, output, inputs, parsers, *, shared_judge=None, frozen
     """
     module = EXTRACTORS[name]
     lexical = name == "lexical_choice"
-    parse = PARSES.get(name, "words")
+    parse = None if args.typing else PARSES.get(name, "words")
     output.mkdir(parents=True, exist_ok=False)
     judge = (
         shared_judge.for_protocol(module.PROTOCOL_VERSION)
@@ -552,7 +560,7 @@ def main(argv=None):
         },
     )
     frozen = secure_storage.read_json(args.frozen) if args.frozen else None
-    modules = extractors_for(categories)
+    modules = list(TYPING) if args.typing else extractors_for(categories)
     parsers, sampling, surface_dirs, directories, jobs = {}, None, {}, {}, {}
     if args.llm and args.llm_samples:
         groups = {r["sample_id"]: name for r in records if (name := corpus_of(r, grouping))}
