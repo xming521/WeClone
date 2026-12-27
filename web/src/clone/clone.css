@@ -199,6 +199,12 @@
   min-height: 200px;
   max-height: 520px;
   overflow-y: auto;
+  /* Thread.tsx keeps the place itself as earlier messages come in. */
+  overflow-anchor: none;
+}
+.clone-earlier {
+  flex: none;
+  align-self: center;
 }
 .clone-time {
   align-self: center;

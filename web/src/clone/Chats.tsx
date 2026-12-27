@@ -7,6 +7,7 @@ import { displayProfileText } from '../data';
 import { SelectInput } from '../Dropdown';
 import { confirm } from '../feedback/confirm';
 import { PrivacyBadge } from '../review/privacy';
+import { hasEarlier, withEarlier, withLatest } from './messagePages';
 import { MessageText, Thread } from './Thread';
 import {
   REPLY_MODES,
@@ -226,7 +227,7 @@ function ChatDetail({
         api.get<Message[]>(`v1/chat/messages?${query}`),
         api.get<Run[]>(`v1/runs?${query}`),
       ]);
-      setMessages(found);
+      setMessages((held) => withLatest(held, found));
       setRuns(latest);
     } catch (reason) {
       setError((reason as Error).message);
@@ -240,6 +241,17 @@ function ChatDetail({
     }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  async function loadEarlier() {
+    setError('');
+    try {
+      const page = await api.get<Message[]>(`v1/chat/messages?${query}&before=${messages[0].sequence_no}`);
+      setMessages((held) => withEarlier(held, page));
+    } catch (reason) {
+      setError((reason as Error).message);
+    }
+  }
+  const onEarlier = hasEarlier(messages) ? loadEarlier : undefined;
 
   async function change(request: () => Promise<unknown>) {
     setBusy(true);
@@ -364,10 +376,11 @@ function ChatDetail({
           messages={messages}
           failed={failed}
           next={next}
+          onEarlier={onEarlier}
           onSent={load}
         />
       ) : (
-        <Thread messages={messages} failed={failed} next={next} />
+        <Thread messages={messages} failed={failed} next={next} onEarlier={onEarlier} />
       )}
       <Memories character={character} user={user} />
     </section>
@@ -382,6 +395,7 @@ function TrialChat({
   messages,
   failed,
   next,
+  onEarlier,
   onSent,
 }: {
   character: Character;
@@ -390,6 +404,7 @@ function TrialChat({
   messages: Message[];
   failed: Run[];
   next?: string;
+  onEarlier?: () => Promise<void>;
   onSent: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -416,7 +431,7 @@ function TrialChat({
 
   return (
     <>
-      <Thread messages={messages} failed={failed} asked={asked} next={next} />
+      <Thread messages={messages} failed={failed} asked={asked} next={next} onEarlier={onEarlier} />
       {error && (
         <p className="wc-field__hint" data-tone="danger" role="alert">
           {error}

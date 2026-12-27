@@ -855,6 +855,7 @@
       "confirmSuggest": "Set as this contact",
       "paused": "Your clone handed a message to you and won't reply to them until you <a>handle it</a>.",
       "noMessages": "No messages yet",
+      "earlier": "Show earlier messages",
       "status": {
         "planned": "Goes out at {{time}}",
         "pending_approval": "Waiting for you",

@@ -60,7 +60,8 @@ class ReplayError(ValueError):
 
 
 class CachedClient:
-    """A model client whose answers are kept by request: what was asked, the tools offered and the settings."""
+    """A model client whose answers are kept by request: what was asked, the tools offered, the service and its
+    settings."""
 
     def __init__(self, client, cache: LLMCache, task: str):
         self.client = client
@@ -87,7 +88,7 @@ class CachedClient:
             self.task,
             *(
                 getattr(self.client, name, None)
-                for name in ("model", "effort", "reasoning_effort", "extra_body")
+                for name in ("base_url", "model", "effort", "reasoning_effort", "extra_body")
             ),
             request.model,
             request.messages,

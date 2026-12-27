@@ -278,8 +278,9 @@ def chosen(replay_set: dict, name: str) -> list[str]:
     return list(replay_set[name])
 
 
-def save(path: Path, replay_set: dict) -> None:
-    secure_storage.write_json(Path(path), replay_set)
+def save(path: Path, replay_set: dict) -> Path:
+    """The file written, whose name has a suffix more in encrypted mode."""
+    return secure_storage.write_json(Path(path), replay_set)
 
 
 def load(path: Path) -> dict:

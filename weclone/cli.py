@@ -663,7 +663,7 @@ def replay_build_set(run: Path, output: Path | None, seed: int):
     except sets.ReplaySetError as exc:
         raise click.ClickException(str(exc)) from None
     output = output or runner.default_dir(args) / "sets" / f"{run.resolve().name}.json"
-    sets.save(output, replay_set)
+    output = sets.save(output, replay_set)
     contacts = len({p["contact"] for p in replay_set["points"]})
     click.echo(
         f"回放集：{output}\n{len(replay_set['points'])} 个回复点，来自 {contacts} 个联系人；"

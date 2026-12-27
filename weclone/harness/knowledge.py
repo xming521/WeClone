@@ -563,6 +563,7 @@ class Fact:
     source_types: dict = field(default_factory=dict)
     record_keys: tuple[str, ...] = ()
     topic: str | None = None
+    rewritten: bool = False  # whether the owner wrote another value over the extracted one
 
     def about(self, contact_key: str | None) -> bool:
         """Whether the fact is about this contact: whether it names them. Being gathered from their chats is not
@@ -607,7 +608,8 @@ def facts(library: Library | None, *, owner_conclusions: bool = True) -> list[Fa
                 {"attr": row["attr"], "value": row["value"]}, reviews.get(row["fact_key"]), records
             )
             value, mentions = row["value_template"], set(json.loads(row["mentions"]))
-            if shown["content"][1] != row["value"]:
+            rewritten = shown["content"][1] != row["value"]
+            if rewritten:
                 value, named, _ = templated(shown["content"][1], keys_by_id)
                 mentions |= named
             attr, named, _ = templated(shown["content"][0], keys_by_id)
@@ -630,6 +632,7 @@ def facts(library: Library | None, *, owner_conclusions: bool = True) -> list[Fa
                     source_types=json.loads(row["source_types"]),
                     record_keys=tuple(records),
                     topic=row["topic"],
+                    rewritten=rewritten,
                 )
             )
     for row in manual:

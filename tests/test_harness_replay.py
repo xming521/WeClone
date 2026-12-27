@@ -228,6 +228,28 @@ def test_a_request_sent_again_at_a_point_is_a_new_answer_not_the_cached_one():
     assert first != again and client.key(request) == first
 
 
+def test_the_same_model_of_another_service_is_asked_again():
+    request = LLMRequest(messages=[{"role": "user", "content": "你好"}])
+    keys = {
+        runner.CachedClient(SimpleNamespace(model="m", base_url=url), None, "t").key(request)
+        for url in ("https://a.example/v1", "https://b.example/v1")
+    }
+    assert len(keys) == 2
+
+
+@pytest.mark.parametrize("mode", ["plaintext", "encrypted"])
+def test_build_set_prints_the_file_replay_run_takes(tmp_path, storage, monkeypatch, mode):
+    storage(mode)
+    secure_storage.ensure_initialized("replay-test")
+    secure_storage.unlock("replay-test")
+    built = {"format": sets.FORMAT, "points": [], "labelled": [], "continuous": []}
+    monkeypatch.setattr(sets, "build", lambda *_: built)
+    (tmp_path / "run").mkdir()
+    command = ["build-set", str(tmp_path / "run"), "--output", str(tmp_path / "set.json")]
+    printed = CliRunner().invoke(replay_commands, command).output.splitlines()[0].removeprefix("回放集：")
+    assert (tmp_path / printed).is_file() and sets.load(tmp_path / printed) == built
+
+
 def test_the_answer_at_a_point_is_undone_and_an_operation_is_kept():
     store = MemoryStore()
     with store.connect() as db:

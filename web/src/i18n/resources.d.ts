@@ -551,6 +551,7 @@ export default interface Resources {
         "contact": "聊天记录里的联系人",
         "contactHint": "分身会参考你们以前的聊天。",
         "contactOption": "{{name}}（{{relation}}）",
+        "earlier": "查看更早的消息",
         "empty": "还没有对话。<a>添加渠道</a>后，联系人发来的消息会出现在这里；也可以先新建试聊。",
         "failedRun": "这次没有回复：{{reason}}",
         "kinds": {

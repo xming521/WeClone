@@ -1,5 +1,6 @@
 import json
 import threading
+from dataclasses import replace
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from tests.fake_llm import FakeClient
 from tests.harness_data import KEYS, write_run
 from weclone.core.inference.llm_client import LLMResponse
+from weclone.data.agent import conclusions
 from weclone.harness import characters, history, knowledge, prompt
 from weclone.harness.chat import ChatService
 from weclone.harness.clock import SimulatedClock
@@ -196,6 +198,43 @@ def test_recall_shows_only_what_the_contact_may_see(clone, contact, tier, keywor
     tools = service.tools(conv, prompt.build(conv, runtime.args.prompt))
     result = tools.run("recall", json.dumps({"keywords": keywords}))
     assert result == (expected or "没有相关记录")
+
+
+@pytest.mark.parametrize("review", ["rejected", "rewritten"])
+def test_recall_does_not_bring_back_what_the_owner_rejected_or_rewrote(clone, review):
+    runtime, *_ = clone
+    user_id = user(runtime, "P1")
+
+    def found():
+        conv = conversation(runtime, user_id)
+        # As when the fact did not fit in the prompt, where it would keep its records out by itself.
+        tools = ChatService(runtime).tools(conv, prompt.build(conv, runtime.args.prompt))
+        tools.shown = set()
+        tools.run("recall", json.dumps({"keywords": ["研究生"]}))
+        return tools.calls[-1]["keys"]
+
+    def write(key, status, value=None):
+        attr = "教育" if value else None
+        with conclusions.connect() as db:
+            db.execute(
+                "INSERT INTO fact_reviews VALUES (?, 1, ?, ?, ?, NULL, '教育', '<我>在北京读研究生', ?, '[]', 1, ?)",
+                (key, status, attr, value, json.dumps(["S1"]), runtime.now_iso()),
+            )
+
+    assert found() == ["f-school"]
+    write("f-school", *(("rejected",) if review == "rejected" else ("approved", "<我>在上海上班")))
+    assert found() == []
+
+
+def test_a_record_behind_a_fact_the_owner_let_stand_is_still_found(clone):
+    runtime, *_ = clone
+    conv = conversation(runtime, user(runtime, "P1"))
+    school = next(f for f in conv.facts if f.key == "f-school")
+    conv.facts = [replace(school, status="rejected"), replace(school, key="f-study", value="<我>在读书")]
+    tools = ChatService(runtime).tools(conv, prompt.build(conv, runtime.args.prompt))
+    tools.shown = set()
+    tools.run("recall", json.dumps({"keywords": ["研究生"]}))
+    assert tools.calls[-1]["keys"] == ["S1"]
 
 
 def test_a_relation_told_to_a_contact_about_someone_else_is_not_on_their_card(clone):

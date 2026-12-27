@@ -292,6 +292,29 @@ def test_a_draft_waits_for_the_owner_and_goes_stale(clone):
     assert handled.value.code == "draft_handled"
 
 
+def test_a_draft_written_while_the_next_run_waited_goes_stale_too(clone, monkeypatch):
+    runtime, interaction, channel_id, client, script = clone
+    with runtime.store.connect() as db:
+        registry.update(db, channel_id, {"strategy": "immediate"}, runtime.now_iso())
+    contact(runtime, mode="draft")
+    first = interaction.receive(channel_id, event("在吗", "m1"))["run_id"]
+    later = []
+    meanwhile(
+        interaction,
+        monkeypatch,
+        lambda: later.append(interaction.receive(channel_id, event("帮我买瓶水", "m2"))["run_id"]),
+    )
+    script.append(said("在"))
+    interaction.generate(first)
+    assert [draft["run_id"] for draft in interaction.drafts("c1")] == [first]
+    script.append(said("在，买什么水"))
+    interaction.generate(later[0])
+    # One draft answers both messages.
+    assert run_row(runtime, first)["cancel_reason"] == "stale"
+    [draft] = interaction.drafts("c1")
+    assert draft["run_id"] == later[0] and [m["content"] for m in draft["asked"]] == ["在吗", "帮我买瓶水"]
+
+
 def test_the_owner_can_rewrite_a_draft(clone):
     runtime, interaction, channel_id, client, script = clone
     contact(runtime, mode="draft")

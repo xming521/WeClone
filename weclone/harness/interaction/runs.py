@@ -403,6 +403,18 @@ class Interaction:
             (run["input_message_ids"], run["delay_ms"], run["reply_at"], start, new["id"]),
         )
 
+    def outdate(self, db: sqlite3.Connection, user_id: str, character_id: str, now: str) -> int:
+        """Drops the pair's drafts still waiting for the owner, as a newer run answers what they were to answer; how
+        many regenerations that run starts with."""
+        regenerations = 0
+        for draft in db.execute(
+            "SELECT * FROM reply_runs WHERE user_id=? AND character_id=? AND status='pending_approval'",
+            (user_id, character_id),
+        ).fetchall():
+            if not self.cancel(db, dict(draft), "stale", now):
+                regenerations = max(regenerations, draft["regenerations"] + 1)
+        return regenerations
+
     def admit(
         self, db: sqlite3.Connection, channel: dict, user_id: str, character_id: str, now: str
     ) -> str | None:
@@ -411,14 +423,8 @@ class Interaction:
         if state["reply_mode"] == "off" or self.paused(db, user_id, character_id):
             return None
         strategy = registry.strategy(channel, self.harness.args.interaction.strategy)
-        regenerations = 0
         # A draft still waiting is out of date now: made again with this message.
-        for draft in db.execute(
-            "SELECT * FROM reply_runs WHERE user_id=? AND character_id=? AND status='pending_approval'",
-            (user_id, character_id),
-        ).fetchall():
-            if not self.cancel(db, dict(draft), "stale", now):
-                regenerations = max(regenerations, draft["regenerations"] + 1)
+        regenerations = self.outdate(db, user_id, character_id, now)
         active = row_dict(
             db.execute(
                 f"SELECT * FROM reply_runs WHERE user_id=? AND character_id=? AND status IN "
@@ -655,6 +661,8 @@ class Interaction:
             if stopped is not None:
                 self.cancel(db, run, stopped, now)
                 return None
+            # The reply this run waited for may have become a draft meanwhile.
+            self.outdate(db, user_id, character_id, now)
             db.execute(
                 "UPDATE reply_runs SET status='generating', generation_started_at=?, updated_at=? WHERE id=?",
                 (now, now, run_id),

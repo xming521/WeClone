@@ -176,8 +176,11 @@ class Tools:
             elif in_range(f.last_at, start, end):
                 other.append(Item(f.key, "other", line, hits, stamp(f.last_at), f.record_keys))
         stale = iso(parse(conv.now) - timedelta(days=CURRENT_STATE_DAYS))
+        overruled = self.overruled()
         for row in self.records():
-            if row["record_key"] in self.shown or not in_range(row["sample_at"], start, end):
+            if row["record_key"] in self.shown or row["record_key"] in overruled:
+                continue
+            if not in_range(row["sample_at"], start, end):
                 continue
             if row["type"] == "current_state" and row["sample_at"] < stale:
                 continue
@@ -210,6 +213,15 @@ class Tools:
         if self.conversation.library is None:
             return []
         return self.conversation.library.query("SELECT * FROM records")
+
+    def overruled(self) -> set[str]:
+        """Records that would bring back what the owner rejected or rewrote: those behind such facts, but for the ones
+        a fact the owner let stand cites too."""
+        against, standing = set(), set()
+        for f in self.conversation.facts:
+            changed = f.status == "rejected" or f.rewritten
+            (against if changed else standing).update(f.record_keys)
+        return against - standing
 
     def expand(self, keywords: list[str]) -> list[str]:
         """Names of the people in the records behind the relation facts (dimension 6) the keywords hit, as records

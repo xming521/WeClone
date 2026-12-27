@@ -805,6 +805,7 @@
       "confirmSuggest": "设为此人",
       "paused": "分身把一条消息交给了你，<a>处理</a>之前不会回复他。",
       "noMessages": "还没有消息",
+      "earlier": "查看更早的消息",
       "status": {
         "planned": "{{time}} 发出",
         "pending_approval": "等你确认",

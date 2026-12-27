@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moment } from '../assistant/accessParts';
 import type { Message, Run } from './types';
@@ -6,6 +6,8 @@ import type { Message, Run } from './types';
 const KINDS = ['sticker', 'image', 'voice', 'video', 'file'] as const;
 // A time shows above a message said this long after the one before, as chat apps mark a new stretch of talk.
 const GAP_MS = 10 * 60 * 1000;
+// Within this many pixels of its end, the thread follows what is new.
+const END_PX = 40;
 
 /** A message's text; what is not text, such as a picture, as a mark, and a quote above the reply to it. */
 export function MessageText({
@@ -36,35 +38,73 @@ function said(message: Message) {
 
 /** The clone's chat with one contact: what each side said, the clone's messages still to go, and the replies that
  * failed, by their error only. `asked` is what the owner has just sent in a trial chat and waits for an answer to;
- * `next` says that a reply is on its way. */
+ * `next` says that a reply is on its way; `onEarlier` loads the messages before these, when there are any. */
 export function Thread({
   messages,
   failed,
   asked,
   next,
+  onEarlier,
 }: {
   messages: Message[];
   failed: Run[];
   asked?: string;
   next?: string;
+  onEarlier?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  // How far the top of the view is from the thread's end, which stays the same as earlier messages come in above it.
+  const fromEnd = useRef(0);
+  const atEnd = useRef(true);
+  const [loading, setLoading] = useState(false);
   const shown = messages.filter((m) => m.status !== 'cancelled');
+  // A failure from before the messages loaded shows once they reach back to it.
+  const since = onEarlier ? messages[0].created_at : '';
   const items = [
     ...shown.map((message) => ({ at: said(message), message, run: null as Run | null })),
-    ...failed.map((run) => ({ at: run.created_at, message: null as Message | null, run })),
+    ...failed
+      .filter((run) => run.created_at >= since)
+      .map((run) => ({ at: run.created_at, message: null as Message | null, run })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const last = items[items.length - 1];
   const lastId = last && (last.message?.id ?? last.run!.id);
 
-  useEffect(() => {
+  function measure() {
     const thread = ref.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
+    if (!thread) return;
+    fromEnd.current = thread.scrollHeight - thread.scrollTop;
+    atEnd.current = fromEnd.current - thread.clientHeight < END_PX;
+  }
+  const firstId = messages[0]?.id;
+  useLayoutEffect(() => {
+    const thread = ref.current;
+    if (thread) thread.scrollTop = thread.scrollHeight - fromEnd.current;
+  }, [firstId]);
+  useLayoutEffect(() => {
+    const thread = ref.current;
+    if (thread && (asked || atEnd.current)) thread.scrollTop = thread.scrollHeight;
   }, [lastId, asked, next]);
+  useLayoutEffect(measure);
+
+  async function loadEarlier() {
+    setLoading(true);
+    await onEarlier?.();
+    setLoading(false);
+  }
 
   return (
-    <div className="wc-thread clone-thread" ref={ref} aria-live="polite">
+    <div className="wc-thread clone-thread" ref={ref} aria-live="polite" onScroll={measure}>
+      {onEarlier && (
+        <button
+          className="wc-btn wc-btn--ghost wc-btn--sm clone-earlier"
+          type="button"
+          disabled={loading}
+          onClick={() => void loadEarlier()}
+        >
+          {t(($) => $.clone.chats.earlier)}
+        </button>
+      )}
       {!items.length && <p className="playground-empty">{t(($) => $.clone.chats.noMessages)}</p>}
       {items.map(({ at, message, run }, index) => {
         const before = index ? items[index - 1].at : null;
