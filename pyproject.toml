@@ -39,7 +39,7 @@ dependencies = [
 
 [tool.weclone]
 # Configuration file version number. This number should be incremented when the configuration file structure or important default values change.
-config_version = "1.0.2"
+config_version = "1.1.0"
 
 [dependency-groups]
 main = [
