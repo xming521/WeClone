@@ -2,7 +2,7 @@
 
 # AI Clone
 
-The AI clone replies using a large model, your life portrait and your speaking style, with no training. For a clone that trains a local model on a GPU, see [Fine-tuned clone](finetune.md).
+The AI clone runs on WeClone Harness, purely through APIs. It replies using a large model, your life portrait and your speaking style, with no training or GPU. For a clone that trains a local model on a GPU, see [Fine-tuned clone](finetune.md).
 
 ## Start and create
 
