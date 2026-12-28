@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { Bot, LayoutList, MessagesSquare, Orbit, Plug } from 'lucide-react';
+import { Bot, ContactRound, LayoutList, MessagesSquare, Orbit, Plug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-/** The pages: the five of the page switch, then settings and about, which the gear in the topbar opens, and the
+/** The pages: the six of the page switch, then settings and about, which the gear in the topbar opens, and the
  * build page, which settings, the topbar's build status and an empty profile link to. */
-export type AppMode = 'profile' | 'style' | 'summary' | 'assistant' | 'bots' | 'settings' | 'about' | 'build';
+export type AppMode = 'profile' | 'style' | 'summary' | 'assistant' | 'bots' | 'clone' | 'settings' | 'about' | 'build';
 
 export function modeFromHash(hash: string): AppMode {
   if (hash.startsWith('#/style')) return 'style';
   if (hash.startsWith('#/assistant')) return 'assistant';
   if (hash.startsWith('#/bots')) return 'bots';
+  if (hash.startsWith('#/clone')) return 'clone';
   if (hash.startsWith('#/settings')) return 'settings';
   if (hash.startsWith('#/about')) return 'about';
   if (hash.startsWith('#/build')) return 'build';
@@ -49,6 +50,10 @@ export function ModeSwitch({ mode }: { mode: AppMode }) {
       <a href="#/bots" aria-current={mode === 'bots' ? 'page' : undefined}>
         <Bot size={15} strokeWidth={1.8} aria-hidden="true" />
         {t(($) => $.modes.bots)}
+      </a>
+      <a href="#/clone" aria-current={mode === 'clone' ? 'page' : undefined}>
+        <ContactRound size={15} strokeWidth={1.8} aria-hidden="true" />
+        {t(($) => $.modes.clone)}
       </a>
     </nav>
   );

@@ -45,6 +45,9 @@ MAGIC = b"WCENC\x01\r\n"
 ENCRYPTED_SUFFIX = ".enc"
 CHUNK_SIZE = 1024 * 1024
 HEADER_SIZE = len(MAGIC) + 16 + 16
+# Data keys kept on this machine (keep_key): in the account's own configuration folder, away from the data, so that a
+# copy of the data alone stays unreadable.
+KEYS_DIR = Path(click.get_app_dir("weclone")) / "keys"
 _settings: dict[str, Any] | None = None
 _settings_stamp: tuple[str, int] | None = None
 _run_key: tuple[str, str, bytes] | None = None
@@ -393,6 +396,50 @@ def ensure_unlocked() -> None:
         unlock(click.prompt("输入网页与数据读写共用密码", hide_input=True))
 
 
+def _kept_key_path() -> Path:
+    return KEYS_DIR / f"{hashlib.sha256(str(configure()['state_dir']).encode()).hexdigest()[:32]}.json"
+
+
+def keep_key() -> None:
+    """Holds the current data key for the whole process and keeps it on this machine, for a server that works without
+    the owner signing in, also after a restart. Whoever can read this account's files can then read all data."""
+    key = get_unlocked_key()
+    _set_run_key(key)
+    path = _kept_key_path()
+    payload = json.dumps(
+        {"generation": get_generation(), "key": base64.b64encode(key).decode("ascii")}
+    ).encode()
+    if path.is_file() and path.read_bytes() == payload:
+        return
+    with _atomic_writer(path) as output:
+        output.write(payload)
+
+
+def use_kept_key() -> bool:
+    """Unlocks the process with the key kept on this machine. False when there is none for the data as it is now,
+    as after a password reset."""
+    if not is_encrypted_mode() or not is_initialized():
+        return False
+    try:
+        kept = json.loads(_kept_key_path().read_bytes())
+        if kept["generation"] != get_generation():
+            return False
+        _set_run_key(base64.b64decode(kept["key"], validate=True))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
+def is_unlocked() -> bool:
+    """Whether data can be read now, without asking for the password."""
+    try:
+        if is_encrypted_mode():
+            get_unlocked_key()
+        return True
+    except SecurityError:
+        return False
+
+
 def change_password(old_password: str, new_password: str) -> None:
     with _file_lock(configure()["state_dir"] / "manifest.lock"):
         key = _unwrap(old_password)
@@ -407,8 +454,8 @@ def change_password(old_password: str, new_password: str) -> None:
                 nonce, key, f"weclone:{old['generation']}:{old['storage_mode']}".encode()
             )
         ).decode()
+        # The data key stays the same, so a process that holds it goes on.
         _save_manifest(updated)
-        lock()
 
 
 def reset_password(password: str) -> None:

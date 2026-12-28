@@ -2,9 +2,9 @@
 
 Stages: prepare reads the extracted memories, each named by its memory key, and notes which chat each peer id stands
 for (the stable contact id, P1, P2, ..., from the people files). domains induces the person's life domains from
-extraction tags and maps the tags to them. peers writes one line per chat peer on how they relate to B, from the
+extraction tags and maps the tags to them. peers writes one line per chat peer on how they relate to the owner, from the
 memories that mention them. classify assigns each memory dimensions and, per dimension, the domains it belongs to, in
-batches grouped by the tags' domains, places what passes between B and a peer by that relation, and gives
+batches grouped by the tags' domains, places what passes between the owner and a peer by that relation, and gives
 every memory a privacy level.
 summarize writes facts per (domain, dimension), each with its own privacy level and time scope (stable,
 current, superseded or dated); dimensions 6 and 7 are summarized per chat peer too. A large group is summarized in
@@ -60,6 +60,7 @@ from weclone.prompts.memory_organization import (
     summary_rules,
     tag_domain_prompt,
 )
+from weclone.prompts.people import CONTACT
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
@@ -85,8 +86,8 @@ MAX_DOMAINS = 20
 # A peer's relation is read from at most PEER_MEMORY_LIMIT of the memories that mention the peer.
 PEER_MEMORY_LIMIT = 200
 PEER_RELATION_CHARS = 100
-# Extraction writes the chat peer as A; prompts show the peer id in its place.
-PEER_PLACEHOLDER = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９_])[AＡ](?![A-Za-zＡ-Ｚａ-ｚ0-9０-９_]|股)")
+# A contact id written in a memory's text, not part of a longer word such as APP1.
+WRITTEN_ID = re.compile(rf"(?<![A-Za-z0-9_])({CONTACT_ID.pattern})(?!\d)")
 
 
 def memory_key(session: str, kind: str, content: str) -> str:
@@ -228,7 +229,8 @@ def prompt_record(record: dict, *, include_sample_time: bool = False) -> dict:
     if record.get("sensitivity"):
         row["sensitivity"] = record["sensitivity"]
     if record.get("peer"):
-        row["content"] = PEER_PLACEHOLDER.sub(lambda _: record["peer"], row["content"])
+        # Away from its chat, only an id tells one contact from another.
+        row["content"] = row["content"].replace(CONTACT, record["peer"])
         if record["type"] == "preference":
             row["peer"] = record["peer"]
     return row
@@ -495,7 +497,7 @@ def peer_memories(records: list[dict], limit: int = PEER_MEMORY_LIMIT) -> dict[s
     """Each peer's memories that mention the peer: state memories first, then events by importance, oldest first."""
     mentions = defaultdict(list)
     for row in records:
-        if PEER_PLACEHOLDER.search(row["content"]):
+        if CONTACT in row["content"]:
             mentions[row["peer"]].append(row)
     selected = {}
     for peer in sorted(mentions, key=lambda peer: (len(peer), peer)):
@@ -508,7 +510,7 @@ def peer_memories(records: list[dict], limit: int = PEER_MEMORY_LIMIT) -> dict[s
 
 
 def validate_peer(payload: Any) -> str:
-    """The peer's relation to B in one line; empty when the memories do not show it."""
+    """The peer's relation to the owner in one line; empty when the memories do not show it."""
     if (
         not isinstance(payload, dict)
         or set(payload) != {"relation"}
@@ -581,16 +583,33 @@ def chinese_attr(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip()) and bool(re.search(r"[\u3400-\u9fff]", value))
 
 
-def validate_classification(payload: Any, records: list[dict], domain_count: int) -> list[dict]:
+def named(record: dict) -> set[str]:
+    """The memory's own peer and the peers its text names."""
+    return {record.get("peer"), *WRITTEN_ID.findall(record.get("content", ""))}
+
+
+def validate_classification(
+    payload: Any, records: list[dict], domain_count: int, peers: set[str] | None = None
+) -> list[dict]:
+    """A classify answer's items, checked. `mentions` must name chat peers: with `peers` given, one of them, the
+    memory's own peer or one its text names."""
     if not isinstance(payload, dict) or set(payload) != {"items"} or not isinstance(payload["items"], list):
         raise ValueError("Classification requires items array")
     expected = {row["id"]: row for row in records}
     seen = set()
     for item in payload["items"]:
-        if not isinstance(item, dict) or set(item) != {"id", "fields", "sensitivity"}:
-            raise ValueError("Classification item requires id, fields and sensitivity")
+        if not isinstance(item, dict) or set(item) != {"id", "fields", "sensitivity", "mentions"}:
+            raise ValueError("Classification item requires id, fields, sensitivity and mentions")
         if item["sensitivity"] not in SENSITIVITY_LEVELS:
             raise ValueError("Unknown sensitivity level")
+        mentions = item["mentions"]
+        if (
+            not isinstance(mentions, list)
+            or len(mentions) != len(set(mentions))
+            or not all(isinstance(peer, str) and CONTACT_ID.fullmatch(peer) for peer in mentions)
+            or (peers is not None and not set(mentions) <= peers | named(expected.get(item["id"], {})))
+        ):
+            raise ValueError("mentions must name chat peers once each")
         rid = item["id"]
         if not isinstance(rid, str) or rid not in expected or rid in seen:
             raise ValueError("Unknown or duplicate classification id")
@@ -617,10 +636,14 @@ def validate_classification(payload: Any, records: list[dict], domain_count: int
     return payload["items"]
 
 
-def classification_answer(payload: Any, task: dict, by_id: dict[str, dict], domain_count: int) -> list[dict]:
+def classification_answer(
+    payload: Any, task: dict, by_id: dict[str, dict], domain_count: int, peers: set[str]
+) -> list[dict]:
     """A classify request's items, checked against the numbers its prompt gave the memories, with memory keys."""
     keys = dict(zip(task["ids"], task["keys"], strict=True))
-    items = validate_classification(payload, [{**by_id[keys[i]], "id": i} for i in task["ids"]], domain_count)
+    items = validate_classification(
+        payload, [{**by_id[keys[i]], "id": i} for i in task["ids"]], domain_count, peers
+    )
     return [{**item, "id": keys[item["id"]]} for item in items]
 
 
@@ -696,7 +719,9 @@ def summary_unit(group: dict, by_id: dict[str, dict]) -> str:
 
 def classify_unit(row: dict, domains: list[dict], relations: dict[str, str]) -> str:
     """What a memory's classification follows from: the rules for its dimensions, the domains, the relation of its
-    chat peer and the memory as a prompt shows it."""
+    chat peer and the memory as a prompt shows it. Its mentions also follow from the other peers' relations, left
+    out here so that a new chat does not classify every memory again: a memory keeps the mentions it got when it was
+    classified."""
     shown = prompt_record(row)
     del shown["id"]
     return cache_key(
@@ -729,8 +754,6 @@ class LLMTasks:
     tasks of other stages than CACHED_FROM_SCRATCH are asked again and their answers replace the cached ones."""
 
     def __init__(self, args: argparse.Namespace, cache_path: Path | None = None):
-        from weclone.core.inference.llm_client import build_llm_client
-
         self.from_scratch = bool(getattr(args, "from_scratch", False))
 
         options = distill_profile.default_args()
@@ -739,19 +762,7 @@ class LLMTasks:
         options = self.options = distill_profile.resolve_llm_args(options)
         self.budget = input_budget(args)
         self.cache = LLMCache(cache_path)
-        self.client = build_llm_client(
-            options.llm_provider,
-            config_path=options.config_path,
-            model=options.model,
-            max_workers=options.batch_size,
-            timeout=options.timeout,
-            effort=options.effort,
-            reasoning_effort=options.reasoning_effort,
-            extra_body=options.extra_body,
-            structured_output=options.structured_output,
-            command=options.codex_command,
-            sandbox=options.codex_sandbox,
-        )
+        self.client = distill_profile.build_client(options)
 
     def run(self, tasks: list[dict], validate) -> list[Any]:
         """Each task's answer as `validate` returns it. `validate` is called for each answer as it comes back, and
@@ -1197,10 +1208,15 @@ def classify(
     )
     if tasks:
         results = get_runner().run(
-            tasks, lambda payload, task: classification_answer(payload, task, by_id, len(domains))
+            tasks,
+            lambda payload, task: classification_answer(payload, task, by_id, len(domains), set(relations)),
         )
         answered = {
-            units[item["id"]]: {"fields": item["fields"], "sensitivity": item["sensitivity"]}
+            units[item["id"]]: {
+                "fields": item["fields"],
+                "sensitivity": item["sensitivity"],
+                "mentions": item["mentions"],
+            }
             for batch in results
             for item in batch
         }
@@ -1328,9 +1344,16 @@ def run(args: argparse.Namespace) -> dict:
                 {"items": load(classification_path)}, records, len(domains)
             )
             relations = load(relation_path)
-            # Summaries see each memory's privacy level, and the output sources keep it.
-            levels = {item["id"]: item["sensitivity"] for item in classifications}
-            by_id = {rid: {**row, "sensitivity": levels[rid]} for rid, row in by_id.items()}
+            # Summaries see each memory's privacy level, and the output sources keep it and its mentions.
+            labels = {item["id"]: item for item in classifications}
+            by_id = {
+                rid: {
+                    **row,
+                    "sensitivity": labels[rid]["sensitivity"],
+                    "mentions": [peer for peer in labels[rid]["mentions"] if peer != row["peer"]],
+                }
+                for rid, row in by_id.items()
+            }
             groups = summary_groups(classifications, by_id, domains)
             results = summarize(groups, by_id, args, budget, get_runner, cache, fresh)
             referenced_by_dim = defaultdict(set)

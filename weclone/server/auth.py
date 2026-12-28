@@ -9,6 +9,7 @@ import threading
 import time
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
+from typing import Callable
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -39,6 +40,8 @@ class AuthStore:
         self._assistant: tuple[float, bytes | None] | None = None
         self._key_lock = threading.RLock()
         self._generation = ""
+        # Called with the data key after each sign-in in encrypted mode.
+        self.on_unlock: Callable[[bytes], None] | None = None
         with self.connect() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS auth_state (
@@ -162,7 +165,9 @@ class AuthStore:
             if key is not None:
                 with self._key_lock:
                     self._keys[digest] = (expires, key)
-            return token, expires
+        if key is not None and self.on_unlock is not None:
+            self.on_unlock(key)
+        return token, expires
 
     @staticmethod
     def digest(token: str):

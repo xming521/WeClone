@@ -128,7 +128,8 @@ def boundary_candidates(row):
 
 
 def number_observations(text, parsed):
-    p = parsed[text]
+    """Dates and clock times by pattern, and the numbers LTP finds, none without its parses."""
+    p = parsed[text] if parsed else {"cws": [], "pos": [], "starts": [], "ends": []}
     result = []
     for i, (token, pos, start, end) in enumerate(
         zip(p["cws"], p["pos"], p["starts"], p["ends"], strict=True)

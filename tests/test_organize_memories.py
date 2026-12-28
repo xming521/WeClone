@@ -48,15 +48,14 @@ def record(rid, kind="S", memory_type="stable_fact", sample="one", tags=None):
     return {
         "id": rid, "sample": sample, "peer": "peer1", "kind": kind,
         "sample_time": "2025-01-01", "type": memory_type,
-        "content": f"B的记忆 {rid}", "tags": tags or [], "origins": [], "importance": 2, "confidence": 3,
+        "content": f"<我>的记忆 {rid}", "tags": tags or [], "origins": [], "importance": 2, "confidence": 3,
     }
 
 
 @pytest.mark.parametrize("content,expected_content", [
-    ("B研究AI和API。", "B研究AI和API。"),
-    ("B与A约定见面。", "B与peer1约定见面。"),
-    ("Ａ与B讨论ＡＩ。", "peer1与B讨论ＡＩ。"),
-    ("A与B讨论A股和Ａ股。", "peer1与B讨论A股和Ａ股。"),
+    ("<我>研究AI和API。", "<我>研究AI和API。"),
+    ("<我>与<对方>约定见面。", "<我>与peer1约定见面。"),
+    ("<对方>与<我>讨论A股和Ａ股。", "peer1与<我>讨论A股和Ａ股。"),
 ])
 def test_prompt_record_limits_metadata_without_changing_source(content, expected_content):
     source = {**record("x"), "content": content, "status": "ongoing", "people": ["B"], "event_types": ["daily_event"]}
@@ -65,7 +64,7 @@ def test_prompt_record_limits_metadata_without_changing_source(content, expected
     assert organize.prompt_record(source) == expected
     assert organize.prompt_record(source, include_sample_time=True) == {**expected, "sample_time": "2025-01-01"}
     assert json.dumps(source) == original
-    assert organize.prompt_record(record("basic")) == {"id": "basic", "content": "B的记忆 basic"}
+    assert organize.prompt_record(record("basic")) == {"id": "basic", "content": "<我>的记忆 basic"}
 
 
 def write_input(root):
@@ -74,10 +73,10 @@ def write_input(root):
         "messages": [{"role": "assistant", "content": "RAW_CHAT_MUST_NOT_ENTER_PROMPTS"}],
     }
     profile = {**sample, "state_memories": [
-        {"type": "goal", "content": "B计划周末去郊游。", "tags": ["出行旅行"], "importance": 2, "confidence": 3},
+        {"type": "goal", "content": "<我>计划周末去郊游。", "tags": ["出行旅行"], "importance": 2, "confidence": 3},
     ]}
     event = {**sample, "event_memories": {"surface_events": [
-        {"surface_event": "B与朋友约定周末郊游。", "event_types": ["commitment_event"], "tags": ["出行旅行"],
+        {"surface_event": "<我>与朋友约定周末郊游。", "event_types": ["commitment_event"], "tags": ["出行旅行"],
          "importance": 2, "confidence": 3},
     ]}}
     for folder, value in (("state_people", profile), ("event_people", event)):
@@ -192,7 +191,7 @@ def test_an_unknown_window_uses_the_default(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("reduced", [False, True])
 def test_token_budget_splits_summary_and_cross_batch_merge(reduced):
-    rows = ([{"attr": "职业", "value": "B从事算法工作。", "source_ids": [rid]} for rid in ("a", "b")]
+    rows = ([{"attr": "职业", "value": "<我>从事算法工作。", "source_ids": [rid]} for rid in ("a", "b")]
             if reduced else [organize.prompt_record(record(rid)) for rid in ("a", "b")])
     counter = organize.InputBudget(8192, "o200k_base")
     limit = max(counter.count(organize.pack_summary(1, [row], reduced=reduced)[0]["prompt"]) for row in rows)
@@ -323,7 +322,7 @@ def test_classify_prompts_share_rules_and_domains_before_memories():
                                     "duplicate_domain", "no_sensitivity", "unknown_sensitivity"])
 def test_classification_rejects_lost_ids_wrong_dimensions_and_domains(defect):
     rows = [record("s"), record("e", "ES", "ES")]
-    payload = {"items": [{"id": "s", "fields": [field(1)], "sensitivity": "normal"}, {"id": "e", "fields": [field(5)], "sensitivity": "normal"}]}
+    payload = {"items": [{"id": "s", "fields": [field(1)], "sensitivity": "normal", "mentions": []}, {"id": "e", "fields": [field(5)], "sensitivity": "normal", "mentions": []}]}
     first = payload["items"][0]["fields"]
     if defect == "missing":
         payload["items"].pop()
@@ -358,12 +357,12 @@ def test_classification_rejects_lost_ids_wrong_dimensions_and_domains(defect):
 def test_multi_assignment_and_empty_result_are_supported():
     rows = [record("a"), record("b")]
     payload = {"items": [
-        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal"},
-        {"id": "b", "fields": [], "sensitivity": "normal"},
+        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal", "mentions": []},
+        {"id": "b", "fields": [], "sensitivity": "normal", "mentions": []},
     ]}
     assert organize.validate_classification(payload, rows, 2) == [
-        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal"},
-        {"id": "b", "fields": [], "sensitivity": "normal"},
+        {"id": "a", "fields": [field(1), field(1, 2), field(4, 2)], "sensitivity": "normal", "mentions": []},
+        {"id": "b", "fields": [], "sensitivity": "normal", "mentions": []},
     ]
 
 
@@ -448,7 +447,7 @@ def test_task_schema_follows_stage_and_overrides():
     assert organize.task_schema({"stage": "split_topic", "schema": {"type": "object"}}) == {"type": "object"}
 
 
-def fake_runner(fields_for, seen, *, value="B计划与朋友周末郊游。"):
+def fake_runner(fields_for, seen, *, value="<我>计划与朋友周末郊游。"):
     """Stand-in for LLMTasks that answers every organizer stage."""
 
     class Runner:
@@ -464,9 +463,9 @@ def fake_runner(fields_for, seen, *, value="B计划与朋友周末郊游。"):
                 elif task["stage"] == "tag_domains":
                     payload = {"items": [{"id": i, "domain": 1} for i in task["ids"]]}
                 elif task["stage"] == "peers":
-                    payload = {"relation": " B的 朋友 "}
+                    payload = {"relation": " <我>的 朋友 "}
                 elif task["stage"] == "classify":
-                    payload = {"items": [{"id": local, "fields": fields_for(key), "sensitivity": "private"}
+                    payload = {"items": [{"id": local, "fields": fields_for(key), "sensitivity": "private", "mentions": []}
                                          for local, key in zip(task["ids"], task["keys"])]}
                 elif "members" in task:
                     payload = {"groups": [
@@ -553,7 +552,7 @@ def test_prepare_rejects_a_changed_input_snapshot(tmp_path):
     _, profile = write_input(input_dir)
     organize.run(run_args(input_dir, output_dir, "prepare"))
     organize.run(run_args(input_dir, output_dir, "prepare"))
-    profile["state_memories"][0]["content"] = "B计划周末去爬山。"
+    profile["state_memories"][0]["content"] = "<我>计划周末去爬山。"
     organize.save(input_dir / "state_people" / "peer.json", [profile])
     with pytest.raises(ValueError, match="snapshot changed"):
         organize.run(run_args(input_dir, output_dir, "prepare"))
@@ -574,7 +573,7 @@ def test_classify_stage_sends_preferences_with_preference_rules(tmp_path, monkey
     input_dir, output_dir = tmp_path / "input", tmp_path / "output"
     _, profile = write_input(input_dir)
     profile["state_memories"].append(
-        {"type": "preference", "content": "B喜欢徒步。", "tags": ["户外运动"], "importance": 2, "confidence": 3}
+        {"type": "preference", "content": "<我>喜欢徒步。", "tags": ["户外运动"], "importance": 2, "confidence": 3}
     )
     organize.save(input_dir / "state_people" / "peer.json", [profile])
 
@@ -598,7 +597,7 @@ def test_classify_stage_sends_preferences_with_preference_rules(tmp_path, monkey
         assert not any(key in task["prompt"] for key in task["keys"])
     assert {rid for task in tasks for rid in task["keys"]} == {row["id"] for row in records}
     assert organize.load(output_dir / "classifications.json") == [
-        {"id": row["id"], "fields": [], "sensitivity": "private"} for row in records
+        {"id": row["id"], "fields": [], "sensitivity": "private", "mentions": []} for row in records
     ]
 
 
@@ -606,12 +605,12 @@ def test_peer_memories_keep_mentions_state_first_then_important_events_in_time_o
     rows = [{**record(rid, kind=kind), "peer": peer, "content": content, "importance": importance,
              "sample_time": time}
             for rid, kind, peer, content, importance, time in [
-                ("e1", "ES", "P10", "B与A吃饭。", 2, "2024-03"),
-                ("e2", "ES", "P10", "B请A帮忙。", 4, "2024-02"),
-                ("s1", "S", "P10", "B与A是同事。", 2, "2024-04"),
-                ("e3", "ES", "P10", "B看了A股行情。", 5, "2024-01"),
-                ("e4", "ES", "P2", "B与A约饭。", 2, "2024-01"),
-                ("e5", "ES", "P3", "B在学习。", 5, "2024-01"),
+                ("e1", "ES", "P10", "<我>与<对方>吃饭。", 2, "2024-03"),
+                ("e2", "ES", "P10", "<我>请<对方>帮忙。", 4, "2024-02"),
+                ("s1", "S", "P10", "<我>与<对方>是同事。", 2, "2024-04"),
+                ("e3", "ES", "P10", "<我>看了A股行情。", 5, "2024-01"),
+                ("e4", "ES", "P2", "<我>与<对方>约饭。", 2, "2024-01"),
+                ("e5", "ES", "P3", "<我>在学习。", 5, "2024-01"),
             ]]
     selected = organize.peer_memories(rows, limit=2)
     assert list(selected) == ["P2", "P10"]
@@ -620,7 +619,7 @@ def test_peer_memories_keep_mentions_state_first_then_important_events_in_time_o
 
 
 @pytest.mark.parametrize("payload,expected", [
-    ({"relation": " B的 同事 "}, "B的 同事"),
+    ({"relation": " <我>的 同事 "}, "<我>的 同事"),
     ({"relation": ""}, ""),
     ({}, ValueError),
     ({"relation": "同事", "note": "x"}, ValueError),
@@ -639,7 +638,7 @@ def test_peer_relations_reach_classify_prompts_and_organized_peers(tmp_path, mon
     input_dir, output_dir = tmp_path / "input", tmp_path / "output"
     sample, profile = write_input(input_dir)
     profile["state_memories"].append(
-        {"type": "goal", "content": "B打算和大学同学A一起去郊游。", "tags": ["出行旅行"], "importance": 2, "confidence": 3}
+        {"type": "goal", "content": "<我>打算和大学同学<对方>一起去郊游。", "tags": ["出行旅行"], "importance": 2, "confidence": 3}
     )
     organize.save(input_dir / "state_people" / "peer.json", [profile, {**profile, "id": "sample2", "chat_with_id": "P2",
                                                                        "state_memories": profile["state_memories"][:1]}])
@@ -654,20 +653,20 @@ def test_peer_relations_reach_classify_prompts_and_organized_peers(tmp_path, mon
     requests = [task for task in seen if task["stage"] == "peers"]
     assert [task["peer"] for task in requests] == ["P1"]
     assert requests[0]["prompt"].startswith(prompts.PEER_RULES)
-    assert "B打算和大学同学P1一起去郊游。" in requests[0]["prompt"] and "B计划周末去郊游" not in requests[0]["prompt"]
-    assert organize.load(output_dir / "peer_relations.json") == {"P1": "B的 朋友"}
+    assert "<我>打算和大学同学P1一起去郊游。" in requests[0]["prompt"] and "<我>计划周末去郊游" not in requests[0]["prompt"]
+    assert organize.load(output_dir / "peer_relations.json") == {"P1": "<我>的 朋友"}
     classify = [task["prompt"] for task in seen if task["stage"] == "classify"]
-    block = prompts.domain_block(DOMAINS) + "\n## 聊天对象\nP1：B的 朋友\n"
+    block = prompts.domain_block(DOMAINS) + "\n## 聊天对象\nP1：<我>的 朋友\n"
     assert classify and all(block in prompt for prompt in classify)
     assert all(prompt.index(block) < prompt.index("记忆：") for prompt in classify)
     output = organize.load(output_dir / "organized_memories.json")
-    assert {peer: info["relation"] for peer, info in output["peers"].items()} == {"P1": "B的 朋友", "P2": ""}
+    assert {peer: info["relation"] for peer, info in output["peers"].items()} == {"P1": "<我>的 朋友", "P2": ""}
 
 
 @pytest.mark.parametrize("split", [False, True])
 def test_relation_summary_isolates_peers_through_split_and_reduce(split):
     rows = {f"{peer}-{i}": {**record(f"{peer}-{i}"), "peer": peer,
-                          "content": "B与聊天对象是同事，王老师是B的导师。" * (150 if split else 1)}
+                          "content": "<我>与聊天对象是同事，王老师是<我>的导师。" * (150 if split else 1)}
             for peer in ("P1", "P2") for i in range(3)}
     groups = [{"dim": 6, "peer": peer, "source_ids": [rid for rid, row in rows.items() if row["peer"] == peer]}
               for peer in ("P1", "P2")]
@@ -690,7 +689,7 @@ def test_relation_summary_isolates_peers_through_split_and_reduce(split):
                 budget.check(task["prompt"])
                 stages.append(task["stage"])
                 results.append(validate({"facts": [
-                    {"attr": "关系状态", "value": f"B与{peer}是同事。", "source_ids": task["source_ids"], "sensitivity": "normal", "time_scope": "current"},
+                    {"attr": "关系状态", "value": f"<我>与{peer}是同事。", "source_ids": task["source_ids"], "sensitivity": "normal", "time_scope": "current"},
                 ]}, task))
             return results
 
@@ -705,7 +704,7 @@ def test_relation_summary_isolates_peers_through_split_and_reduce(split):
 @pytest.mark.parametrize("defect", ["unknown", "empty", "duplicate", "no_sensitivity", "unknown_sensitivity",
                                     "unknown_time_scope"])
 def test_summary_rejects_invalid_references(defect):
-    result = {"facts": [{"attr": "职业", "value": "B从事算法工作。", "source_ids": ["a"], "sensitivity": "normal", "time_scope": "current"}]}
+    result = {"facts": [{"attr": "职业", "value": "<我>从事算法工作。", "source_ids": ["a"], "sensitivity": "normal", "time_scope": "current"}]}
     if defect == "unknown":
         result["facts"][0]["source_ids"] = ["fake"]
     elif defect == "empty":
@@ -734,7 +733,7 @@ def bare_runner(cache_path, client):
 
 
 def test_llm_retry_truncation_and_content_addressed_resume(tmp_path):
-    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal"}]}
+    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal", "mentions": []}]}
 
     def answer(request):
         assert request.json_schema == organize.CLASSIFY_SCHEMA
@@ -762,7 +761,7 @@ def test_failed_tasks_are_not_cached_and_a_rerun_asks_only_them(tmp_path):
 
     def answer(request):
         prompt = request.messages[0]["content"]
-        payload = {"items": [{"id": prompt[-1], "fields": [field(1)], "sensitivity": "normal"}]}
+        payload = {"items": [{"id": prompt[-1], "fields": [field(1)], "sensitivity": "normal", "mentions": []}]}
         if prompt in broken:
             return LLMResponse(ok=False, error="quota")
         return LLMResponse(ok=True, parsed_json=payload, finish_reason="stop")
@@ -797,7 +796,7 @@ def test_llm_resume_ignores_configuration_changes(tmp_path, monkeypatch):
     config.write_text(json.dumps(settings))
     args = SimpleNamespace(config_path=config, llm_provider=None, output_dir=tmp_path,
                            max_context_tokens=8192, token_encoding="o200k_base", tokenizer_file=None)
-    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal"}]}
+    payload = {"items": [{"id": "a", "fields": [field(1)], "sensitivity": "normal", "mentions": []}]}
 
     client = FakeClient(lambda request: LLMResponse(ok=True, parsed_json=payload, finish_reason="stop"))
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **kw: client)
@@ -895,7 +894,7 @@ def test_summary_request_limit_counts_unique_sources_across_groups():
 def test_oversized_group_reduces_across_batches_without_losing_sources():
     rows = [record(str(i), memory_type="goal", sample=str(i)) for i in range(5)]
     for row in rows:
-        row["content"] = "B计划出行。" * 180
+        row["content"] = "<我>计划出行。" * 180
     stages = []
 
     class Runner:
@@ -903,7 +902,7 @@ def test_oversized_group_reduces_across_batches_without_losing_sources():
             results = []
             for task in tasks:
                 stages.append(task["stage"])
-                payload = {"facts": [{"attr": "出行计划", "value": "B计划出行。", "source_ids": task["source_ids"], "sensitivity": "normal", "time_scope": "current"}]}
+                payload = {"facts": [{"attr": "出行计划", "value": "<我>计划出行。", "source_ids": task["source_ids"], "sensitivity": "normal", "time_scope": "current"}]}
                 results.append(validate(payload, task))
             return results
 
@@ -1040,19 +1039,19 @@ def write_sessions(root, files):
 
 
 def test_memory_keys_do_not_follow_the_reading_order_or_other_chats(tmp_path):
-    first = session("a1", "P1", [("B计划周末去郊游。", ["出行旅行"]), ("B想学潜水。", ["运动"])],
-                    [("B与朋友约定周末郊游。", ["出行旅行"])])
-    second = session("b1", "P2", [("B在读研究生。", ["学业"])])
+    first = session("a1", "P1", [("<我>计划周末去郊游。", ["出行旅行"]), ("<我>想学潜水。", ["运动"])],
+                    [("<我>与朋友约定周末郊游。", ["出行旅行"])])
+    second = session("b1", "P2", [("<我>在读研究生。", ["学业"])])
     write_sessions(tmp_path / "before", {"a.json": [first], "b.json": [second]})
     # The same sessions read in the other order, one moved to another file, with a new chat besides.
-    third = session("c1", "P3", [("B养了一只猫。", ["宠物"])])
+    third = session("c1", "P3", [("<我>养了一只猫。", ["宠物"])])
     write_sessions(tmp_path / "after", {"a.json": [third, second], "z.json": [first]})
     before, _ = organize.read_memories(tmp_path / "before")
     after, peers = organize.read_memories(tmp_path / "after")
     keys = {row["content"]: row["id"] for row in before}
     assert {row["content"]: row["id"] for row in after if row["peer"] != "P3"} == keys
-    assert keys["B计划周末去郊游。"] == organize.memory_key("a1", "S", "B计划周末去郊游。")
-    assert keys["B与朋友约定周末郊游。"] == organize.memory_key("a1", "ES", "B与朋友约定周末郊游。")
+    assert keys["<我>计划周末去郊游。"] == organize.memory_key("a1", "S", "<我>计划周末去郊游。")
+    assert keys["<我>与朋友约定周末郊游。"] == organize.memory_key("a1", "ES", "<我>与朋友约定周末郊游。")
     assert all(len(key) == 16 for key in keys.values())
     # Nor does their order: by session, then by place in its answer.
     assert [row["id"] for row in after if row["peer"] != "P3"] == [row["id"] for row in before]
@@ -1086,7 +1085,7 @@ class UpdateRunner:
             elif task["stage"] == "peers":
                 payload = {"relation": "朋友"}
             elif task["stage"] == "classify":
-                payload = {"items": [{"id": local, "fields": self.fields(self.records[key]), "sensitivity": "normal"}
+                payload = {"items": [{"id": local, "fields": self.fields(self.records[key]), "sensitivity": "normal", "mentions": []}
                                      for local, key in zip(task["ids"], task["keys"])]}
             else:
                 facts = [[{"attr": "事项", "value": "、".join(row["content"] for row in member["rows"]),
@@ -1115,8 +1114,8 @@ def summary_targets(tasks):
     )
 
 
-FIRST = session("a1", "P1", [("B计划周末去郊游。", ["出行旅行"])], [("B与A约定周末郊游。", ["出行旅行"])])
-SECOND = session("b1", "P2", [("B准备申请读博。", ["读博"])])
+FIRST = session("a1", "P1", [("<我>计划周末去郊游。", ["出行旅行"])], [("<我>与<对方>约定周末郊游。", ["出行旅行"])])
+SECOND = session("b1", "P2", [("<我>准备申请读博。", ["读博"])])
 
 
 def organize_run(root, run, chats, previous=None, *, from_scratch=False):
@@ -1148,7 +1147,7 @@ def test_an_update_asks_only_what_new_data_touches_and_keeps_fact_keys(tmp_path,
     }
     # The first chat's relation prompt is as before, so the cache answers it.
     assert [task["prompt"] for task in seen if task["stage"] == "peers"] == first_peers
-    new_key = organize.memory_key("b1", "S", "B准备申请读博。")
+    new_key = organize.memory_key("b1", "S", "<我>准备申请读博。")
     assert [task["keys"] for task in seen if task["stage"] == "classify"] == [[new_key]]
     assert summary_targets(seen) == [(3, "学业", None)]
     old = {fact["key"]: fact for fact in before["facts"]}
@@ -1200,14 +1199,14 @@ def test_new_tags_that_fit_no_domain_get_domains_of_their_own(monkeypatch):
             task = tasks[0]
             if task["stage"] == "tag_domains":
                 return [validate({"items": [{"id": i, "domain": 0 if i > 1 else 2} for i in task["ids"]]}, task)]
-            payload = {"domains": [{"name": "宠物", "description": "B养的猫和日常照料"}],
+            payload = {"domains": [{"name": "宠物", "description": "<我>养的猫和日常照料"}],
                        "items": [{"id": 1, "domain": 3}, {"id": 2, "domain": 1}]}
             return [validate(payload, task)]
 
     previous = {"domains": DOMAINS, "tags": {"出行旅行": 1}}
     counts = Counter({"出行旅行": 5, "读博": 4, "猫": 3, "露营": 2})
     domains, mapping = organize.extend_domains(previous, ["出行旅行", "读博", "猫", "露营"], counts, Runner())
-    assert domains == DOMAINS + [{"name": "宠物", "description": "B养的猫和日常照料"}]
+    assert domains == DOMAINS + [{"name": "宠物", "description": "<我>养的猫和日常照料"}]
     assert mapping == {"出行旅行": 1, "读博": 2, "猫": 3, "露营": 1}
     assert previous == {"domains": DOMAINS, "tags": {"出行旅行": 1}}
     [placing, adding] = seen
@@ -1264,16 +1263,17 @@ def test_from_scratch_asks_again_and_replaces_answers_but_keeps_peer_relations(t
 def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch, storage, tmp_path):
     from weclone.data.agent import build_cost, chat_snapshot, distill_event, distill_profile, llm_profile_hierarchy
     from weclone.data.agent import profile_pipeline as pipeline
+    from weclone.data.agent.distill_style import run as distill_style
     from weclone.server import profile_summary
 
     codex = {"model": "m", "effort": "low", "batch_size": 1, "timeout": 30, "command": "codex", "sandbox": "read-only"}
     settings = storage(extra={"codex_exec_args": codex})
     found = {"backend": {"max_context_tokens": 64000}, "chats": {}, "problems": []}
     monkeypatch.setattr(pipeline, "check", lambda *args, **kwargs: found)
-    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people: None)
+    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people, **_: None)
     monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
     wholes = []
-    monkeypatch.setattr(build_cost, "count", lambda chats, args, purpose, whole: wholes.append(whole) or ({}, {}))
+    monkeypatch.setattr(build_cost, "count", lambda chats, args, purpose, whole, level: wholes.append(whole) or ({}, {}))
     monkeypatch.setattr(build_cost, "chats_of_snapshot", lambda people: [])
     monkeypatch.setattr(build_cost, "describe", lambda *args: None)
     for module in (distill_profile, distill_event):
@@ -1287,12 +1287,13 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
         (output / "profile_hierarchy.json").write_text("{}")
 
     monkeypatch.setattr(organize, "main", lambda argv: argvs.update(organize=argv))
+    monkeypatch.setattr(distill_style, "main", lambda argv: None)
     monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
     monkeypatch.setattr(profile_summary, "build_summaries", lambda run: (lambda: "", ""))
 
     def build(run, shown, **kwargs):
         monkeypatch.setattr(pipeline, "shown_run", lambda: shown)
-        pipeline.run(with_style=False, output_dir=tmp_path / run, config_path=settings, confirmed=True, **kwargs)
+        pipeline.run(purpose="assistant", output_dir=tmp_path / run, config_path=settings, confirmed=True, **kwargs)
         organize_argv, hierarchy_argv = argvs["organize"], argvs["hierarchy"]
         previous = organize_argv[organize_argv.index("--previous-run") + 1] if "--previous-run" in organize_argv else None
         return previous, "--from-scratch" in organize_argv, "--from-scratch" in hierarchy_argv, wholes[-1]
@@ -1301,3 +1302,17 @@ def test_a_build_updates_the_profile_shown_unless_told_to_reorganize(monkeypatch
     assert build("first", None) == (None, False, False, True)
     assert build("update", shown) == (str(shown), False, False, False)
     assert build("again", shown, reorganize=True) == (str(shown), True, True, True)
+
+
+def test_classification_mentions_name_known_chat_peers_only():
+    # P7 has no relation to list, but the text names them; APP3 names no one.
+    records = [{"id": "a", "kind": "S", "type": "fact", "peer": "P1", "content": "P7借了我钱，在APP3上转的"}]
+
+    def item(mentions):
+        return {"items": [{"id": "a", "fields": [], "sensitivity": "normal", "mentions": mentions}]}
+
+    found = organize.validate_classification(item(["P1", "P2", "P7"]), records, 1, {"P2"})
+    assert found[0]["mentions"] == ["P1", "P2", "P7"]
+    for wrong in (["P3"], ["前女友"], ["P2", "P2"]):
+        with pytest.raises(ValueError, match="mentions"):
+            organize.validate_classification(item(wrong), records, 1, {"P2"})

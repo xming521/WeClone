@@ -25,7 +25,7 @@ uv pip install -e .         # 国内镜像：-i https://pypi.tuna.tsinghua.edu.c
 
 ## 配置模型后端
 
-抽取画像、整理记忆和生成画像总结都调用 API 模型，由 `agent_distill_args.llm_provider` 选择后端。下面这些项也可以在网页设置页的「模型服务」里填写和测试连接，保存时只改这几项，`settings.jsonc` 的注释和其他设置保持原样：
+抽取画像、整理记忆、生成画像总结和 AI 分身都调用大模型，由 `agent_distill_args.llm_provider` 选择后端。下面这些项也可以在网页设置页的「模型服务」里填写和测试连接，保存时只改这几项，`settings.jsonc` 的注释和其他设置保持原样：
 
 - `codex_exec`（默认）：通过本机的 [Codex CLI](https://github.com/openai/codex) 调用模型，需要先安装并登录。模型和推理强度在 `codex_exec_args` 中设置。
 - `api`：任意兼容 OpenAI Chat Completions 的接口。地址、密钥和模型名填在 `make_dataset_args` 的 `base_url`、`llm_api_key`、`model_name`，其余在 `agent_distill_args` 中设置：

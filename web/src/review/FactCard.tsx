@@ -161,7 +161,7 @@ export function FactCard({
                   </time>
                   <PrivacyBadge level={source?.sensitivity} />
                 </div>
-                <p>{source?.content ?? t(($) => $.review.fact.noContent)}</p>
+                <p>{source?.content ? displayProfileText(source.content) : t(($) => $.review.fact.noContent)}</p>
                 <TagList tags={source?.tags ?? []} />
                 <SourceScores source={source} />
               </div>

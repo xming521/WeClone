@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import type zhCN from '../i18n/locales/zh-CN/translation.json';
 import type { StyleContact, StyleInput, StyleLeaf, VariationClass } from './types';
+// The traits, shared with the clone's prompt (weclone/harness/style.py).
+import catalog from '../../../weclone/data/agent/distill_style/traits.json';
 
 export type TraitGroupId = 'typing' | 'words' | 'emotion' | 'manner';
 
@@ -21,9 +23,9 @@ export function groupVars(id: TraitGroupId): CSSProperties {
 }
 
 /** A trait is shown only when it appears at least once in 25 messages. */
-export const MIN_RATE = 0.04;
+export const MIN_RATE = catalog.min_rate;
 /** Above this share of undecided messages the rate could sit almost anywhere. */
-const MAX_MISSING = 0.3;
+const MAX_MISSING = catalog.max_missing;
 
 // Bubbles are shaded by how often the trait shows up.
 export const TIERS = [
@@ -58,205 +60,7 @@ interface TraitSpec {
   forms?: string;
 }
 
-const SPECS: TraitSpec[] = [
-  {
-    id: 'lineBreakPunctuation',
-    item: '088',
-    paths: ['surface/unpunctuated_boundary_rate'],
-    group: 'typing',
-    unit: 'boundaries',
-  },
-  {
-    id: 'noPunctuation',
-    item: '086',
-    paths: ['surface/bubble_no_punctuation_rate'],
-    group: 'typing',
-    unit: 'bubbles',
-  },
-  {
-    id: 'splitMessages',
-    item: 'burst_pattern',
-    paths: ['surface/message_newline_burst_rate'],
-    group: 'typing',
-  },
-  {
-    id: 'shortMessages',
-    item: '218',
-    paths: [
-      'surface/message_length_shares/1-2',
-      'surface/message_length_shares/3-4',
-      'surface/message_length_shares/5-8',
-    ],
-    group: 'typing',
-  },
-  {
-    id: 'modalParticles',
-    item: '097-098',
-    paths: ['surface/message_rate'],
-    group: 'words',
-    forms: 'surface/forms',
-  },
-  {
-    id: 'repeatedCharacters',
-    item: '106-107,109',
-    paths: ['surface/message_rate'],
-    group: 'words',
-    forms: 'surface/forms',
-  },
-  {
-    id: 'internetSlang',
-    item: '007',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'words',
-    forms: 'contextual/expressions',
-  },
-  {
-    id: 'jargon',
-    item: '009',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'words',
-    forms: 'contextual/expressions',
-  },
-  {
-    id: 'degreeWords',
-    item: '163',
-    paths: ['contextual/message_rate'],
-    group: 'words',
-    forms: 'surface/forms',
-  },
-  {
-    id: 'reduplication',
-    item: '016',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'words',
-    forms: 'contextual/expressions',
-  },
-  {
-    id: 'profanity',
-    item: '245',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'words',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'emotional',
-    item: '153,160',
-    paths: ['contextual/message_rate'],
-    group: 'emotion',
-  },
-  {
-    id: 'implicitEmotion',
-    item: '153,160',
-    paths: ['contextual/modes/message_rates/implicit'],
-    group: 'emotion',
-  },
-  {
-    id: 'symbolicEmotion',
-    item: '153,160',
-    paths: ['contextual/modes/message_rates/symbolic'],
-    group: 'emotion',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'laughter',
-    item: '099-105',
-    paths: ['contextual/message_rate'],
-    group: 'emotion',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'grumbling',
-    item: '158',
-    paths: ['contextual/message_rate'],
-    group: 'emotion',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'snark',
-    item: '159',
-    paths: ['contextual/message_rate'],
-    group: 'emotion',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'teasing',
-    item: '174-175',
-    paths: ['175/contextual/message_occurrence_rate'],
-    group: 'emotion',
-  },
-  {
-    id: 'direct',
-    item: '138',
-    paths: ['contextual/attributes/directness/message_rates/explicit'],
-    group: 'manner',
-    when: 'stance',
-    unit: 'stances',
-  },
-  {
-    id: 'matterOfFact',
-    item: '228',
-    paths: ['contextual/label_message_rates/matter'],
-    group: 'manner',
-  },
-  {
-    id: 'suggestions',
-    item: '136-137',
-    paths: ['contextual/attributes/act/message_rates/suggestion'],
-    group: 'manner',
-    when: 'request',
-    unit: 'requests',
-  },
-  {
-    id: 'questions',
-    item: '052,211',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'manner',
-  },
-  {
-    id: 'followUps',
-    item: '210',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'manner',
-  },
-  {
-    id: 'elaborates',
-    item: '219',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'manner',
-  },
-  {
-    id: 'advice',
-    item: '256',
-    paths: ['contextual/message_advice_occurrence_rate'],
-    group: 'manner',
-  },
-  {
-    id: 'hedging',
-    item: '120-127',
-    paths: ['contextual/message_rate'],
-    group: 'manner',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'emphasis',
-    item: '146-150',
-    paths: ['contextual/message_rate'],
-    group: 'manner',
-    forms: 'contextual/forms',
-  },
-  {
-    id: 'agreement',
-    item: '231',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'manner',
-  },
-  {
-    id: 'metaphors',
-    item: '166',
-    paths: ['contextual/message_occurrence_rate'],
-    group: 'manner',
-  },
-];
+const SPECS = catalog.traits as TraitSpec[];
 
 export interface ContactRate {
   contact: StyleContact;

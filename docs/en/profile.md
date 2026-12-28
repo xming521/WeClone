@@ -13,7 +13,7 @@ weclone-cli server
 Open http://127.0.0.1:5175, set a password and go to the Build portrait page. The home page leads there while you have no portrait, and later you reach it from Settings → Portrait versions. First choose what the portrait is for:
 
 - Personal assistant: extracts the portrait and events.
-- Clone: also extracts your speaking style, which needs the [speaking style dependencies](installation.md#speaking-style-dependencies).
+- AI clone: then choose a level. Quick makes no model calls, Standard extracts a portrait from part of your chats, and Full extracts it from every chat along with your speaking style, which needs the [speaking style dependencies](installation.md#speaking-style-dependencies).
 
 The page checks your setup and lists any missing settings with how to fix them. Telegram and WhatsApp chats, and chats in the generic CSV format, can be uploaded on this page, and each upload becomes a source, see [Preparing Data](data.md). The model backend is chosen on this page too, the API by default when the Codex CLI isn't installed. For the Codex CLI, set the model and reasoning effort. For an API, choose the provider, paste the key, test the connection and pick one of the models the endpoint lists; for a service not in the list, choose "Another OpenAI-compatible service" and enter its base URL. Saved choices also show under Model service on the Settings page and apply to later builds. Agree to send your chats to the model service and start the build. It runs in a background process, so closing the page doesn't stop it. The page shows the progress of each stage, and the top bar of other pages shows "Building n/N". The stages are:
 
@@ -22,12 +22,15 @@ The page checks your setup and lists any missing settings with how to fix them. 
 3. Induce domains, then classify and summarize the memories, giving every fact a privacy level and a time scope
 4. Group each domain's facts into topics and build the portrait hierarchy
 5. Write the portrait summary
-6. Extract speaking style (`--purpose clone` only)
+6. Extract speaking style (AI clone at the Full level only)
+
+A build without speaking style counts your typing habits after step 1, for an AI clone to use. A clone's build at the Quick level ends there.
 
 | Option | Description |
 |---|---|
 | `--output-dir <dir>` | Result directory, which must be new. Defaults to a timestamped directory under `dataset/res_csv/agent/profile_runs/` |
 | `--max-context-tokens <limit>` | Input token limit for memory organization and the hierarchy. Defaults to 95% of the model's context window, read from the model catalog for Codex and from `agent_distill_args.context_window` for the API, or 128000 when neither tells |
+| `--level <level>` | Level of an AI clone: `quick`, `standard` or `full`, `full` by default |
 | `--reorganize` | Regroup domains from scratch, see [Update the portrait](#update-the-portrait) |
 | `--yes` | Skip the confirmation to send, for scripts |
 
@@ -67,10 +70,11 @@ Open http://127.0.0.1:5175 and sign in with the shared password (see [Security](
 | Page | Purpose |
 |---|---|
 | Portrait (`#/`) | Browse the portrait by domain and topic, adopt, edit or reject each fact, and see the chat each fact came from |
-| Style (`#/style`) | View the speaking style extracted with `--purpose clone` |
+| Style (`#/style`) | View the speaking style extracted by an AI clone build at the Full level |
 | Portrait summary (`#/summary`) | Generate and approve a summary per domain and privacy level, and copy them for a personal assistant |
 | Assistants (`#/assistant`) | Choose the level and domains assistants can read, and generate their token |
 | Bots (`#/bots`) | Generate the token chat bots call the clone with. See [Chat bots](chatbot.md) |
+| AI clone (`#/clone`) | Create and try your AI clone, and manage contacts, rules and waiting replies. See [AI clone](clone.md). To connect it to chat apps, see [Connect the AI clone](chatbot.md#connect-the-ai-clone) |
 | Build portrait (`#/build`) | Check the setup, add or delete chat sources, build or update the portrait and follow its progress. Switch versions under Settings → Portrait versions |
 
 Every fact except rejected ones is used for portrait summaries, assistants and the clone, including facts still pending review. A fact you edit or add counts as adopted once saved.

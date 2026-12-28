@@ -76,3 +76,25 @@ def review_candidates(path: Path | None = None) -> list[dict]:
         }
         for row in rows
     ]
+
+
+def shown_state(fact: dict, row: dict | None, memories: list[str]) -> dict:
+    """What a run's fact shows with its review (a fact_reviews row), as the review page, the assistant export and
+    the harness all read it: content, status, whether the owner has to look again, and the new machine version
+    beside content the owner wrote."""
+    machine = (fact["attr"], fact["value"])
+    edited = (row["attr"], row["value"]) if row is not None and row["attr"] is not None else None
+    shown = {"content": edited or machine, "status": "pending", "outdated": False, "suggestion": None}
+    if row is None or (row["status"] == "pending" and edited is None):
+        return shown
+    if row["status"] == "rejected":
+        if set(memories) <= set(json.loads(row["memory_keys"])):
+            shown["status"] = "rejected"
+            return shown
+    elif (row["machine_attr"], row["machine_value"]) == machine:
+        shown["status"] = row["status"]
+        return shown
+    shown["outdated"] = True
+    if edited is not None and edited != machine:
+        shown["suggestion"] = {"attr": machine[0], "value": machine[1]}
+    return shown

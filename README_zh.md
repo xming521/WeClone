@@ -2,8 +2,8 @@
   <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/banner-dark.webp">
   <img alt="WeClone" src="https://docs.weclone.love/img/banner-light.webp">
 </picture>
-<h3 align="center">让 AI 更有活人感，让分身更像你，让助手更懂你</h3>
-
+<h3 align="center">开源 AI Twin 基础设施</h3>
+<p align="center">让 AI 更有活人感，让分身更像你，让助手更懂你</p>
 
 <div align="center">
 
@@ -27,7 +27,7 @@
   <a href="https://docs.weclone.love/zh/docs/introduce/what-is-weclone" target="_blank"> 项目文档 </a>
 </p>
 
-WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工作、家庭、健康等板块整理成可审核、追溯、授权的人生画像。画像可以作为个人助手的长期记忆，也将驱动具有你个人风格的数字分身。
+**WeClone 为构建数字分身（AI Twin）提供开源基础设施。** 你可以用聊天记录微调大模型，训练自己的数字分身，也可以用 **WeClone Harness** 以纯 API 驱动分身，无需训练和 GPU。
 
 <a href="https://docs.weclone.love/img/screenshots/atlas-light.webp">
   <picture>
@@ -38,12 +38,19 @@ WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工
 
 ## ✨ 核心功能
 
-- 🎭 **专属数字分身**：用聊天记录微调大模型，让 AI 更有活人感。通过 AstrBot、LangBot 部署至 Telegram、Discord、Slack、飞书等平台，训练数据经过隐私信息过滤。
-- 🗺️ **交互式人生画像**：画像按板块与主题逐层组织，每条事实均可追溯原文，支持逐条审核与修改。可通过 Codex 或任意 OpenAI 兼容 API 抽取画像。
+- 🤖 **WeClone Harness**：纯 API 驱动的 AI 分身，无需训练和 GPU。使用 Codex 订阅或任意 OpenAI 兼容 API，每次回复结合人生画像、语言风格、记忆以及与该联系人的聊天。支持网页试聊、通过 AstrBot 接入聊天软件，按联系人设置关系、回复方式与规则，并每晚整理记忆。
+- 🎭 **微调分身**：用聊天记录微调大模型，让 AI 更有活人感。通过 AstrBot、LangBot 部署至 Telegram、Discord、Slack、飞书等平台，训练数据经过隐私信息过滤。
+- 🗺️ **交互式人生画像**：从聊天记录中提炼你的身份、目标、偏好与近况，按工作、家庭、健康等板块逐层组织。每条事实均可追溯原文，支持逐条审核与修改。可通过 Codex 或任意 OpenAI 兼容 API 抽取画像。
 - 🧠 **接入个人助手**：Claude Code、Codex、dots、Muse、Grok Bot 等个人助手可以通过 MCP 或记忆使用你的画像。提供哪些板块、到哪个隐私级别由你决定。
 - 🗣️ **语言风格分析**：覆盖词汇、句式、语气、情绪、修辞、互动节奏等十大类、179 项风格特征。
-- 🤖 **Agent 分身**（开发中）：无需训练，由大模型结合画像、记忆与语言风格实时驱动。
 - 🔒 **隐私优先**：默认本地加密存储，每条事实标注隐私级别，导出与授权范围由你决定。
+
+| | [WeClone Harness](docs/zh/clone.md) | [微调分身](docs/zh/finetune.md) |
+|---|---|---|
+| **做法** | 大模型结合人生画像、语言风格和记忆写回复 | 用聊天记录 LoRA 微调开源模型 |
+| **需要** | Codex 订阅或任意 OpenAI 兼容 API | NVIDIA GPU，默认模型约需 16GB 显存 |
+| **数据** | 相关画像和聊天会发送给模型服务 | 训练和推理都在本机 |
+| **接入** | 网页试聊、AstrBot | AstrBot、LangBot |
 
 <a href="https://docs.weclone.love/img/architecture/overview-light.webp">
   <picture>
@@ -52,11 +59,20 @@ WeClone 从你的数字生活中提炼身份、目标、偏好、近况，按工
   </picture>
 </a>
 
-> [!NOTE]
-> WeClone 现在不只做微调分身。原有的微调流程完整保留，见[微调分身](docs/zh/finetune.md)。
+## 🌱 WeClone Harness 的设计理念
+
+语言模型只在收到消息时运行，两次调用之间没有连续的生活经历，被问到「在干嘛」只能临时编造。WeClone Harness 的设计理念是让分身像本人一样持续生活：个体内核、记忆连续性和个人生活世界模型共同决定此刻的生活状态，生活状态决定怎样与人交流，交流的结果再写回生活和记忆。
+
+<a href="https://docs.weclone.love/img/architecture/harness-light.webp">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/architecture/harness-dark.webp">
+    <img alt="WeClone Harness 概念图" src="https://docs.weclone.love/img/architecture/harness-light.webp">
+  </picture>
+</a>
 
 ## 📰 近期更新
 
+- [26/12/22] WeClone Harness：纯 API 驱动的 AI 分身，无需训练和 GPU。用大模型结合人生画像、语言风格与记忆回复消息，支持网页试聊、通过 AstrBot 接入聊天软件，按联系人设置关系和回复方式，并每晚整理记忆
 - [26/12/05] 数据源增加 WhatsApp，支持手机导出的聊天和 Android 完整备份。WhatsApp 和 Telegram 聊天记录都可以在网页上传
 - [26/11/03] 人生画像：`build-profile` 一条命令完成画像抽取、整理与板块总结，并在网页上逐条审核
 - [26/11/03] 助手接入：通过 MCP 向 Claude Code、Codex 等个人助手提供人生画像
@@ -104,7 +120,22 @@ weclone-cli server
 
 打开 http://127.0.0.1:5175 ，设置密码后在「构建画像」页构建画像，页面会先检查配置并显示进度。完成后逐条审核画像，在「画像总结」页确认总结，再到「助手接入」页生成令牌，按页面上的命令配置 Claude Code 或 Codex。也可以在「画像总结」页复制导出文本，存入助手的记忆。详见[人生画像与助手接入](docs/zh/profile.md)。
 
-### 4. 微调数字分身
+### 4. 用 WeClone Harness 启动 AI 分身
+
+纯 API 驱动，无需训练和 GPU，通过 Codex 订阅或任意 OpenAI 兼容 API 调用大模型。模型可在「构建画像」页或设置页「模型服务」中配置。
+
+```bash
+weclone-cli server
+```
+
+1. 打开 http://127.0.0.1:5175 进入「构建画像」页，用途选「AI 分身」，再选强度：「快速」不调用模型，约 1 分钟即可试聊；「标准」从一部分聊天整理画像；「完整」整理全部聊天并抽取语言风格（需先安装[语言风格依赖](docs/zh/installation.md#语言风格依赖)）。之后可以随时提高强度，处理过的部分不会重复请求模型。
+2. 构建完成后，在完成页点「创建 AI 分身」，或进入「AI 分身」页填写「名字」并点「创建分身」。
+3. 在「对话」标签点「新建试聊」开始试聊，按联系人设置「关系」和「回复方式」，在「待处理」标签处理等待你决定的回复。
+4. 在「渠道」标签点「添加渠道」和「下载 AstrBot 插件」，通过 AstrBot 接入聊天软件，步骤见[接入 AI 分身](docs/zh/chatbot.md#接入-ai-分身)。
+
+更多用法见[AI 分身](docs/zh/clone.md)。
+
+### 5. 微调数字分身
 
 需要 NVIDIA GPU，默认的 Qwen2.5-7B-Instruct 以 LoRA 微调约需 16GB 显存。按[微调分身](docs/zh/finetune.md)安装依赖、下载模型后执行：
 
@@ -122,6 +153,7 @@ weclone-cli server --inference --port 8005   # 启动 OpenAI 兼容接口
 ## 🔒 隐私与数据安全
 
 - **抽取时调用模型服务**：绘制画像时，聊天内容会发送给你配置的模型服务，开始前会请你确认。已抽取过的内容读取本地缓存，不会再次发送。
+- **AI 分身回复时调用模型服务**：使用 WeClone Harness 时，AI 分身回复会将与当前联系人相关的画像内容和你们的聊天原文发送给你配置的模型服务（Codex 或 API）。每晚整理聊天时，当天的新聊天也会发送。联系人的「关系」限制分身能看到并说出的画像条目，你们之间的聊天原文不受隐私级别限制。
 - **默认加密存储**：聊天快照、画像、训练数据和微调模型加密保存在本地，网页和命令行共用一个密码。
 - **按需授权**：每条事实带有隐私级别（公开、普通、私密、敏感），助手能读取哪些板块、到哪个级别由你在网页上设定。
 - **训练数据去敏**：微调前通过 Microsoft Presidio 和自定义禁用词过滤隐私信息，但不能保证 100% 识别。
@@ -149,8 +181,9 @@ weclone-cli server --inference --port 8005   # 启动 OpenAI 兼容接口
 | [安装与配置](docs/zh/installation.md) | 按用途安装、模型后端、语言风格与微调依赖 |
 | [准备数据](docs/zh/data.md) | 支持的数据源、Telegram 和 WhatsApp 导出、通用 CSV 格式 |
 | [人生画像与助手接入](docs/zh/profile.md) | build-profile、网页审核、画像总结、MCP |
+| [AI 分身](docs/zh/clone.md) | WeClone Harness：启动与创建、回复模型、网页试聊、联系人设置与待处理 |
 | [微调分身](docs/zh/finetune.md) | 硬件、模型下载、训练数据、训练与推理 |
-| [接入聊天机器人](docs/zh/chatbot.md) | 机器人令牌、AstrBot、LangBot |
+| [接入聊天机器人](docs/zh/chatbot.md) | 机器人令牌、AstrBot、LangBot、接入 AI 分身 |
 | [数据安全](docs/zh/security.md) | 存储模式、密码、密钥与令牌、请求日志 |
 
 更完整的教程、配置说明和常见问题见[文档站](https://docs.weclone.love/zh/)。
@@ -159,7 +192,8 @@ weclone-cli server --inference --port 8005   # 启动 OpenAI 兼容接口
 
 - [x] 人生画像：画像抽取、审核与画像总结
 - [x] 通过 MCP 和画像总结为个人助手提供长期记忆
-- [ ] Agent 分身：结合画像、记忆与语言风格驱动分身
+- [x] WeClone Harness：纯 API 驱动的 AI 分身，结合画像、记忆与语言风格
+- [x] AI 分身通过 AstrBot 接入聊天软件
 - [ ] 支持更多数据源
 - [ ] 更丰富的上下文：包括上下文对话、聊天对象信息、时间等
 - [ ] 支持多模态：已支持图片

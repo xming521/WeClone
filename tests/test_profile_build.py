@@ -59,8 +59,9 @@ def web(tmp_path, monkeypatch, storage, owner_password):
     return start
 
 
-def build(client, purpose="assistant", reorganize=False):
-    response = client.post("/api/build", json={"purpose": purpose, "consent": True, "reorganize": reorganize})
+def build(client, purpose="assistant", reorganize=False, level="full"):
+    body = {"purpose": purpose, "level": level, "consent": True, "reorganize": reorganize}
+    response = client.post("/api/build", json=body)
     assert response.status_code == 202, response.text
     return response.json()
 
@@ -73,6 +74,10 @@ def wait(client, *states):
             return status
         time.sleep(0.1)
     raise AssertionError(f"build stayed {status['state']}")
+
+
+def stage(status, key):
+    return next(found for found in status["stages"] if found["key"] == key)
 
 
 def values(client):
@@ -89,7 +94,7 @@ def test_a_web_build_opens_its_profile_when_nothing_was_shown(web):
     assert [stage["key"] for stage in started["stages"]][-1] == "summaries"
     done = wait(client, "succeeded")
     assert "pid" not in done and done["chats"] == 1
-    assert done["stages"][1]["done"] == 2 and done["stages"][1]["total"] == 2
+    assert stage(done, "distill_profile")["done"] == stage(done, "distill_profile")["total"] == 2
     assert values(client) == ["新画像"]
     assert client.get("/api/build").json()["current"] is True
     [listed] = client.get("/api/runs").json()
@@ -166,13 +171,13 @@ def test_a_failed_build_keeps_the_error_and_the_shown_run(web, monkeypatch):
     build(client)
     failed = wait(client, "failed")
     assert failed["error"] == {
-        "step": 2,
+        "step": 3,
         "key": "distill_profile",
         "type": "RuntimeError",
         "message": "fake failure with private text",
         "status": None,
     }
-    assert failed["stages"][1]["state"] == "failed" and failed["stages"][2]["state"] == "pending"
+    assert (stage(failed, "distill_profile")["state"], failed["stages"][3]["state"]) == ("failed", "pending")
     assert values(client) == ["旧画像"]
     states = [item["state"] for item in client.get("/api/runs").json()]
     assert states == ["failed", "succeeded"]
@@ -184,7 +189,7 @@ def test_one_build_at_a_time_and_cancel(web, monkeypatch):
     started = build(client)
     wait(client, "running")
     deadline = time.time() + 30
-    while client.get("/api/build").json()["stages"][1]["state"] != "running":
+    while stage(client.get("/api/build").json(), "distill_profile")["state"] != "running":
         assert time.time() < deadline
         time.sleep(0.1)
     assert pipeline.build_running()
@@ -193,7 +198,7 @@ def test_one_build_at_a_time_and_cancel(web, monkeypatch):
     assert client.delete(f"/api/runs/{started['run']}").json()["code"] == "run_building"
     assert client.delete("/api/build").json() == {"ok": True}
     cancelled = wait(client, "cancelled")
-    assert cancelled["stages"][1]["state"] == "cancelled"
+    assert stage(cancelled, "distill_profile")["state"] == "cancelled"
     assert not pipeline.build_running()
     assert client.delete("/api/build").json()["code"] == "build_not_running"
 
@@ -265,9 +270,9 @@ def test_the_web_estimates_and_probes(web, monkeypatch):
     monkeypatch.setattr(build_cost, "estimate", lambda *args, reorganize: {"reorganize": reorganize})
     assert client.get("/api/build/estimate?purpose=clone").json() == {"reorganize": False}
     assert client.get("/api/build/estimate?purpose=clone&reorganize=true").json() == {"reorganize": True}
-    monkeypatch.setattr(build_cost, "probe", lambda *args, reorganize: {"reorganize": reorganize})
-    probe = client.post("/api/build/probe", json={"purpose": "assistant", "reorganize": True})
-    assert probe.json() == {"reorganize": True}
+    monkeypatch.setattr(build_cost, "probe", lambda *args, **kwargs: kwargs)
+    body = {"purpose": "clone", "level": "standard", "reorganize": True}
+    assert client.post("/api/build/probe", json=body).json() == {"level": "standard", "reorganize": True}
 
     def failing(*args, **kwargs):
         raise RuntimeError("Unauthorized: bad key")
@@ -403,8 +408,16 @@ def test_check_wants_the_style_parser_for_a_clone(monkeypatch, storage, chats):
         },
     )
     monkeypatch.setattr(pipeline, "find_spec", lambda name: None)
-    assert codes(pipeline.check(settings, "clone", 64000)) == ["style_deps_missing"]
+    # Nor is its model on this machine.
+    monkeypatch.setattr("weclone.data.agent.distill_style.run.ROOT", settings.parent)
+    found = pipeline.check(settings, "clone", 64000)
+    assert codes(found) == ["style_deps_missing"]
+    install, download = found["problems"][0]["params"]["commands"]
+    assert install.startswith("uv pip install --group style") and download.startswith("hf download LTP/base")
     assert codes(pipeline.check(settings, "assistant", 64000)) == []
+    # Only the full level analyses the style.
+    assert codes(pipeline.check(settings, "clone", 64000, "quick")) == []
+    assert codes(pipeline.check(settings, "clone", 64000, "standard")) == []
 
 
 def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage):
@@ -417,7 +430,7 @@ def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage
         pipeline, "check", lambda *args, **kwargs: {"backend": {}, "chats": {}, "problems": problems}
     )
     with pytest.raises(ValueError) as error:
-        pipeline.run(with_style=False, output_dir=None, config_path=Path("settings.jsonc"))
+        pipeline.run(purpose="assistant", output_dir=None, config_path=Path("settings.jsonc"))
     assert str(error.value) == "运行前检查没有通过：\n- 还没有添加聊天记录\n- Codex CLI 没有登录"
     assert not pipeline.RUNS_DIR.exists() or not any(pipeline.RUNS_DIR.iterdir())
 
@@ -433,6 +446,7 @@ def stages(monkeypatch, storage):
         llm_profile_hierarchy,
         organize_memories,
     )
+    from weclone.data.agent.distill_style import run as distill_style
     from weclone.server import profile_summary
 
     codex = {
@@ -447,7 +461,7 @@ def stages(monkeypatch, storage):
     found = {"backend": {"max_context_tokens": 64000}, "chats": {}, "problems": []}
     monkeypatch.setattr(pipeline, "check", lambda *args, **kwargs: found)
     snapshots = []
-    monkeypatch.setattr(chat_snapshot, "build_snapshot", snapshots.append)
+    monkeypatch.setattr(chat_snapshot, "build_snapshot", lambda people, **_: snapshots.append(people))
     monkeypatch.setattr(distill_profile, "iter_chat_files", lambda people: [people / "chat.json"])
     monkeypatch.setattr(build_cost, "count", lambda *args: ({}, {}))
     monkeypatch.setattr(build_cost, "chats_of_snapshot", lambda people: [])
@@ -461,6 +475,7 @@ def stages(monkeypatch, storage):
         (output / "profile_hierarchy.json").write_text("{}")
 
     monkeypatch.setattr(organize_memories, "main", lambda argv: None)
+    monkeypatch.setattr(distill_style, "main", lambda argv: None)
     monkeypatch.setattr(llm_profile_hierarchy, "main", hierarchy)
     saved = []
     monkeypatch.setattr(profile_summary, "build_summaries", lambda run: (lambda: saved.append(run) or "", ""))
@@ -469,7 +484,7 @@ def stages(monkeypatch, storage):
 
 def test_a_build_snapshots_every_source_and_leaves_them(stages, tmp_path, chats):
     settings, snapshots, saved = stages
-    pipeline.run(with_style=False, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
+    pipeline.run(purpose="assistant", output_dir=tmp_path / "run", config_path=settings, confirmed=True)
     assert snapshots == [tmp_path / "run" / "people"]
     assert [source["id"] for source in sources.list_sources()] == [chats.name]
     assert saved == [tmp_path / "run"]
@@ -485,5 +500,89 @@ def test_a_build_that_fails_after_its_summaries_leaves_the_shown_ones(stages, tm
 
     monkeypatch.setattr(distill_style, "main", style)
     with pytest.raises(RuntimeError, match="style failed"):
-        pipeline.run(with_style=True, output_dir=tmp_path / "run", config_path=settings, confirmed=True)
+        pipeline.run(purpose="clone", output_dir=tmp_path / "run", config_path=settings, confirmed=True)
     assert saved == []
+
+
+def test_each_level_of_a_clone_adds_to_the_one_before(stages, tmp_path, chats, monkeypatch):
+    from weclone.data.agent import distill_event, distill_profile
+    from weclone.data.agent.distill_style import run as distill_style
+
+    settings, _, saved = stages
+    styles, read = [], []
+    monkeypatch.setattr(distill_style, "main", lambda argv: styles.append(argv))
+    monkeypatch.setattr(pipeline, "standard_sessions", lambda chats: {"s1"})
+    for module in (distill_profile, distill_event):
+        monkeypatch.setattr(module, "main", lambda **kwargs: read.append(kwargs["sessions"]))
+
+    def build(level):
+        run = tmp_path / level
+        result = pipeline.run(
+            purpose="clone", level=level, output_dir=run, config_path=settings, confirmed=True
+        )
+        status = pipeline.read_status(run)
+        assert status["level"] == level and status["state"] == "succeeded"
+        return result, [stage["key"] for stage in status["stages"]]
+
+    profile = ["distill_profile", "distill_event", "organize", "hierarchy", "summaries"]
+    result, stages_run = build("quick")
+    assert result == tmp_path / "quick" and stages_run == ["snapshot", "typing"]
+    assert not read and not saved and "--typing" in styles[-1]
+    result, stages_run = build("standard")
+    assert result.is_file() and stages_run == ["snapshot", "typing", *profile]
+    assert read == [{"s1"}] * 2 and len(saved) == 1 and "--typing" in styles[-1]
+    _, stages_run = build("full")
+    assert stages_run == ["snapshot", *profile, "style"]
+    assert read[2:] == [None] * 2 and len(styles) == 3 and "--typing" not in styles[-1]
+
+
+def test_a_portrait_for_assistants_has_the_typing_habits_a_clone_made_from_it_uses():
+    assert [key for _, key, _ in pipeline.stage_list("assistant")][:2] == ["snapshot", "typing"]
+    assert "style" not in [key for _, key, _ in pipeline.stage_list("assistant")]
+
+
+def test_a_level_below_the_shown_portraits_is_not_built(stages, tmp_path, chats, monkeypatch):
+    settings, snapshots, _ = stages
+    shown = pipeline.RUNS_DIR / "20260101_000000_000000"
+    write_profile(shown, "全部聊天")
+    for level in ("quick", "standard"):
+        with pytest.raises(ValueError, match="当前画像的强度"):
+            pipeline.run(
+                purpose="clone",
+                level=level,
+                output_dir=tmp_path / level,
+                config_path=settings,
+                confirmed=True,
+            )
+    assert snapshots == [] and not (tmp_path / "standard").exists()
+
+
+def test_a_quick_build_is_for_the_clone_until_there_is_a_profile(web):
+    client = web()
+    body = {"purpose": "assistant", "level": "quick", "consent": True}
+    assert client.post("/api/build", json=body).status_code == 422
+    build(client, "clone", level="quick")
+    done = wait(client, "succeeded")
+    assert [stage["key"] for stage in done["stages"]] == ["snapshot", "typing"] and done["current"]
+    info = client.get("/api/run").json()
+    assert (info["name"], info["level"]) == (None, None)
+    assert info["clone"] == {"run": done["run"], "level": "quick"}
+    [listed] = client.get("/api/runs").json()
+    assert (listed["level"], listed["complete"], listed["current"]) == ("quick", False, False)
+    assert client.get("/api/profile").json()["code"] == "profile_missing"
+    build(client, "clone", level="standard")
+    profile = wait(client, "succeeded")
+    info = client.get("/api/run").json()
+    assert (info["name"], info["level"]) == (profile["run"], "standard")
+    assert info["clone"] == {"run": profile["run"], "level": "standard"}
+
+
+def test_a_build_up_to_a_cutoff_is_never_opened_by_itself(web):
+    live, limited = pipeline.RUNS_DIR / "20260101_000000_000000", pipeline.RUNS_DIR / "20260102_000000_000000"
+    write_profile(live, "全部聊天")
+    client = web()
+    write_profile(limited, "截止日前")
+    pipeline.write_status(limited, {**pipeline.read_status(limited), "cutoff": "2025-05-02T00:00:00+08:00"})
+    pipeline.record_build(limited)
+    assert client.get("/api/run").json()["name"] == live.name
+    assert pipeline.shown_run() == live and web().get("/api/run").json()["name"] == live.name

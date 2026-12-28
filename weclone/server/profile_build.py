@@ -12,16 +12,18 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from weclone.core.inference.usage import UsageLimitReached
 from weclone.data.agent import build_cost
 from weclone.data.agent import profile_pipeline as pipeline
+from weclone.data.agent.build_levels import Level
 from weclone.server import style_view
 from weclone.server.errors import ApiError
 from weclone.utils import secure_storage as secure
 from weclone.utils.log import REDACT_ENV
 
+Purpose = Literal["assistant", "clone"]
 CLI_SCRIPT = Path(__file__).resolve().parents[1] / "cli.py"
 # How long a build that has written how it ended may take to exit.
 EXIT_SECONDS = 5.0
@@ -42,18 +44,23 @@ def config_path() -> Path:
     return Path(os.environ.get("WECLONE_CONFIG_PATH", secure.HOME / "settings.jsonc"))
 
 
-class BuildStart(BaseModel):
+class BuildProbe(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    purpose: Literal["assistant", "clone"]
-    consent: bool
+    purpose: Purpose
+    # Only a clone can do with less than a full build.
+    level: Level = "full"
     # Divide the profile into domains afresh instead of updating the one shown.
     reorganize: bool = False
 
+    @model_validator(mode="after")
+    def full_for_assistants(self):
+        if self.purpose == "assistant" and self.level != "full":
+            raise ValueError("a build for assistants is full")
+        return self
 
-class BuildProbe(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    purpose: Literal["assistant", "clone"]
-    reorganize: bool = False
+
+class BuildStart(BuildProbe):
+    consent: bool
 
 
 class RunChoice(BaseModel):
@@ -113,13 +120,13 @@ class Builds:
             **shown,
             "state": self.state(run, status),
             "run": run.name,
-            "current": same(run, self.runs.run_dir()),
+            "current": same(run, self.runs.run_dir()) or same(run, self.runs.clone_run()),
             "log": str(run / pipeline.LOG_FILE),
         }
 
     def settle(self):
-        """Opens the latest build once after it succeeds. The owner's conclusions go with it, as they are kept by
-        fact rather than by run."""
+        """Opens the latest build once after it succeeds, unless it was built up to a cutoff for replay. The owner's
+        conclusions go with it, as they are kept by fact rather than by run."""
         run = pipeline.last_build()
         if run is None or self.runs.settings.setting("settled_build") == str(run):
             return
@@ -127,10 +134,11 @@ class Builds:
         if status is None or status["state"] != "succeeded":
             return
         self.runs.settings.save_setting("settled_build", str(run))
-        if pipeline.run_complete(run):
+        if pipeline.of_all_chats(run):
             self.runs.switch(run)
 
     def check(self, purpose: str) -> dict:
+        """Of a full build, so with what the speaking style needs, which the page leaves out for the other levels."""
         return pipeline.check(config_path(), purpose)
 
     def estimate(self, purpose: str, reorganize: bool) -> dict:
@@ -147,7 +155,9 @@ class Builds:
         if not self.probing.acquire(blocking=False):
             raise ApiError(409, "probe_running", "正在试算")
         try:
-            return build_cost.probe(config_path(), request.purpose, reorganize=request.reorganize)
+            return build_cost.probe(
+                config_path(), request.purpose, reorganize=request.reorganize, level=request.level
+            )
         except RuntimeError as exc:
             # The service's own words, as the test of the connection shows them, but not in encrypted mode.
             detail = "" if secure.is_encrypted_mode() else str(exc)
@@ -167,15 +177,16 @@ class Builds:
         with self.lock:
             if self.busy():
                 raise ApiError(409, "build_running", "已经有一次构建在运行")
-            found = pipeline.check(config_path(), request.purpose)
+            found = pipeline.check(config_path(), request.purpose, level=request.level)
             if found["problems"]:
                 raise ApiError(422, "build_check_failed", "运行前检查没有通过", problems=found["problems"])
             run = pipeline.new_run_dir()
             run.mkdir(parents=True)
             # Shown until the build process writes its own status.
-            pipeline.write_status(run, pipeline.new_status(request.purpose))
+            pipeline.write_status(run, pipeline.new_status(request.purpose, level=request.level))
             pipeline.record_build(run)
-            args = ["build-profile", "--purpose", request.purpose, "--output-dir", str(run), "--yes"]
+            args = ["build-profile", "--purpose", request.purpose, "--level", request.level]
+            args += ["--output-dir", str(run), "--yes"]
             args += ["--reorganize"] if request.reorganize else []
             self.process = self.spawn(run, args)
             self.cancelled = None
@@ -253,12 +264,13 @@ class Builds:
                 {
                     "name": run.name,
                     "purpose": status["purpose"],
+                    "level": pipeline.level_of(status),
                     "state": self.state(run, status),
                     "complete": complete,
                     "current": same(run, current),
                     "started_at": status["started_at"],
                     "generated_at": generated_at(run),
-                    "style": style_view.complete(run / "style"),
+                    "style": style_view.complete(run / pipeline.STYLE_DIR),
                 }
             )
         return listed
@@ -289,11 +301,11 @@ def install_build(app: FastAPI, runs, *, script: Path | None = None) -> Builds:
     builds = Builds(runs, script=script)
 
     @app.get("/api/build/check")
-    def build_check(purpose: Literal["assistant", "clone"] = "assistant"):
+    def build_check(purpose: Purpose = "assistant"):
         return builds.check(purpose)
 
     @app.get("/api/build/estimate")
-    def build_estimate(purpose: Literal["assistant", "clone"] = "assistant", reorganize: bool = False):
+    def build_estimate(purpose: Purpose = "assistant", reorganize: bool = False):
         return builds.estimate(purpose, reorganize)
 
     @app.post("/api/build/probe")

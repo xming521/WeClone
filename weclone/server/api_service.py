@@ -1,14 +1,22 @@
 """Load inference models only after a request passes the web authentication gate."""
 
 import asyncio
+import json
+import time
+import uuid
 from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.routing import APIRoute
 from starlette.concurrency import run_in_threadpool
 
+from weclone.harness import ai_notice
 from weclone.utils import secure_storage as secure
 from weclone.utils.config import create_config_by_arg_type, load_base_config
+
+CHAT_PATH = "/v1/chat/completions"
 
 
 def _encrypted_personal_source(path: Path) -> None:
@@ -127,6 +135,69 @@ class LazyInferenceModel:
             await self._close()
 
 
+def text_of(message) -> str | None:
+    """The text of a chat request's message; None when it is not all text."""
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, list):
+        texts = [part.get("text") if isinstance(part, dict) else None for part in content]
+        return "".join(texts) if all(isinstance(text, str) for text in texts) else None
+    return content if isinstance(content, str) else None
+
+
+def asks_for_the_clone(body) -> bool:
+    """Whether the last message of a chat request is the passphrase, from the contact."""
+    messages = body.get("messages") if isinstance(body, dict) else None
+    if not isinstance(messages, list) or not messages:
+        return False
+    text = text_of(messages[-1])
+    return text is not None and messages[-1].get("role") == "user" and ai_notice.is_passphrase(text)
+
+
+def passphrase_answer(body: dict) -> Response:
+    """The fixed answer to the passphrase, in the shape of a chat completion."""
+    answer = {"id": f"chatcmpl-{uuid.uuid4().hex}", "created": int(time.time()), "model": body.get("model")}
+    said_before = [
+        text_of(m) or "" for m in body["messages"] if isinstance(m, dict) and m.get("role") != "system"
+    ]
+    text = ai_notice.worded(ai_notice.FINE_TUNED_ANSWERS, ai_notice.language(said_before))
+    said = {"role": "assistant", "content": text}
+    if not body.get("stream"):
+        return JSONResponse(
+            {
+                **answer,
+                "object": "chat.completion",
+                "choices": [{"index": 0, "message": said, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            }
+        )
+    chunks = [
+        {
+            **answer,
+            "object": "chat.completion.chunk",
+            "choices": [{"index": 0, "delta": delta, "finish_reason": end}],
+        }
+        for delta, end in ((said, None), ({}, "stop"))
+    ]
+    lines = [*(json.dumps(chunk, ensure_ascii=False) for chunk in chunks), "[DONE]"]
+    return StreamingResponse((f"data: {line}\n\n" for line in lines), media_type="text/event-stream")
+
+
+class ChatRoute(APIRoute):
+    """The chat route, which answers the passphrase before anything loads the model."""
+
+    def get_route_handler(self):
+        chat = super().get_route_handler()
+
+        async def handle(request: Request) -> Response:
+            try:
+                body = await request.json()
+            except ValueError:
+                body = None
+            return passphrase_answer(body) if asks_for_the_clone(body) else await chat(request)
+
+        return handle
+
+
 def create_inference_app():
     from llamafactory.api.app import create_app
 
@@ -151,5 +222,15 @@ def create_inference_app():
 
     app = FastAPI(root_path=original.root_path, lifespan=lifespan)
     app.state.lazy_model = model
+    chat = next(route for route in original.routes if getattr(route, "path", None) == CHAT_PATH)
+    original.routes.remove(chat)
+    original.router.add_api_route(
+        CHAT_PATH,
+        chat.endpoint,
+        methods=["POST"],
+        response_model=chat.response_model,
+        dependencies=chat.dependencies,
+        route_class_override=ChatRoute,
+    )
     app.include_router(original.router, dependencies=[Depends(model.initialize)])
     return app

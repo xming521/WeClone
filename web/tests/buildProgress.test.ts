@@ -4,8 +4,10 @@ import {
   buildProgress,
   buildStep,
   clock,
+  nextLevel,
   overspent,
   projectBuild,
+  roughTime,
   type BuildStage,
   type BuildStatus,
   type Estimate,
@@ -166,4 +168,21 @@ test('overspent flags a build whose total passes twice the top of its estimate',
   assert.equal(overspent(building(extracting, usage(1000, 10), estimate(30)), projection), false);
   assert.equal(overspent(building(extracting, usage(1000, 10), estimate(null)), projection), false);
   assert.equal(overspent(building(extracting), null), false);
+});
+
+test('the level suggested adds to the one a clone would have now', () => {
+  assert.equal(nextLevel(undefined), 'quick');
+  assert.equal(nextLevel(null), 'quick');
+  assert.equal(nextLevel('quick'), 'standard');
+  assert.equal(nextLevel('standard'), 'full');
+  assert.equal(nextLevel('full'), 'full');
+});
+
+test('roughTime goes by the requests, and by the level while they are not counted', () => {
+  const requests = (count: number) => ({ requests: count }) as Estimate;
+  assert.equal(roughTime('standard', undefined), 'tens');
+  assert.equal(roughTime('full', undefined), 'hours');
+  assert.equal(roughTime('full', requests(15)), 'minutes');
+  assert.equal(roughTime('standard', requests(295)), 'tens');
+  assert.equal(roughTime('full', requests(7823)), 'hours');
 });

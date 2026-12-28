@@ -20,6 +20,7 @@ import { ModeSwitch, modeFromHash } from './ModeSwitch';
 import { StyleApp } from './style/StyleApp';
 import { AssistantApp } from './assistant/AssistantApp';
 import { BotsApp } from './bots/BotsApp';
+import { CloneApp } from './clone/CloneApp';
 import { SummaryApp } from './summary/SummaryApp';
 import { AboutApp } from './settings/AboutApp';
 import { BuildApp } from './build/BuildApp';
@@ -204,6 +205,7 @@ export default function App() {
     summary: SummaryApp,
     assistant: AssistantApp,
     bots: BotsApp,
+    clone: CloneApp,
     settings: SettingsApp,
     about: AboutApp,
     build: BuildApp,

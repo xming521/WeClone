@@ -1,4 +1,4 @@
-"""Domain summaries of the reviewed profile for B's personal assistant to keep in context, one per life domain and
+"""Domain summaries of the reviewed profile for the owner's assistant to keep in context, one per life domain and
 level, written by the LLM from the domain's facts.
 
 The full level summarises every fact still true and is written by build-profile. The public and normal levels are
@@ -23,7 +23,9 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from weclone.data.agent import visibility
 from weclone.prompts.memory_organization import dimension_name
+from weclone.prompts.people import OWNER
 from weclone.prompts.profile_summary import SUMMARY_CHARS, SUMMARY_SCHEMA, summary_prompt
 from weclone.server.errors import ApiError
 from weclone.utils import secure_storage as secure
@@ -32,7 +34,7 @@ from weclone.utils.log import logger
 Level = Literal["full", "normal", "public"]
 LENGTHS = {"full": "long", "normal": "short", "public": "short"}
 # Privacy levels an assistant's summary draws on. Private facts never go into its always-on text.
-ASSISTANT_LEVELS = {"normal": ("public", "normal"), "public": ("public",)}
+ASSISTANT_LEVELS = {level: visibility.levels_up_to(level) for level in ("normal", "public")}
 # Identity, skills, goals, conditions and preferences. Plans and commitments date too fast for an assistant's
 # always-on text.
 ASSISTANT_DIMS = (1, 2, 3, 4, 8)
@@ -69,7 +71,7 @@ def in_scope(fact: dict, level: str) -> bool:
     if fact["status"] == "rejected" or fact.get("time_scope") == "superseded":
         return False
     return level == "full" or (
-        fact["dim"] in ASSISTANT_DIMS and fact.get("sensitivity") in ASSISTANT_LEVELS[level]
+        fact["dim"] in ASSISTANT_DIMS and visibility.allowed(fact.get("sensitivity"), level)
     )
 
 
@@ -156,6 +158,8 @@ def validate_summary(payload, level: str) -> dict:
     # Peer ids only mean something next to the chats they number.
     if PEER_ID.search(title) or PEER_ID.search(summary):
         raise ValueError("Summary must not contain chat peer ids")
+    if OWNER in title + summary:
+        raise ValueError("Summary must not name the owner")
     return {"title": title, "summary": summary}
 
 

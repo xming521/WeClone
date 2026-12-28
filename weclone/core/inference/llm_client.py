@@ -2,14 +2,12 @@ import contextvars
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
-import tomllib
 from collections import deque
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from queue import Queue
@@ -18,7 +16,7 @@ from typing import Any, Callable, Iterable, Iterator, Literal, Protocol
 
 import httpx
 import pyjson5
-from openai import APITimeoutError, BadRequestError, OpenAI
+from openai import APITimeoutError, BadRequestError, DefaultHttpxClient, OpenAI
 from pydantic import BaseModel
 
 from weclone.utils.secure_storage import is_encrypted_mode, runtime_directory
@@ -32,86 +30,19 @@ from ._common import (
     OPENAI_API_MAX_DELAY,
     OPENAI_API_MAX_RETRIES,
     calculate_retry_delay,
+    is_loopback,
     logger,
     openrouter_proxy_url,
     project_root,
 )
 from .audit import LLMAuditCall, LLMAuditLogger
+from .codex_home import CODEX_EXEC_RUN_DIR, CODEX_MINIMAL_SETTINGS, CODEX_QUIET_SETTINGS, CodexHome
 from .usage import METER, RequestsFailing, UsageLimitReached
 
 ProviderName = Literal["codex_exec", "api"]
 Message = dict[str, Any]
 ParsedJson = dict[str, Any] | list[Any]
 RUNTIME_ROOT = project_root()
-CODEX_EXEC_RUN_DIR = Path(
-    os.environ.get("CODEX_EXEC_RUN_DIR", RUNTIME_ROOT / "logs" / "codex_exec")
-).expanduser()
-# The settings of the user's Codex config that a private Codex home keeps: the ones that decide which service the
-# requests go to and which logins it accepts. The rest (MCP servers, plugins, hooks, notify, personality, service
-# tier) adds context, tools or side effects to every call.
-CODEX_CARRIED_SETTINGS = (
-    "model_provider",
-    "model_providers",
-    "openai_base_url",
-    "chatgpt_base_url",
-    "forced_login_method",
-    "forced_chatgpt_workspace_id",
-)
-# No usage reports, telemetry, feedback uploads, prompt history or update checks from the client's Codex runs.
-CODEX_QUIET_SETTINGS = {
-    "analytics.enabled": False,
-    "feedback.enabled": False,
-    "otel.exporter": "none",
-    "otel.trace_exporter": "none",
-    "otel.metrics_exporter": "none",
-    "otel.log_user_prompt": False,
-    "history.persistence": "none",
-    "check_for_update_on_startup": False,
-}
-
-
-def _toml_value(value: Any) -> str:
-    """A TOML value on one line, as `codex -c` and an inline config line take it."""
-    if isinstance(value, dict):
-        return "{" + ", ".join(f"{json.dumps(str(k))} = {_toml_value(v)}" for k, v in value.items()) + "}"
-    if isinstance(value, list):
-        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
-    return json.dumps(value, ensure_ascii=False)
-
-
-def _read_bytes(path: Path) -> bytes | None:
-    try:
-        return path.read_bytes()
-    except FileNotFoundError:
-        return None
-
-
-def _replace_file(path: Path, data: bytes) -> None:
-    """Writes the whole file at once, readable by its owner only, as Codex writes auth.json."""
-    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-")
-    try:
-        with os.fdopen(descriptor, "wb") as output:
-            output.write(data)
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
-
-
-def _remove_dead_homes(parent: Path) -> None:
-    """Private Codex homes left by killed runs; each is named after the process that made it."""
-    if os.name != "posix":  # on Windows os.kill(pid, 0) terminates the process
-        return
-    for home in parent.iterdir():
-        pid = home.name.split("-", 1)[0]
-        if not pid.isdigit():
-            continue
-        try:
-            os.kill(int(pid), 0)
-        except ProcessLookupError:
-            shutil.rmtree(home, ignore_errors=True)
-        except PermissionError:
-            pass
 
 
 @dataclass(frozen=True)
@@ -160,6 +91,9 @@ class LLMRequest:
     extra_body: dict[str, Any] | None = None
     effort: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Function tools in the OpenAI format, and the tool_choice that goes with them (API backend only).
+    tools: list[dict[str, Any]] | None = None
+    tool_choice: str | None = None
 
     @classmethod
     def from_prompt(cls, prompt: str, **kwargs: Any) -> "LLMRequest":
@@ -180,9 +114,15 @@ class LLMResponse:
     finish_reason: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     parsed_model: BaseModel | None = None
+    # The tools the model called, as {"id", "name", "arguments"} with the arguments as the JSON text it wrote, and
+    # its whole message, to be sent back as it is within the same tool loop (DeepSeek wants its reasoning back).
+    tool_calls: list[dict[str, Any]] | None = None
+    message: dict[str, Any] | None = None
 
 
 PromptLike = LLMRequest | str | list[Message]
+# Finish reasons of an answer that stopped before the model was done with it.
+INCOMPLETE = frozenset({"length", "max_tokens", "content_filter"})
 
 
 class LLMClient(Protocol):
@@ -539,7 +479,7 @@ class BaseBatchMixin:
                     )
                     if result.ok and (request.json_mode or request.json_schema or request.response_model):
                         try:
-                            if result.finish_reason in {"length", "content_filter"}:
+                            if result.finish_reason in INCOMPLETE:
                                 raise ValueError(
                                     f"incomplete structured response: finish_reason={result.finish_reason}"
                                 )
@@ -639,7 +579,13 @@ class OpenAICompatibleClient(BaseBatchMixin):
         self.extra_body = dict(extra_body or {})
         self.structured_output = structured_output
         proxy_url = openrouter_proxy_url(base_url or "")
-        self.http_client = httpx.Client(proxy=proxy_url, timeout=timeout) if proxy_url else None
+        if proxy_url:
+            self.http_client = httpx.Client(proxy=proxy_url, timeout=timeout)
+        elif is_loopback(base_url or ""):
+            # A proxy the environment names cannot reach a service on this machine.
+            self.http_client = DefaultHttpxClient(trust_env=False, timeout=timeout)
+        else:
+            self.http_client = None
         self.client = OpenAI(
             api_key=api_key, base_url=base_url, max_retries=0, timeout=timeout, http_client=self.http_client
         )
@@ -652,15 +598,22 @@ class OpenAICompatibleClient(BaseBatchMixin):
         if not request.stream:
             choice = raw.choices[0]
             text = choice.message.content
+            calls = [
+                {"id": call.id, "name": call.function.name, "arguments": call.function.arguments or ""}
+                for call in (getattr(choice.message, "tool_calls", None) or [])
+            ] or None
+            ok = bool((text or "").strip()) or calls is not None
             return LLMResponse(
-                ok=bool((text or "").strip()),
+                ok=ok,
                 text=text,
                 raw=raw,
                 provider=self.provider,
                 model=getattr(raw, "model", None) or model,
                 finish_reason=choice.finish_reason,
                 metadata=_api_response_metadata(raw),
-                error=None if (text or "").strip() else "empty response",
+                error=None if ok else "empty response",
+                tool_calls=calls,
+                message=choice.message.model_dump(mode="json", exclude_none=True) if calls else None,
             )
         texts: list[str] = []
         reasoning: list[str] = []
@@ -719,6 +672,10 @@ class OpenAICompatibleClient(BaseBatchMixin):
             params["extra_body"] = extra_body
         if request.stream:
             params["stream_options"] = {"include_usage": True}
+        if request.tools:
+            params["tools"] = request.tools
+            if request.tool_choice:
+                params["tool_choice"] = request.tool_choice
         if request.json_schema and self.structured_output != "json_object":
             params["response_format"] = {
                 "type": "json_schema",
@@ -854,119 +811,11 @@ class CodexExecClient(BaseBatchMixin):
         self._next_launch_at = 0.0
         self._mcp_lock = Lock()
         self._mcp_overrides: list[str] | None = None
-        self.source_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-        self.homes_dir = CODEX_EXEC_RUN_DIR / "homes"
-        self._home_lock = Lock()
-        self._home_stack = ExitStack()
-        self._state_dir: Path | None = None
-        self._private_home: Path | None = None
-        self._auth_seen: bytes | None = None
-        self._catalog_args: list[str] = []
-        self._env = dict(os.environ)
+        self.home = CodexHome(command, timeout=timeout)
         self._init_runtime(max_workers, audit_logger)
 
-    def _prepare_home(self) -> None:
-        """Once per client, before its first call: a private Codex home for all of its calls, and the trimmed model
-        catalog."""
-        with self._home_lock:
-            if self._state_dir is not None:
-                return
-            if is_encrypted_mode():
-                state = self._home_stack.enter_context(runtime_directory("codex-home-"))
-            else:
-                self.homes_dir.mkdir(parents=True, exist_ok=True)
-                _remove_dead_homes(self.homes_dir)
-                state = Path(
-                    self._home_stack.enter_context(
-                        tempfile.TemporaryDirectory(
-                            prefix=f"{os.getpid()}-", dir=self.homes_dir, ignore_cleanup_errors=True
-                        )
-                    )
-                )
-            self._state_dir = state
-            try:
-                config = tomllib.loads((self.source_home / "config.toml").read_text(encoding="utf-8"))
-            except (OSError, tomllib.TOMLDecodeError):
-                config = {}
-            login = _read_bytes(self.source_home / "auth.json")
-            # A login kept in the system keyring is filed under the home's path, so only the user's own home reads it.
-            if login is not None and config.get("cli_auth_credentials_store", "file") == "file":
-                # The user's home adds their global AGENTS.md to every prompt and its config adds MCP servers,
-                # plugins, hooks and notify; a home of the client's own has the login and nothing else.
-                _replace_file(state / "auth.json", login)
-                if (self.source_home / "models_cache.json").is_file():
-                    shutil.copyfile(self.source_home / "models_cache.json", state / "models_cache.json")
-                settings = {key: config[key] for key in CODEX_CARRIED_SETTINGS if key in config}
-                settings |= CODEX_QUIET_SETTINGS
-                (state / "config.toml").write_text(
-                    "".join(f"{key} = {_toml_value(value)}\n" for key, value in settings.items()),
-                    encoding="utf-8",
-                )
-                self._private_home, self._auth_seen = state, login
-                self._env["CODEX_HOME"] = str(state)
-            self._catalog_args = self._trimmed_catalog(state / "model-catalog.json")
-
-    def _trimmed_catalog(self, path: Path) -> list[str]:
-        """The `-c` that has Codex read its model catalog from `path`: the catalog it uses, less the fields that put
-        tools into every request (code-mode exec and wait, experimental tools, apply_patch), about 2.4k tokens a call
-        that a batch call never uses. An empty list, so calls keep those tools, when this Codex cannot show its
-        catalog or does not take the trimmed one."""
-        limit = min(self.timeout, 60)
-        quiet = [
-            arg
-            for key, value in CODEX_QUIET_SETTINGS.items()
-            for arg in ("-c", f"{key}={_toml_value(value)}")
-        ]
-        try:
-            shown = subprocess.run(
-                [self.command, "debug", "models", *quiet],
-                env=self._env,
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=limit,
-            )
-            catalog = json.loads(shown.stdout)
-            for model in catalog["models"]:
-                model.pop("tool_mode", None)
-                model["experimental_supported_tools"] = []
-                model["apply_patch_tool_type"] = None
-            path.write_text(json.dumps(catalog, ensure_ascii=False), encoding="utf-8")
-            args = ["-c", f"model_catalog_json={json.dumps(str(path))}"]
-            subprocess.run(
-                [self.command, "debug", "models", *quiet, *args],
-                env=self._env,
-                capture_output=True,
-                check=True,
-                timeout=limit,
-            )
-            return args
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as exc:
-            logger.warning(f"Codex model catalog not trimmed, calls keep its tools: {exc!r}")
-            return []
-
-    def _sync_auth(self) -> None:
-        """Codex refreshes the login in the home it runs from, and the refresh retires the old refresh token, so a
-        refresh in either home is copied to the other: a newer login in the user's home replaces the private copy,
-        a refresh in the private home goes back to the user's."""
-        if self._private_home is None:
-            return
-        with self._home_lock:
-            source, private = self.source_home / "auth.json", self._private_home / "auth.json"
-            try:
-                theirs, ours = _read_bytes(source), _read_bytes(private)
-                if theirs is not None and theirs != self._auth_seen:
-                    _replace_file(private, theirs)
-                    self._auth_seen = theirs
-                elif ours is not None and ours != self._auth_seen:
-                    _replace_file(source, ours)
-                    self._auth_seen = ours
-            except OSError as exc:
-                logger.warning(f"Codex login not synced between {source} and {private}: {exc!r}")
-
     def _close_resources(self) -> None:
-        self._sync_auth()
-        self._home_stack.close()
+        self.home.close()
 
     def _disabled_mcp_args(self, cwd: Path) -> list[str]:
         with self._mcp_lock:
@@ -974,7 +823,7 @@ class CodexExecClient(BaseBatchMixin):
                 result = subprocess.run(
                     [self.command, "mcp", "list", "--json"],
                     cwd=cwd,
-                    env=self._env,
+                    env=self.home.env,
                     capture_output=True,
                     text=True,
                     check=True,
@@ -1019,7 +868,7 @@ class CodexExecClient(BaseBatchMixin):
         model = request.model or self.model
         if not model:
             raise ValueError("model is required for codex exec backend")
-        self._prepare_home()
+        self.home.prepare()
 
         cmd = [self.command]
         cmd += [
@@ -1039,55 +888,18 @@ class CodexExecClient(BaseBatchMixin):
             model,
         ]
         overrides = {
+            **CODEX_MINIMAL_SETTINGS,
             "model_instructions_file": str(output_path.parent / "instructions.md"),
-            "developer_instructions": "",
-            "project_doc_max_bytes": 0,
-            "skills.include_instructions": False,
-            "include_apps_instructions": False,
-            "include_collaboration_mode_instructions": False,
-            "include_environment_context": False,
-            "include_permissions_instructions": False,
-            "agents.enabled": False,
-            "orchestrator.mcp.enabled": False,
-            "orchestrator.skills.enabled": False,
             "web_search": "live" if self.enable_web_search else "disabled",
             "features.code_mode_host": True,
-            # Standard routing: do not inherit the Fast (priority) tier from ~/.codex/config.toml.
-            "service_tier": "default",
             **CODEX_QUIET_SETTINGS,
+            **self.home.settings(),
         }
-        if is_encrypted_mode():
-            assert self._state_dir is not None
-            overrides["log_dir"] = str(self._state_dir / "codex-log")
-            overrides["sqlite_home"] = str(self._state_dir / "codex-state")
-        for feature in (
-            "memories",
-            "multi_agent",
-            "recommended_plugins",
-            "plugins",
-            "remote_plugin",
-            "apps",
-            "shell_tool",
-            "unified_exec",
-            "goals",
-            "sleep_tool",
-            "image_generation",
-            "view_image",
-            "computer_use",
-            "browser_use",
-            "browser_use_external",
-            "in_app_browser",
-            "skill_search",
-            "tool_suggest",
-            "code_mode",
-            "hooks",
-        ):
-            overrides[f"features.{feature}"] = False
         for key, value in overrides.items():
             cmd += ["-c", f"{key}={json.dumps(value, ensure_ascii=False)}"]
-        if self._private_home is None:  # the user's own config may start MCP servers; a private home has none
+        if self.home.private is None:  # the user's own config may start MCP servers; a private home has none
             cmd += self._disabled_mcp_args(cwd)
-        cmd += self._catalog_args
+        cmd += self.home.catalog_args
         effort = request.effort or self.effort
         if effort:
             cmd += ["-c", f"model_reasoning_effort={json.dumps(effort)}"]
@@ -1108,8 +920,8 @@ class CodexExecClient(BaseBatchMixin):
             "request_interval_seconds": self.request_interval_seconds,
             "capacity_cooldown_seconds": self.capacity_cooldown_seconds,
             "minimal_context": True,
-            "private_home": self._private_home is not None,
-            "trimmed_catalog": bool(self._catalog_args),
+            "private_home": self.home.private is not None,
+            "trimmed_catalog": bool(self.home.catalog_args),
         }
 
     @contextmanager
@@ -1144,8 +956,8 @@ class CodexExecClient(BaseBatchMixin):
                 schema_path = tmp_path / "output_schema.json"
                 schema_path.write_text(json.dumps(request.json_schema, ensure_ascii=False), encoding="utf-8")
             run_cwd = tmp_path if self.isolated_cwd else self.cwd
-            self._prepare_home()
-            process_env = dict(self._env)
+            self.home.prepare()
+            process_env = dict(self.home.env)
             if is_encrypted_mode():
                 # Codex may write temporary files even in ephemeral mode; keep them in the runtime directory.
                 process_env.update(TMPDIR=str(tmp_path), TMP=str(tmp_path), TEMP=str(tmp_path))
@@ -1164,7 +976,7 @@ class CodexExecClient(BaseBatchMixin):
             proc = None
             try:
                 self._wait_for_launch()
-                self._sync_auth()
+                self.home.sync_auth()
                 prompt_path = tmp_path / "prompt.txt"
                 prompt_path.write_text(prompt, encoding="utf-8")
                 with prompt_path.open("rb") as prompt_input:
@@ -1215,7 +1027,7 @@ class CodexExecClient(BaseBatchMixin):
                 raise
             finally:
                 if proc is not None:
-                    self._sync_auth()
+                    self.home.sync_auth()
         raw_response = {
             "returncode": proc.returncode,
             "stdout": stdout,

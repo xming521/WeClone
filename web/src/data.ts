@@ -204,14 +204,10 @@ export function dimensionColor(dim: number | null | undefined): string {
   return (DIMENSIONS.find((entry) => entry.dim === dim) ?? DIMENSIONS[0]).color;
 }
 
-// Match the uppercase role label, excluding Latin identifiers and hyphenated model names.
-// Chinese exceptions are common terms, independent of profile samples; extend for new terms.
-const PROFILE_ROLE_B =
-  /(?<![A-Za-z0-9_]|[A-Za-z0-9][-－]|维生素)B(?![A-Za-z0-9_]|[-－][A-Za-z0-9]|站|超|型|股|细胞|族)/g;
-
+/** A profile text as the owner reads it: it names the owner and the chat's contact by marks (weclone/prompts/people.py). */
 export function displayProfileText(text: string): string {
   // eslint-disable-next-line no-restricted-syntax -- the profile's own wording, not UI copy
-  return text.replace(PROFILE_ROLE_B, '我');
+  return text.replaceAll('<我>', '我').replaceAll('<对方>', '对方');
 }
 
 interface TopLevelInput {

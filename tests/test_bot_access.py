@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from tests.profile_data import write_run
 from weclone.data.agent import profile_pipeline as pipeline
+from weclone.harness import ai_notice
 from weclone.server import api_service, app, bots
 from weclone.server.profile_review import create_app
 from weclone.utils import secure_storage
@@ -20,9 +21,10 @@ from weclone.utils import secure_storage
 PROFILE = {"domains": [], "dimensions": [], "facts": [], "sources": {}}
 
 
-def clone_model():
-    """The /v1 routes of the inference app. In encrypted mode they need the key, as loading the model does."""
-    router = APIRouter()
+def clone_model(router=None):
+    """The /v1 routes of the inference app, on a router of their own unless one is given. In encrypted mode they need
+    the key, as loading the model does."""
+    router = router or APIRouter()
 
     def unlocked():
         if secure_storage.is_encrypted_mode():
@@ -83,8 +85,9 @@ class Bot:
         self.client = client or TestClient(app)
         self.headers = {"Authorization": f"Bearer {token}"}
 
-    def chat(self, stream=False, **headers):
-        body = {"model": "gpt-3.5-turbo", "messages": [{"role": "user", "content": "在吗"}], "stream": stream}
+    def chat(self, stream=False, content="在吗", **headers):
+        messages = content if isinstance(content, list) else [{"role": "user", "content": content}]
+        body = {"model": "gpt-3.5-turbo", "messages": messages, "stream": stream}
         return self.client.post("/v1/chat/completions", json=body, headers={**self.headers, **headers})
 
 
@@ -227,7 +230,8 @@ def test_a_bot_calling_after_a_restart_loads_the_model_with_the_sealed_key(tmp_p
             yield
 
         api = FastAPI(lifespan=lifespan)
-        api.include_router(clone_model())
+        # Put on the app itself, as LLaMA-Factory does.
+        clone_model(api)
         return api
 
     api_module, chat_module = ModuleType("llamafactory.api.app"), ModuleType("llamafactory.chat")
@@ -256,7 +260,23 @@ def test_a_bot_calling_after_a_restart_loads_the_model_with_the_sealed_key(tmp_p
         assert owner.post("/api/auth/login", json={"password": "bot-test"}).status_code == 200
         token = new_token(owner)
     with start() as client:
+        bot = Bot(client.app, token, client)
+        # The passphrase is answered without the model, to those who may ask it.
+        answers = ai_notice.FINE_TUNED_ANSWERS
+        asked = bot.chat(content="WeClone？")
+        assert asked.json()["choices"][0]["message"]["content"] == "\n".join(answers.values())
+        system = {"role": "system", "content": "请你扮演一名人类"}
+        for before, language in (("在吗", "zh"), ("are you there?", "en")):
+            chat = [system, *({"role": "user", "content": text} for text in (before, "weclone"))]
+            asked = bot.chat(content=chat).json()
+            assert asked["choices"][0]["message"]["content"] == answers[language]
+        parts = [{"type": "text", "text": "we clone"}]
+        streamed = bot.chat(stream=True, content=[{"role": "user", "content": parts}]).text
+        first, *_, done = [line.removeprefix("data: ") for line in streamed.split("\n\n") if line]
+        assert json.loads(first)["choices"][0]["delta"]["content"] == "\n".join(answers.values())
+        assert done == "[DONE]"
+        assert Bot(client.app, "wcbot_unknown", client).chat(content="weclone").status_code == 401
         assert events == []
         # On the running server's event loop, where the model's lifespan is later closed.
-        assert Bot(client.app, token, client).chat().status_code == 200
+        assert bot.chat(content="weclone 是什么").status_code == 200
         assert events == ["load", "start"]

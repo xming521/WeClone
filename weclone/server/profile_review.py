@@ -16,13 +16,14 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from weclone.data.agent import conclusions
 from weclone.data.agent import profile_pipeline as pipeline
 from weclone.prompts.memory_organization import dimension_name
+from weclone.prompts.people import as_first_person, from_first_person
 from weclone.server import style_view
 from weclone.server.assistant import install_assistant
 from weclone.server.auth import AuthStore, install_auth
@@ -96,6 +97,13 @@ class FactWrite(BaseModel):
 class FactEdit(FactWrite):
     # 0 until the owner first acts on the fact.
     version: int = Field(ge=0)
+
+
+def stored(typed: str, known: list[str]) -> str:
+    """The text of a fact as the owner sent it, the way it is stored: one of the `known` texts when it reads the same,
+    so that saving a text as it stands is no edit."""
+    shown = as_first_person(typed)
+    return next((text for text in known if as_first_person(text) == shown), from_first_person(typed))
 
 
 class ReviewItem(BaseModel):
@@ -180,27 +188,6 @@ def evidence(fact: dict, sources: dict) -> tuple[list[str], list[str]]:
     return memories, sessions
 
 
-def shown_state(fact: dict, row: dict | None, memories: list[str]) -> dict:
-    """What a run's fact shows with its review, as the spec's table has it: content, status, whether the owner has
-    to look again, and the new machine version beside content the owner wrote."""
-    machine = (fact["attr"], fact["value"])
-    edited = (row["attr"], row["value"]) if row is not None and row["attr"] is not None else None
-    shown = {"content": edited or machine, "status": "pending", "outdated": False, "suggestion": None}
-    if row is None or (row["status"] == "pending" and edited is None):
-        return shown
-    if row["status"] == "rejected":
-        if set(memories) <= set(json.loads(row["memory_keys"])):
-            shown["status"] = "rejected"
-            return shown
-    elif (row["machine_attr"], row["machine_value"]) == machine:
-        shown["status"] = row["status"]
-        return shown
-    shown["outdated"] = True
-    if edited is not None and edited != machine:
-        shown["suggestion"] = {"attr": machine[0], "value": machine[1]}
-    return shown
-
-
 class View:
     """A run's profile with the conclusions laid over it: the tree, and every fact as the page shows it."""
 
@@ -220,7 +207,7 @@ class View:
             self.machine[key] = (fact, path, attr)
             row = reviews.get(key)
             memories, _ = evidence(fact, sources)
-            state = shown_state(fact, row, memories)
+            state = conclusions.shown_state(fact, row, memories)
             location = tuple(json.loads(row["location"])) if row is not None and row["location"] else path
             shown = {
                 **fact,
@@ -356,7 +343,14 @@ class ReviewStore:
             db.execute(
                 "INSERT INTO manual_facts(fact_key,dim,location,attr,value,status,version,at) "
                 "VALUES (?,?,?,?,?,'approved',1,?)",
-                (fact_id, location[0], encode(list(location)), request.attr, request.value, now()),
+                (
+                    fact_id,
+                    location[0],
+                    encode(list(location)),
+                    request.attr,
+                    from_first_person(request.value),
+                    now(),
+                ),
             )
             after = self.view(db, data).fact(fact_id)
             self.record(db, fact_id, "create", None, after)
@@ -370,6 +364,9 @@ class ReviewStore:
             before = view.fact(fact_id)
             if before["version"] != request.version:
                 raise ApiError(409, "fact_changed", "记录已被修改，请刷新数据后核对并重试")
+            known = [before, before["original"], before.get("suggestion")]
+            value = stored(request.value, [version["value"] for version in known if version])
+            request = request.model_copy(update={"value": value})
             # Saving a fact marked as changed as it stands keeps it, against the new machine version.
             unchanged = all(before[key] == getattr(request, key) for key in ("value", "attr", "group_id"))
             if unchanged and not before.get("outdated"):
@@ -460,7 +457,7 @@ class ReviewStore:
                 else None
             ),
             "reviewed_at": self.reviewed_at(),
-            "style": style_view.complete(self.run / "style"),
+            "style": style_view.complete(self.run / pipeline.STYLE_DIR),
         }
 
     def intro(self):
@@ -552,7 +549,7 @@ class Runs:
         self.chosen = run is not None
         if run is None:
             saved = settings.setting("current_run")
-            run = Path(saved) if saved and pipeline.run_complete(Path(saved)) else pipeline.newest_run()
+            run = Path(saved) if saved and pipeline.of_all_chats(Path(saved)) else pipeline.newest_run()
         elif (pipeline.read_status(run) or {}).get("format") != pipeline.PROFILE_FORMAT:
             # A run of this version whose profile is not written yet is served, and shows as missing until it is.
             raise ValueError(f"{run} 不是这个版本的 WeClone 构建的画像，请重新构建")
@@ -582,6 +579,10 @@ class Runs:
         pair = self.pair
         return pair[0].run if pair else None
 
+    def clone_run(self) -> Path | None:
+        """The run a clone is given now: the one shown, or a quick build while there is no profile."""
+        return self.run_dir() or pipeline.quick_run()
+
     def switch(self, run: Path):
         if not pipeline.run_complete(run):
             raise ApiError(409, "run_incomplete", "这个版本没有生成完整的画像")
@@ -609,6 +610,7 @@ def create_app(
     static_dir: Path | None = None,
     *,
     inference_router: APIRouter | None = None,
+    harness_router: APIRouter | None = None,
     demo_password: str | None = None,
     build_script: Path | None = None,
 ):
@@ -620,7 +622,8 @@ def create_app(
     auth = AuthStore(secure.configure()["state_dir"] / AUTH_FILE)
     install_auth(app, auth, demo_password)
     install_bots(app, inference=inference_router is not None)
-    runs = Runs(auth, run)
+    # The clone's routes import the profile shown.
+    runs = app.state.runs = Runs(auth, run)
     builds = install_build(app, runs, script=build_script)
     install_upload(app, builds)
     install_model_settings(app)
@@ -633,8 +636,9 @@ def create_app(
     async def missing_profile(request, exc):
         return error_response(404, "profile_missing", "画像数据尚未生成，请先完成抽取和整理")
 
-    if inference_router is not None:
-        app.include_router(inference_router)
+    for router in (inference_router, harness_router):
+        if router is not None:
+            app.include_router(router)
 
     @app.get("/api/profile")
     def profile():
@@ -648,7 +652,15 @@ def create_app(
             info = runs.store().run_info()
         except FileNotFoundError:
             info = {"name": None, "path": None, "generated_at": None, "reviewed_at": None, "style": False}
-        return {**info, "version": weclone_version()}
+        shown, clone = runs.run_dir(), runs.clone_run()
+        return {
+            **info,
+            "level": pipeline.level_of(pipeline.read_status(shown)) if shown else None,
+            "clone": {"run": clone.name, "level": pipeline.level_of(pipeline.read_status(clone))}
+            if clone
+            else None,
+            "version": weclone_version(),
+        }
 
     @app.get("/api/profile/intro")
     def intro():
@@ -657,7 +669,9 @@ def create_app(
     @app.get("/api/avatar-profile")
     def avatar(download: bool = False):
         headers = {"Content-Disposition": 'attachment; filename="avatar_profile.json"'} if download else {}
-        return JSONResponse(runs.store().profile(export=True), headers=headers)
+        # Other programs know nothing of the marks the texts name people by.
+        profile = as_first_person(encode(runs.store().profile(export=True)))
+        return Response(profile, media_type="application/json", headers=headers)
 
     @app.get("/api/facts/{fact_id}/history")
     def history(fact_id: str):
@@ -701,7 +715,7 @@ def create_app(
     def style():
         # The style of the run the profile comes from. Read per request: the files are read with the session key,
         # and a style stage that finishes after the server started shows up without a restart.
-        run = runs.store().run / "style"
+        run = runs.store().run / pipeline.STYLE_DIR
         if not style_view.complete(run):
             raise ApiError(
                 404, "style_missing", "这个版本没有抽取语言风格，要用 AI 分身，请在构建画像时选择 AI 分身"

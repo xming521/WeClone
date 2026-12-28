@@ -23,6 +23,7 @@ from filelock import FileLock, Timeout
 
 from weclone.core.inference import usage
 from weclone.core.inference.usage import METER, RequestsFailing
+from weclone.data.agent.build_levels import LEVELS, Level, standard_sessions
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
@@ -34,22 +35,29 @@ STATUS_FILE = "build_status.json"
 LOG_FILE = "build.log"
 # A server writes these into the result directory before it starts the build there.
 BUILD_FILES = {STATUS_FILE, LOG_FILE}
-# Step, key and label of each stage, the [n/N] of the command line. Only the clone's build has the last one.
-STAGES = [
-    (1, "snapshot", "准备聊天数据"),
-    (2, "distill_profile", "抽取画像记忆"),
-    (3, "distill_event", "抽取事件记忆"),
-    (4, "organize", "划分板块、分类和汇总记忆"),
-    (5, "hierarchy", "把事实分成主题，生成画像层级"),
-    (6, "summaries", "生成画像总结"),
-    (7, "style", "抽取语言风格"),
-]
+# The label of each stage, in order. stage_list says which of them a build has.
+STAGES = {
+    "snapshot": "准备聊天数据",
+    "typing": "统计打字习惯",
+    "distill_profile": "抽取画像记忆",
+    "distill_event": "抽取事件记忆",
+    "organize": "划分板块、分类和汇总记忆",
+    "hierarchy": "把事实分成主题，生成画像层级",
+    "summaries": "生成画像总结",
+    "style": "抽取语言风格",
+}
 PROGRESS_SECONDS = 1.0
 # The format of the profile a run holds, in its profile file and its status file. Runs of other formats are not read.
-PROFILE_FORMAT = 2
+PROFILE_FORMAT = 3
 PROFILE_FILE = Path("profile_hierarchy") / "profile_hierarchy.json"
 # The web settings, beside the conclusions, where the server keeps which run it shows.
 WEB_SETTINGS_FILE = "web.sqlite3"
+# The owner's interaction rhythm, computed from the raw chats at the first step (interaction_rhythm).
+RHYTHM_FILE = "interaction.json"
+# The whole speaking style, of a full build for a clone, and the typing habits every other build has instead, so that
+# a clone can be made from it: an extraction of the same shape with only what the text itself shows.
+STYLE_DIR = "style"
+TYPING_DIR = "typing"
 
 
 class BuildCancelled(BaseException):
@@ -136,8 +144,35 @@ def run_complete(run: Path) -> bool:
     )
 
 
+def of_all_chats(run: Path) -> bool:
+    """Whether the run may be shown, and used, without being named: complete and of all the chats. A run built up to
+    a cutoff is for replay, used only where it is named."""
+    return run_complete(run) and not (read_status(run) or {}).get("cutoff")
+
+
+def level_of(status: dict | None) -> Level | None:
+    """The level of a run by its status. Builds before there were levels were all full."""
+    return None if status is None else status.get("level", "full")
+
+
+def quick_run() -> Path | None:
+    """The newest quick build of all the chats: what a clone is made from while there is no profile."""
+    for run in sorted(RUNS_DIR.glob("*/"), reverse=True):
+        status = read_status(run)
+        if (
+            status is not None
+            and level_of(status) == "quick"
+            and status["state"] == "succeeded"
+            and status["format"] == PROFILE_FORMAT
+            and not status.get("cutoff")
+        ):
+            return run
+    return None
+
+
 def newest_run() -> Path | None:
-    return next((run for run in sorted(RUNS_DIR.glob("*/"), reverse=True) if run_complete(run)), None)
+    """The newest complete run of all the chats."""
+    return next((run for run in sorted(RUNS_DIR.glob("*/"), reverse=True) if of_all_chats(run)), None)
 
 
 def shown_run() -> Path | None:
@@ -151,20 +186,28 @@ def shown_run() -> Path | None:
             saved = Path(row[0]) if row else None
         except sqlite3.Error:
             saved = None
-    return saved if saved is not None and run_complete(saved) else newest_run()
+    return saved if saved is not None and of_all_chats(saved) else newest_run()
 
 
-def stage_list(purpose: str) -> list[tuple[int, str, str]]:
-    return [stage for stage in STAGES if purpose == "clone" or stage[1] != "style"]
+def stage_list(purpose: str, level: Level = "full") -> list[tuple[int, str, str]]:
+    """The step, key and label of each stage of a build, the [n/N] of the command line."""
+    if level == "quick":
+        keys = ["snapshot", "typing"]
+    else:
+        # The whole speaking style has the typing habits in it.
+        left_out = "typing" if purpose == "clone" and level == "full" else "style"
+        keys = [key for key in STAGES if key != left_out]
+    return [(step, key, STAGES[key]) for step, key in enumerate(keys, 1)]
 
 
-def new_status(purpose: str, pid: int | None = None, pgid: int | None = None) -> dict:
+def new_status(purpose: str, pid: int | None = None, pgid: int | None = None, level: Level = "full") -> dict:
     """A build that has started and has no stage running yet. `usage` is what its model calls used so far, in all
     and in each stage, with the cost in US dollars, or none when the model has no price. `estimate` is
     build_cost.describe() of the snapshot."""
     return {
         "format": PROFILE_FORMAT,
         "purpose": purpose,
+        "level": level,
         "state": "running",
         "pid": pid,
         "pgid": pgid,
@@ -187,7 +230,7 @@ def new_status(purpose: str, pid: int | None = None, pgid: int | None = None) ->
                 "unit": None,
                 "usage": None,
             }
-            for step, key, _ in stage_list(purpose)
+            for step, key, _ in stage_list(purpose, level)
         ],
         "error": None,
     }
@@ -197,11 +240,13 @@ class Build:
     """The status file of one build, rewritten at every change, and every second while the model calls of the build
     use more. `workers` is how many requests the build keeps out at once, which tells when they keep failing."""
 
-    def __init__(self, run_dir: Path, purpose: str, workers: int | None = None):
+    def __init__(self, run_dir: Path, purpose: str, workers: int | None = None, level: Level = "full"):
         self.run_dir = run_dir
-        self.stages = stage_list(purpose)
-        self.steps = self.stages[-1][0]
-        self.status = new_status(purpose, os.getpid(), os.getpgrp() if hasattr(os, "getpgrp") else None)
+        self.stages = stage_list(purpose, level)
+        self.steps = len(self.stages)
+        self.status = new_status(
+            purpose, os.getpid(), os.getpgrp() if hasattr(os, "getpgrp") else None, level
+        )
         self.current: dict | None = None
         self.lock = threading.RLock()
         self.started = self.stage_started = self.saved = METER.totals()
@@ -387,26 +432,34 @@ def _style_problems(config_path: Path) -> list[dict]:
     ltp_model = distill_style.parse_args(
         ["--input-dir", ".", "--output", ".", "--settings", str(config_path)]
     ).ltp_model
-    if find_spec("ltp") is not None and ltp_model.is_dir():
+    commands = []
+    if find_spec("ltp") is None:
+        commands.append("uv pip install --group style --torch-backend cpu -e .")
+    if not ltp_model.is_dir():
+        folder = f'"{ltp_model}"' if " " in str(ltp_model) else ltp_model
+        commands.append(f"hf download LTP/base --local-dir {folder}")
+    if not commands:
         return []
     return [
         _problem(
             "style_deps_missing",
-            "AI 分身要抽取语言风格，请先执行 uv pip install --group style --torch-backend cpu -e .，"
-            f"并把 LTP 模型放在 {ltp_model}",
-            model_dir=str(ltp_model),
+            f"完整的 AI 分身要抽取语言风格，请先执行 {'，再执行 '.join(commands)}",
+            commands=commands,
         )
     ]
 
 
-def check(config_path: Path, purpose: str, max_context_tokens: int | None = None) -> dict:
-    """What would stop a build before its first model call, found without calling the model."""
+def check(
+    config_path: Path, purpose: str, max_context_tokens: int | None = None, level: Level = "full"
+) -> dict:
+    """What would stop a build before its first model call, found without calling the model. A quick build makes no
+    call, but the clone it is for answers with the same model service."""
     secure_storage.configure(config_path)
     chats, problems = chat_problems()
     backend, backend_problems = _backend_problems(config_path, max_context_tokens)
     # Marked for the web page, where unsaved changes to the model service make them out of date.
     problems += [{**problem, "backend": True} for problem in backend_problems]
-    if purpose == "clone":
+    if purpose == "clone" and level == "full":
         problems += _style_problems(config_path)
     if build_running():
         problems.append(_problem("build_running", "已经有一次构建在运行"))
@@ -419,27 +472,38 @@ def new_run_dir() -> Path:
 
 def run(
     *,
-    with_style: bool,
+    purpose: str,
     output_dir: Path | None,
     config_path: Path,
+    level: Level = "full",
     max_context_tokens: int | None = None,
     confirmed: bool = False,
     reorganize: bool = False,
+    cutoff: datetime | None = None,
 ) -> Path:
-    """`reorganize` divides the domains anew and organizes every memory again, instead of updating the profile shown
-    now, the previous version; without one the profile is organized from scratch anyway."""
+    """Returns the profile file, or the result directory of a quick build, which makes no profile. `reorganize`
+    divides the domains anew and organizes every memory again, instead of updating the profile shown now, the
+    previous version; without one the profile is organized from scratch anyway. `cutoff` builds the profile from the
+    messages before it alone, for replay."""
     from weclone.data.agent import build_cost, distill_profile
     from weclone.data.agent.distill_style import run as distill_style
 
     secure_storage.configure(config_path)
     # Taken before this build's run exists, which holds no profile yet anyway.
-    previous = shown_run()
+    # A build up to a cutoff must not see what came after it, so it neither updates the shown version nor writes the
+    # summaries the owner keeps.
+    previous = None if cutoff is not None else shown_run()
     from_scratch = reorganize or previous is None
-    purpose = "clone" if with_style else "assistant"
-    found = check(config_path, purpose, max_context_tokens)
+    found = check(config_path, purpose, max_context_tokens, level)
     if found["problems"]:
         raise ValueError(
             "\n".join(["运行前检查没有通过："] + [f"- {item['message']}" for item in found["problems"]])
+        )
+    shown_level = level_of(read_status(previous)) if previous is not None else None
+    if shown_level is not None and LEVELS.index(level) < LEVELS.index(shown_level):
+        raise ValueError(
+            "当前画像的强度比这次选的高，按这次的强度重新构建会丢掉一部分画像。分身可以直接用当前画像：weclone-cli "
+            "import-profile；要更新画像，请选不低于当前画像的强度。"
         )
     max_context_tokens = found["backend"]["max_context_tokens"]
     args = distill_profile.default_args()
@@ -454,14 +518,17 @@ def run(
     organization_dir = output_dir / "memory_organization"
     hierarchy_dir = output_dir / "profile_hierarchy"
     args.input_dir, args.output_dir = people_dir, distill_dir
-    style_dir = output_dir / "style"
-    style_argv = ["--input-dir", str(people_dir), "--output", str(style_dir), "--settings", str(config_path)]
+    stages = [key for _, key, _ in stage_list(purpose, level)]
+    style_argv = ["--input-dir", str(people_dir), "--settings", str(config_path)]
+    if cutoff is not None:
+        style_argv += ["--cutoff", cutoff.isoformat()]
     click.echo(f"本次结果目录：{output_dir}")
-    click.echo(f"抽取内容：{'画像、事件和语言风格' if with_style else '画像和事件'}")
-    click.echo(f"输入 Token 上限：{max_context_tokens}")
-    task = "用户画像、事件记忆和语言风格" if with_style else "用户画像和事件记忆"
-    if not confirmed and not distill_profile.confirm_distillation(args, task=task, file_count=None):
-        raise click.Abort()
+    if level != "quick":
+        task = "用户画像、事件记忆和语言风格" if "style" in stages else "用户画像和事件记忆"
+        click.echo(f"抽取内容：{task}")
+        click.echo(f"输入 Token 上限：{max_context_tokens}")
+        if not confirmed and not distill_profile.confirm_distillation(args, task=task, file_count=None):
+            raise click.Abort()
 
     lock = build_lock()
     try:
@@ -474,7 +541,8 @@ def run(
         record_build(output_dir)
         settings = build_cost.llm_settings(config_path)
         METER.price = build_cost.price_of(settings)
-        build = Build(output_dir, purpose, workers=args.batch_size)
+        build = Build(output_dir, purpose, workers=args.batch_size, level=level)
+        build.status["cutoff"] = cutoff.isoformat() if cutoff is not None else None
         with build.running():
             with _stage("启动：加载抽取与整理模块"):
                 from weclone.data.agent import distill_event, llm_profile_hierarchy, organize_memories
@@ -482,23 +550,29 @@ def run(
             with build.stage("snapshot"):
                 from weclone.data.agent import chat_snapshot
 
-                chat_snapshot.build_snapshot(people_dir)
+                chat_snapshot.build_snapshot(people_dir, cutoff=cutoff, rhythm_path=output_dir / RHYTHM_FILE)
 
             source_files = list(distill_profile.iter_chat_files(people_dir))
             if not source_files:
                 raise FileNotFoundError(f"没有生成聊天样本：{people_dir}")
             logger.info("聊天样本准备完成：{counts[chats]} 个聊天文件。", counts={"chats": len(source_files)})
+            with build.lock:
+                build.status["chats"] = len(source_files)
+            if "typing" in stages:
+                with build.stage("typing"):
+                    distill_style.main([*style_argv, "--output", str(output_dir / TYPING_DIR), "--typing"])
+            if level == "quick":
+                return output_dir
+            chats = build_cost.chats_of_snapshot(people_dir)
+            sessions = standard_sessions(chats) if level == "standard" else None
             try:
-                plan, _ = build_cost.count(
-                    build_cost.chats_of_snapshot(people_dir), settings, purpose, from_scratch
-                )
+                plan, _ = build_cost.count(chats, settings, purpose, from_scratch, level)
                 estimate = build_cost.describe(plan, build_cost.saved_probe(settings), settings)
             except Exception as exc:
                 # The estimate only informs, so a build goes on without it.
                 logger.warning("构建前的估算失败：{error}", error=exc)
                 estimate = None
             with build.lock:
-                build.status["chats"] = len(source_files)
                 build.status["estimate"] = estimate
 
             with build.stage("distill_profile"):
@@ -510,6 +584,7 @@ def run(
                     config_path=config_path,
                     confirmed=True,
                     on_progress=build.progress,
+                    sessions=sessions,
                 )
             with build.stage("distill_event"):
                 distill_event.main(
@@ -518,6 +593,7 @@ def run(
                     config_path=config_path,
                     confirmed=True,
                     on_progress=build.progress,
+                    sessions=sessions,
                 )
 
             with build.stage("organize"):
@@ -560,13 +636,15 @@ def run(
             with build.stage("summaries"):
                 from weclone.server.profile_summary import build_summaries
 
-                save_summaries, missing = build_summaries(output_dir)
+                save_summaries, missing = (
+                    (lambda: "", "") if cutoff is not None else build_summaries(output_dir)
+                )
             if missing:
                 click.echo(f"画像总结：{missing}")
 
-            if with_style:
+            if "style" in stages:
                 with build.stage("style"):
-                    distill_style.main(style_argv)
+                    distill_style.main([*style_argv, "--output", str(output_dir / STYLE_DIR)])
 
             # Only now: until the build has succeeded the version shown is the previous one, whose summaries these
             # replace.

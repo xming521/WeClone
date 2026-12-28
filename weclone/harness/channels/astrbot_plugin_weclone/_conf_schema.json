@@ -1,0 +1,35 @@
+{
+  "channels": {
+    "type": "template_list",
+    "description": "渠道",
+    "hint": "一个机器人对应 WeClone「AI 分身」渠道页上的一个渠道。连接后，这个机器人的私聊只由分身回复。",
+    "default": [],
+    "templates": {
+      "channel": {
+        "name": "渠道",
+        "display_item": "bot",
+        "items": {
+          "address": {
+            "type": "string",
+            "description": "连接地址",
+            "hint": "在 WeClone 的渠道页复制。",
+            "default": ""
+          },
+          "token": {
+            "type": "string",
+            "description": "令牌",
+            "hint": "添加渠道时显示的令牌，忘记了可以在渠道页重新生成。",
+            "secret": true,
+            "default": ""
+          },
+          "bot": {
+            "type": "string",
+            "description": "机器人 ID",
+            "hint": "AstrBot 机器人页上的 ID。只有一个机器人时可以留空。",
+            "default": ""
+          }
+        }
+      }
+    }
+  }
+}

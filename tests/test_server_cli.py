@@ -11,8 +11,10 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from tests.profile_data import write_run
+from weclone.harness import config
 from weclone.server import api_service, app, style_view
 from weclone.utils import secure_storage
+from weclone.utils.config_models import HarnessArgs
 
 
 @pytest.mark.parametrize("options,expected", [
@@ -54,14 +56,21 @@ def test_server_cli_rejects_demo_with_run(monkeypatch, tmp_path):
 
 def test_demo_home_copies_the_model_settings_with_plaintext_storage(tmp_path, monkeypatch):
     real = tmp_path / "settings.jsonc"
-    text = '{\n  // a comment\n  "security_args": {"storage_mode": "encrypted"},\n  "llm_api": {"model": "m"},\n}\n'
+    text = (
+        '{\n  // a comment\n  "security_args": {"storage_mode": "encrypted"},\n  "llm_api": {"model": "m"},\n'
+        f'  "harness_args": {{"data_dir": "{tmp_path / "real-harness"}", "timezone": "UTC"}},\n}}\n'
+    )
     real.write_text(text)
     monkeypatch.setenv("WECLONE_CONFIG_PATH", str(real))
     with app.demo_home("en") as env:
         home = Path(env[secure_storage.HOME_ENV])
         assert env[app.DEMO_ENV] == "en" and env["WECLONE_CONFIG_PATH"] == str(home / "settings.jsonc")
         copied = json.loads((home / "settings.jsonc").read_text())
-        assert copied == {"security_args": {"storage_mode": "plaintext"}, "llm_api": {"model": "m"}}
+        assert copied == {
+            "security_args": {"storage_mode": "plaintext"},
+            "llm_api": {"model": "m"},
+            "harness_args": {"timezone": "UTC"},
+        }
     assert not home.exists()
     assert real.read_text() == text
 
@@ -228,3 +237,10 @@ def test_style_comes_from_the_served_run(tmp_path, monkeypatch, storage):
         client.headers["X-WeClone-Request"] = "1"
         assert client.post("/api/auth/login", json={"password": "server-test"}).status_code == 200
         assert client.get("/api/style").status_code == 404
+
+
+def test_the_clones_data_goes_to_the_state_directory_unless_the_settings_say_where(tmp_path, storage):
+    storage()
+    assert config.data_dir(HarnessArgs()) == tmp_path / "state" / "harness"
+    assert config.data_dir(HarnessArgs(data_dir="elsewhere")) == secure_storage.HOME / "elsewhere"
+    assert config.data_dir(HarnessArgs(data_dir=str(tmp_path / "far"))) == tmp_path / "far"

@@ -24,6 +24,7 @@ BURST_FIELDS = (
     "windows",
     "nonempty_messages",
     "bubbles_per_message",
+    "bubbles_by_length",
     "message_newline_burst_rate",
     "by_length",
     "reliability",

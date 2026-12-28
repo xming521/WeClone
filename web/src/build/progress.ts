@@ -2,8 +2,12 @@
 import type { Vendor } from '../settings/modelSettings';
 
 export type Purpose = 'assistant' | 'clone';
+/** How much a clone's build reads: `quick` no more than the chats and typing habits, `standard` also a portrait from
+ * part of the chats, `full` a portrait of them all and the speaking style. A build for assistants is full. */
+export type Level = 'quick' | 'standard' | 'full';
+export const LEVELS: Level[] = ['quick', 'standard', 'full'];
 export type StageKey =
-  'snapshot' | 'distill_profile' | 'distill_event' | 'organize' | 'hierarchy' | 'summaries' | 'style';
+  'snapshot' | 'typing' | 'distill_profile' | 'distill_event' | 'organize' | 'hierarchy' | 'summaries' | 'style';
 export type StageState = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 /** `interrupted`: the build process ended without recording how, as when the machine went down. */
 export type BuildState = 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
@@ -58,6 +62,9 @@ export interface Estimate {
   seconds: { low: number; high: number } | null;
 }
 
+/** The estimates of a purpose's levels: the quick one, which asks the model nothing, has none. */
+export type Estimates = Partial<Record<Level, Estimate>>;
+
 export interface BuildStage {
   /** The [n/N] of the command line. */
   step: number;
@@ -79,6 +86,8 @@ export interface BuildStage {
 
 export interface BuildStatus {
   purpose: Purpose;
+  /** Absent in a status file from before there were levels, whose builds were full. */
+  level?: Level;
   state: BuildState;
   started_at: string;
   finished_at: string | null;
@@ -94,7 +103,8 @@ export interface BuildStatus {
     message: string;
     status?: number | null;
   } | null;
-  /** Its result directory under the runs folder, and whether the server shows it now. */
+  /** Its result directory under the runs folder, and whether the server shows it now, or for a quick build, whether
+   * a clone would be given it now. */
   run: string;
   current: boolean;
   log: string;
@@ -122,6 +132,7 @@ export interface BuildCheck {
 export interface RunVersion {
   name: string;
   purpose: Purpose | null;
+  level: Level;
   state: BuildState;
   /** Whether it has a profile to open. */
   complete: boolean;
@@ -130,6 +141,23 @@ export interface RunVersion {
   started_at: string | null;
   generated_at: string | null;
   style: boolean;
+}
+
+/** The level to suggest to someone whose clone would now be of `current`: the one that adds to it. */
+export function nextLevel(current: Level | null | undefined): Level {
+  return current ? LEVELS[Math.min(LEVELS.indexOf(current) + 1, LEVELS.length - 1)] : 'quick';
+}
+
+// A slow pace of requests, as a build with Codex kept to one every 3 seconds had (3.1). Most services are faster, by how
+// much only a trial tells.
+const REQUEST_SECONDS = 3;
+
+/** The order of the time a standard or full build takes before a trial has timed it: by its requests, or with none
+ * counted, as for someone with many chats. */
+export function roughTime(level: 'standard' | 'full', estimate: Estimate | undefined): 'minutes' | 'tens' | 'hours' {
+  if (!estimate) return level === 'full' ? 'hours' : 'tens';
+  const minutes = (estimate.requests * REQUEST_SECONDS) / 60;
+  return minutes < 10 ? 'minutes' : minutes < 90 ? 'tens' : 'hours';
 }
 
 /** The step a running build is on, and the last step. Steps count the stages in order, so a status file written

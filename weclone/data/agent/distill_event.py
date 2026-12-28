@@ -20,6 +20,7 @@ def main(
     confirmed: bool = False,
     dry_run: bool = False,
     on_progress: Callable[[int, int, int], None] | None = None,
+    sessions: set[str] | None = None,
 ) -> FileStats:
     return run_task(
         TASK,
@@ -29,4 +30,5 @@ def main(
         confirmed=confirmed,
         dry_run=dry_run,
         on_progress=on_progress,
+        sessions=sessions,
     )

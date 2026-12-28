@@ -25,7 +25,7 @@ All settings live in `settings.jsonc`, which the first `weclone-cli` command cop
 
 ## Model backend
 
-Portrait extraction, memory organization and the portrait summary all call API models. `agent_distill_args.llm_provider` picks the backend. The settings below can also be filled in and tested under Model service on the web Settings page, which changes only these entries and keeps the comments and other settings of `settings.jsonc` as they are:
+Portrait extraction, memory organization, the portrait summary and the AI clone all call a large language model. `agent_distill_args.llm_provider` picks the backend. The settings below can also be filled in and tested under Model service on the web Settings page, which changes only these entries and keeps the comments and other settings of `settings.jsonc` as they are:
 
 - `codex_exec` (default): calls models through the local [Codex CLI](https://github.com/openai/codex), which must be installed and signed in. The model and reasoning effort are set in `codex_exec_args`.
 - `api`: any endpoint compatible with OpenAI Chat Completions. Put the address, key and model name in `base_url`, `llm_api_key` and `model_name` under `make_dataset_args`, and the rest under `agent_distill_args`:

@@ -32,20 +32,35 @@ def create_app(
     run: Path | None = None,
     static_dir: Path | None = None,
     inference: bool = False,
+    harness=None,
     demo_password: str | None = None,
 ):
-    """Serve one build-profile run, by default the one last shown or else the newest."""
+    """Serve one build-profile run, by default the one last shown or else the newest, and with `harness` (a
+    weclone.harness.runtime.Harness) the clone's routes under /api/v1."""
     inference_app = None
     if inference:
         from weclone.server.api_service import create_inference_app
 
         inference_app = create_inference_app()
+    harness_router = None
+    if harness is not None:
+        from weclone.harness.api import create_router
+
+        harness_router = create_router(harness)
     app = create_profile_app(
         run,
         static_dir,
         inference_router=inference_app.router if inference_app is not None else None,
+        harness_router=harness_router,
         demo_password=demo_password,
     )
+    if harness is not None:
+
+        def unlocked(key: bytes):
+            with secure.use_key(key):
+                harness.keep_key()
+
+        app.state.auth_store.on_unlock = unlocked
     if inference_app is not None:
         app.root_path = inference_app.root_path
     return app
@@ -62,6 +77,8 @@ def demo_home(language: str) -> Iterator[dict[str, str]]:
         copied = real if real.is_file() else secure.ROOT / "settings.template.jsonc"
         settings = pyjson5.loads(copied.read_text(encoding="utf-8"))
         settings["security_args"] = {"storage_mode": "plaintext"}
+        # The clone's data too: a folder set in the real settings would be the real one.
+        (settings.get("harness_args") or {}).pop("data_dir", None)
         (home / "settings.jsonc").write_text(
             json.dumps(settings, ensure_ascii=False, indent=4), encoding="utf-8"
         )
@@ -113,9 +130,8 @@ def serve(*, host="127.0.0.1", port=5175, run=None, inference=False, demo=None):
     if demo:
         with demo_home(demo) as env:
             command = [sys.executable, "-m", "weclone.cli", "server", "--host", host, "--port", str(port)]
-            process = subprocess.Popen(
-                command + (["--inference"] if inference else []), env=env, cwd=secure.ROOT
-            )
+            command += ["--inference"] if inference else []
+            process = subprocess.Popen(command, env=env, cwd=secure.ROOT)
             # Ctrl+C reaches that server too, which then stops by itself; a SIGTERM is passed on.
             handler = signal.signal(signal.SIGTERM, lambda *_: process.terminate())
             try:
@@ -131,9 +147,18 @@ def serve(*, host="127.0.0.1", port=5175, run=None, inference=False, demo=None):
         return
     import uvicorn
 
+    from weclone.harness.runtime import Harness
+
     language = demo_language()
     if language:
         seed_demo(language)
         logger.info(f"演示模式：数据和设置都在临时目录，退出后删除。登录密码：{DEMO_PASSWORD}")
-    app = create_app(run=run, inference=inference, demo_password=DEMO_PASSWORD if language else None)
-    uvicorn.run(app, host=host, port=port)
+    secure.use_kept_key()
+    runtime = Harness()
+    try:
+        app = create_app(
+            run=run, inference=inference, harness=runtime, demo_password=DEMO_PASSWORD if language else None
+        )
+        uvicorn.run(app, host=host, port=port)
+    finally:
+        runtime.close()

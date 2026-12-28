@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import random
 import re
@@ -35,6 +36,15 @@ def openrouter_proxy_url(base_url: str) -> str | None:
 
     proxy_url = os.environ.get(OPENROUTER_PROXY_URL_ENV, DEFAULT_OPENROUTER_PROXY_URL)
     return proxy_url or None
+
+
+def is_loopback(base_url: str) -> bool:
+    """Whether the service runs on this machine."""
+    host = urlparse(base_url).hostname or ""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host.lower() == "localhost"
 
 
 def calculate_retry_delay(

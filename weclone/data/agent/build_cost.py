@@ -19,6 +19,7 @@ from weclone.core.inference._common import CODEX_REQUEST_INTERVAL_SECONDS
 from weclone.core.inference.model_prices import Price, lookup
 from weclone.core.inference.usage import UsageLimitReached, read_usage
 from weclone.data.agent import distill_profile
+from weclone.data.agent.build_levels import Level, standard_sessions
 from weclone.data.agent.distill_windows import (
     ChatSample,
     Window,
@@ -37,11 +38,17 @@ PROBES_NAME = "usage_probes.json"
 # Organize, hierarchy and summaries against extraction, measured on two builds of the same chats: their requests and
 # prompt characters per extraction request and prompt character, the answer tokens of one of their requests, and its
 # time per extraction request's. An update redoes about what its new extraction touches, so it scales by the
-# extraction still to send; a build from scratch, by all of it.
+# extraction still to send; a build from scratch, by all of it. A small one asks more for its size, as every contact,
+# domain and dimension takes requests of its own: LATER_SCRATCH, a factor and an exponent, runs through the 450
+# requests those builds sent for 4,060 windows and the 145 a standard build of the same chats sent for 266.
 LATER_REQUESTS = 0.11
+LATER_SCRATCH = (14.0, 0.42)
 LATER_CHARS = 0.24
 LATER_ANSWER_TOKENS = 950
 LATER_SECONDS = 2.0
+# Steps of the later stages that each wait for every answer of the one before: domains, their tags, contacts,
+# classifying, summarizing, merging, topics, portrait summaries.
+LATER_STEPS = 8
 # Student's t at 0.95 for 1 to 9 degrees of freedom: the mean of n probes ± t·sd/√n is a 90% interval.
 # How finely a build's time is split into the price periods it runs in.
 PERIOD_STEP = timedelta(minutes=5)
@@ -152,13 +159,24 @@ def from_scratch(reorganize: bool) -> bool:
     return reorganize or shown_run() is None
 
 
+def later_count(windows: int, whole: bool) -> int:
+    """The requests of the stages after the extraction of `windows`, of a build from scratch when `whole`."""
+    factor, exponent = LATER_SCRATCH if whole else (LATER_REQUESTS, 1.0)
+    return round(factor * windows**exponent) if windows else 0
+
+
 def count(
-    chats: list[list[dict]], args: SimpleNamespace, purpose: str, whole: bool = False
+    chats: list[list[dict]],
+    args: SimpleNamespace,
+    purpose: str,
+    whole: bool = False,
+    level: Level = "full",
 ) -> tuple[dict, dict[str, list[list[ChatSample]]]]:
-    """The requests of each stage, and the extraction windows still to send, by task. Windows answered already are
-    not requests. The later stages scale by the windows still to send, or by all of them when `whole`, for a build
-    that organizes from scratch."""
+    """The requests of each stage, and the extraction windows still to send, by task, of a standard or a full build.
+    Windows answered already are not requests. The later stages scale by the windows still to send, or by all of them
+    when `whole`, for a build that organizes from scratch."""
     cache = LLMCache()
+    read = standard_sessions(chats) if level == "standard" else None
     plan: dict[str, Any] = {}
     pending: dict[str, list[list[ChatSample]]] = {}
     later_requests = later_chars = 0
@@ -167,7 +185,7 @@ def count(
         for items in chats:
             _, since = distill_profile.current_state_time_window(items)
             found = distill_profile.plan_samples(
-                items,
+                items if read is None else [item for item in items if item["id"] in read],
                 since,
                 task=task,
                 target_role=args.target_role,
@@ -188,10 +206,11 @@ def count(
             later_requests += len(scaled)
             later_chars += sum(len(window_prompt(w, task=task, target_role=args.target_role)) for w in scaled)
         plan[stage] = len(pending[task])
-    plan["later"] = round(later_requests * LATER_REQUESTS)
+    plan["later"] = later_count(later_requests, whole)
     plan["later_chars"] = round(later_chars * LATER_CHARS)
     sessions = sum(len(items) for items in chats)
-    plan["style"] = style_requests(args.config_path, sessions) if purpose == "clone" else 0
+    styled = purpose == "clone" and level == "full"
+    plan["style"] = style_requests(args.config_path, sessions) if styled else 0
     return plan, pending
 
 
@@ -232,9 +251,14 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
     seconds, rel_seconds = _interval([w["seconds"] for w in windows])
 
     def wall(per_request: float) -> float:
-        """Concurrent requests share their time, but none starts sooner than the launch interval after the last."""
-        each = [(extraction, per_request), (plan["later"], per_request * LATER_SECONDS)]
-        return sum(n * max(s / max(1, args.batch_size), args.launch_interval) for n, s in each)
+        """Concurrent requests share their time, but none starts sooner than the launch interval after the last.
+        Each step ends with the wait for its last answer."""
+        each = [(plan[stage], 1, per_request) for stage in ("distill_profile", "distill_event", "style")]
+        each.append((plan["later"], LATER_STEPS, per_request * LATER_SECONDS))
+        return sum(
+            n * max(s / max(1, args.batch_size), args.launch_interval) + min(n, steps) * s
+            for n, steps, s in each
+        )
 
     result["seconds"] = {
         "low": round(wall(seconds * max(0.0, 1 - rel_seconds))),
@@ -290,11 +314,18 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
     return result
 
 
-def estimate(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
-    """The estimate of a build of every source, before its snapshot exists."""
+def _describe_levels(
+    chats: list[list[dict]], args: SimpleNamespace, purpose: str, whole: bool, probe: dict | None
+) -> dict[Level, dict]:
+    levels: tuple[Level, ...] = ("standard", "full") if purpose == "clone" else ("full",)
+    return {level: describe(count(chats, args, purpose, whole, level)[0], probe, args) for level in levels}
+
+
+def estimate(config_path: Path, purpose: str, reorganize: bool = False) -> dict[Level, dict]:
+    """The estimates of a build of every source, before its snapshot exists: one for each level that asks the
+    model."""
     args = llm_settings(config_path)
-    plan, _ = count(chats_of_sources(), args, purpose, from_scratch(reorganize))
-    return describe(plan, saved_probe(args), args)
+    return _describe_levels(chats_of_sources(), args, purpose, from_scratch(reorganize), saved_probe(args))
 
 
 def _window(task: str, request, outcome) -> dict:
@@ -317,18 +348,21 @@ def _window(task: str, request, outcome) -> dict:
     }
 
 
-def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
-    """Sends PROBE_WINDOWS random windows of each task that have no answer yet, as the build sends them, and returns
-    the estimate with what they used. Raises RuntimeError when no window got an answer."""
-    from weclone.core.inference.llm_client import RetryPolicy, build_llm_client, generate_each
+def probe(
+    config_path: Path, purpose: str, reorganize: bool = False, level: Level = "full"
+) -> dict[Level, dict]:
+    """Sends PROBE_WINDOWS random windows of each task that have no answer yet, as the build of `level` sends them,
+    and returns the estimates with what they used. Raises RuntimeError when no window got an answer."""
+    from weclone.core.inference.llm_client import RetryPolicy, generate_each
 
     args = llm_settings(config_path)
-    plan, pending = count(chats_of_sources(), args, purpose, from_scratch(reorganize))
+    chats, whole = chats_of_sources(), from_scratch(reorganize)
+    _, pending = count(chats, args, purpose, whole, level)
     chosen = {
         task: random.sample(windows, min(PROBE_WINDOWS, len(windows))) for task, windows in pending.items()
     }
     if not any(chosen.values()):
-        return describe(plan, saved_probe(args), args)
+        return _describe_levels(chats, args, purpose, whole, saved_probe(args))
     codex = args.llm_provider == "codex_exec"
     jobs = []
     for task, windows in chosen.items():
@@ -344,21 +378,8 @@ def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
                 max_tokens=args.max_tokens,
             )
             jobs.append((Window(task, window, request), request))
-    client = build_llm_client(
-        args.llm_provider,
-        config_path=args.config_path,
-        model=args.model if codex else None,
-        max_workers=args.batch_size,
-        timeout=args.timeout,
-        effort=args.effort,
-        reasoning_effort=args.reasoning_effort,
-        extra_body=args.extra_body,
-        structured_output=args.structured_output,
-        command=args.codex_command,
-        sandbox=args.codex_sandbox,
-        # A service that keeps failing says so now rather than after the build's long retries.
-        retry_policy=RetryPolicy(max_retries=2),
-    )
+    # A service that keeps failing says so now rather than after the build's long retries.
+    client = distill_profile.build_client(args, retry_policy=RetryPolicy(max_retries=2))
     outcomes, stopped = [], None
     try:
         # Both tasks at once, every window going out as in a build.
@@ -379,8 +400,6 @@ def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
             if not measured["metered"]:
                 continue
         else:
-            # Answered windows are cached now and leave the count.
-            plan[TASKS[task]] -= 1
             for sample in samples:
                 answer = distill_profile.written_answer(task, outcome.result[sample.sample_id])
                 answered.append(
@@ -403,4 +422,5 @@ def probe(config_path: Path, purpose: str, reorganize: bool = False) -> dict:
     )
     result = {"at": datetime.now(timezone.utc).isoformat(), "windows": windows}
     save_probe(args, result)
-    return describe(plan, result, args)
+    # Counted again, as the answered windows are cached now.
+    return _describe_levels(chats, args, purpose, whole, result)
