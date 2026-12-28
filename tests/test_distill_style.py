@@ -7,10 +7,13 @@ UPDATE_STYLE_SNAPSHOT=1 and review which files moved.
 import hashlib
 import json
 import os
+import sys
 import threading
+import tomllib
 from pathlib import Path
 
 import pytest
+from packaging.requirements import Requirement
 
 from weclone.data.agent.distill_style import (
     data,
@@ -22,6 +25,7 @@ from weclone.data.agent.distill_style import (
     wire,
 )
 from weclone.data.agent.distill_style.batching import JOINT_FIELDS, BatchDispatcher, restore_chat_output
+from weclone.server import style_view
 from weclone.utils import secure_storage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -177,6 +181,27 @@ def frozen_expressions(path):
     value["artifact_digest"] = data.digest(value)
     path.write_text(json.dumps(value, ensure_ascii=False))
     return str(path)
+
+
+def test_typing_habits_need_only_a_basic_install(tmp_path, monkeypatch, storage):
+    settings = storage()
+    groups = tomllib.loads((ROOT / "pyproject.toml").read_text())["dependency-groups"]
+    for package in (Requirement(line).name for line in groups["style"]):
+        for name in {package, *(name for name in sys.modules if name.startswith(f"{package}."))}:
+            monkeypatch.setitem(sys.modules, name, None)
+    (tmp_path / "in").mkdir()
+    rows = json.dumps(chat_file("chat_with_a", 8, 0), ensure_ascii=False)
+    (tmp_path / "in/chat_with_a.json").write_text(rows)
+    run.main(
+        [
+            "--typing",
+            "--input-dir", str(tmp_path / "in"),
+            "--output", str(tmp_path / "typing"),
+            "--cache", str(tmp_path / "cache"),
+            "--settings", str(settings),
+        ]
+    )  # fmt: skip
+    assert style_view.complete(tmp_path / "typing")
 
 
 def test_extraction_matches_snapshot(workspace, tmp_path):

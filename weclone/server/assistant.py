@@ -125,8 +125,10 @@ def for_assistant(text: str) -> str:
     """A text of the profile as an assistant reads it: the owner is its user."""
     from weclone.data.agent.llm_profile_hierarchy import PEER_ID
 
+    # 我们 stays as it is: 用户们 would be several users.
+    text = text.replace(f"{OWNER}们", "我们").replace(OWNER, "用户")
     # Chat peer ids only mean something next to the chats they number.
-    return PEER_ID.sub("一位联系人", text.replace(OWNER, "用户"))
+    return PEER_ID.sub("一位联系人", text)
 
 
 def search_arguments(arguments: dict) -> tuple[list[str], str | None, int]:

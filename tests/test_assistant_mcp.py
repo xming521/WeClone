@@ -266,6 +266,19 @@ def test_search_matches_the_text_the_assistant_sees_not_the_peer_id(owner):
     assert not failed and "运动偏好：用户喜欢和 一位联系人 一起打球" in text and "P3" not in text
 
 
+def test_what_the_owner_wrote_about_themselves_names_the_user(owner):
+    spicy = facts_by_value(owner)["爱吃辣"]
+    edit = {
+        "value": "我爱吃辣，我们常去吃火锅",
+        "attr": spicy["attr"],
+        "group_id": spicy["group_id"],
+        "version": spicy["version"],
+    }
+    assert owner.patch(f"/api/facts/{spicy['id']}", json=edit).status_code == 200
+    text = Assistant(owner.app, new_token(owner)).call("weclone_search", keywords=["火锅"])[0]
+    assert "口味偏好：用户爱吃辣，我们常去吃火锅" in text
+
+
 def test_domains_left_out_are_neither_summarised_nor_searched(owner):
     agent = Assistant(owner.app, new_token(owner))
     assert owner.post("/api/summaries/generate", json={"level": "full"}).status_code == 200

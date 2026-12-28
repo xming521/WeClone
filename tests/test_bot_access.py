@@ -21,9 +21,10 @@ from weclone.utils import secure_storage
 PROFILE = {"domains": [], "dimensions": [], "facts": [], "sources": {}}
 
 
-def clone_model():
-    """The /v1 routes of the inference app. In encrypted mode they need the key, as loading the model does."""
-    router = APIRouter()
+def clone_model(router=None):
+    """The /v1 routes of the inference app, on a router of their own unless one is given. In encrypted mode they need
+    the key, as loading the model does."""
+    router = router or APIRouter()
 
     def unlocked():
         if secure_storage.is_encrypted_mode():
@@ -229,7 +230,8 @@ def test_a_bot_calling_after_a_restart_loads_the_model_with_the_sealed_key(tmp_p
             yield
 
         api = FastAPI(lifespan=lifespan)
-        api.include_router(clone_model())
+        # Put on the app itself, as LLaMA-Factory does.
+        clone_model(api)
         return api
 
     api_module, chat_module = ModuleType("llamafactory.api.app"), ModuleType("llamafactory.chat")
