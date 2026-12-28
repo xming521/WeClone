@@ -31,8 +31,6 @@
 
 **WeClone provides open-source infrastructure for building AI twins.** Use your chat history to fine-tune a language model for your own AI twin, or run one purely through APIs with **WeClone Harness**, with no training or GPU.
 
-Your life portrait organizes your background, goals, preferences, and recent updates by topic, from work and family to health. You can review each fact, trace it to the original message, and choose what your personal assistants can use as long-term memory.
-
 <a href="https://docs.weclone.love/img/screenshots/atlas-light-en.webp">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/screenshots/atlas-dark-en.webp">
@@ -44,7 +42,7 @@ Your life portrait organizes your background, goals, preferences, and recent upd
 
 - 🤖 **WeClone Harness**: an API-driven AI clone that needs no training or GPU. Using a Codex plan or any OpenAI-compatible API, a large model replies from your life portrait, speaking style, memories, and chats with that contact. Supports trial chats in the web UI, chat apps through AstrBot, per-contact relationship and reply settings, rules, and nightly memory updates.
 - 🎭 **Fine-tuned clone**: fine-tune an LLM on your chat history for AI that feels more human. Deploy it to Telegram, Discord, Slack, Feishu and more through AstrBot or LangBot. Training data is filtered for personal information.
-- 🗺️ **Interactive life portrait**: your portrait is organized by domain and topic. Every fact traces back to its source and can be reviewed and edited. Extraction runs through Codex or any OpenAI-compatible API.
+- 🗺️ **Interactive life portrait**: your background, goals, preferences and recent updates, drawn from your chats and organized by domain and topic, from work and family to health. Every fact traces back to its source and can be reviewed and edited. Extraction runs through Codex or any OpenAI-compatible API.
 - 🧠 **Connect personal assistants**: Claude Code, Codex, dots, Muse, Grok Bot and other personal assistants use your portrait through MCP or their memory. You choose which domains and privacy levels they get.
 - 🗣️ **Speaking style analysis**: 179 style features in ten categories, covering vocabulary, syntax, tone, emotion, rhetoric and conversational rhythm.
 - 🔒 **Privacy first**: encrypted local storage by default, a privacy level on every fact, and full control over what is exported and shared.
@@ -65,6 +63,17 @@ Your life portrait organizes your background, goals, preferences, and recent upd
 
 > [!NOTE]
 > The portrait and its extraction prompts are currently in Chinese, and English chats have not been tested yet. The web UI is available in English and Chinese.
+
+## 🌱 The Idea Behind WeClone Harness
+
+A language model runs only when a message arrives and has no experiences between calls, so when a friend asks "what's up?", it can only make something up. WeClone Harness is designed around a clone that keeps living the way its owner does. The individual core, memory continuity and the life-world shape its life at this moment, that life shapes how it talks to people, and each conversation writes back to its life and memory.
+
+<a href="https://docs.weclone.love/img/architecture/harness-light-en.webp">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/architecture/harness-dark-en.webp">
+    <img alt="WeClone Harness concept diagram" src="https://docs.weclone.love/img/architecture/harness-light-en.webp">
+  </picture>
+</a>
 
 ## 📰 Recent Updates
 

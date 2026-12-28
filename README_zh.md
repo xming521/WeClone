@@ -29,8 +29,6 @@
 
 **WeClone 为构建数字分身（AI Twin）提供开源基础设施。** 你可以用聊天记录微调大模型，训练自己的数字分身，也可以用 **WeClone Harness** 以纯 API 驱动分身，无需训练和 GPU。
 
-人生画像按工作、家庭、健康等板块整理你的身份、目标、偏好与近况。你可以逐条审核、追溯原文，并授权个人助手将选定的内容用作长期记忆。
-
 <a href="https://docs.weclone.love/img/screenshots/atlas-light.webp">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/screenshots/atlas-dark.webp">
@@ -42,7 +40,7 @@
 
 - 🤖 **WeClone Harness**：纯 API 驱动的 AI 分身，无需训练和 GPU。使用 Codex 订阅或任意 OpenAI 兼容 API，每次回复结合人生画像、语言风格、记忆以及与该联系人的聊天。支持网页试聊、通过 AstrBot 接入聊天软件，按联系人设置关系、回复方式与规则，并每晚整理记忆。
 - 🎭 **微调分身**：用聊天记录微调大模型，让 AI 更有活人感。通过 AstrBot、LangBot 部署至 Telegram、Discord、Slack、飞书等平台，训练数据经过隐私信息过滤。
-- 🗺️ **交互式人生画像**：画像按板块与主题逐层组织，每条事实均可追溯原文，支持逐条审核与修改。可通过 Codex 或任意 OpenAI 兼容 API 抽取画像。
+- 🗺️ **交互式人生画像**：从聊天记录中提炼你的身份、目标、偏好与近况，按工作、家庭、健康等板块逐层组织。每条事实均可追溯原文，支持逐条审核与修改。可通过 Codex 或任意 OpenAI 兼容 API 抽取画像。
 - 🧠 **接入个人助手**：Claude Code、Codex、dots、Muse、Grok Bot 等个人助手可以通过 MCP 或记忆使用你的画像。提供哪些板块、到哪个隐私级别由你决定。
 - 🗣️ **语言风格分析**：覆盖词汇、句式、语气、情绪、修辞、互动节奏等十大类、179 项风格特征。
 - 🔒 **隐私优先**：默认本地加密存储，每条事实标注隐私级别，导出与授权范围由你决定。
@@ -58,6 +56,17 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/architecture/overview-compact-dark.webp">
     <img alt="WeClone 功能概览" src="https://docs.weclone.love/img/architecture/overview-compact-light.webp">
+  </picture>
+</a>
+
+## 🌱 WeClone Harness 的设计理念
+
+语言模型只在收到消息时运行，两次调用之间没有连续的生活经历，被问到「在干嘛」只能临时编造。WeClone Harness 的设计理念是让分身像本人一样持续生活：个体内核、记忆连续性和个人生活世界模型共同决定此刻的生活状态，生活状态决定怎样与人交流，交流的结果再写回生活和记忆。
+
+<a href="https://docs.weclone.love/img/architecture/harness-light.webp">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://docs.weclone.love/img/architecture/harness-dark.webp">
+    <img alt="WeClone Harness 概念图" src="https://docs.weclone.love/img/architecture/harness-light.webp">
   </picture>
 </a>
 
