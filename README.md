@@ -75,6 +75,17 @@ A language model runs only when a message arrives and has no experiences between
   </picture>
 </a>
 
+## 🪪 AI Clone Transparency
+
+Before a WeClone Harness clone messages a contact for the first time, it says by default that it is an AI.
+
+**Think you may be talking to an AI?** Try this:
+
+1. **Send the passphrase**: send `weclone` on its own. A WeClone clone, fine-tuned ones included, answers right away that an AI clone replies in this chat. This answer cannot be turned off.
+2. **Ask for lists**: if you get no such answer, work a few everyday questions that ask for a list into the chat, such as "What can replace butter in baking? List a few and explain what each works best for." Most of the time, an AI gives itself away right there. Collect about 5 long replies and paste them together into an [AI text detector](https://huggingface.co/spaces/yuchuantian/AIGC_text_detector).
+
+See [AI clone transparency](docs/en/clone.md#ai-clone-transparency).
+
 ## 📰 Recent Updates
 
 - [26/12/22] WeClone Harness: an API-driven AI clone with no training or GPU needed. A large model replies using your life portrait, speaking style, and memories, with trial chats, per-contact relationship and reply settings, and nightly memory tidy-ups in the web UI. It connects to chat apps through AstrBot
@@ -203,7 +214,7 @@ Full tutorials, configuration reference and FAQ are on the [documentation site](
 
 ## 💬 Troubleshooting
 
-- Start with the [official FAQ](https://docs.weclone.love/en/docs/introduce/FAQ). [DeepWiki](https://deepwiki.com/xming521/WeClone) can also help.
+- See the [official FAQ](https://docs.weclone.love/en/docs/introduce/FAQ).
 - Join the Telegram group linked at the top of this page.
 
 ## ❤️ Contributing
