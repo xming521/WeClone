@@ -70,6 +70,17 @@
   </picture>
 </a>
 
+## 🪪 AI 分身身份透明
+
+WeClone Harness 分身第一次给联系人发消息前，默认会先说明自己是 AI。
+
+**觉得对方可能是 AI**？可以用下面的方法试一下：
+
+1. **发送暗号**：单独发送 `weclone`，WeClone 分身（包括微调分身）会立刻回答这个聊天由 AI 分身回复，这项回答不能关闭。
+2. **问列清单的问题**：没有得到回答时，在聊天中穿插几个需要列清单的日常问题，例如「哪些调料能代替味精提鲜？给我列几样，再说说各自适合炒什么菜」（大部分情况AI就会直接露馅）。攒够 5 条左右的长回复，一起粘贴到 [AI 文本检测器](https://modelscope.cn/studios/YuchuanTian/AIGC_text_detector)。
+
+详见[AI 分身身份透明](docs/zh/clone.md#ai-分身身份透明)。
+
 ## 📰 近期更新
 
 - [26/12/22] WeClone Harness：纯 API 驱动的 AI 分身，无需训练和 GPU。用大模型结合人生画像、语言风格与记忆回复消息，支持网页试聊、通过 AstrBot 接入聊天软件，按联系人设置关系和回复方式，并每晚整理记忆
@@ -201,7 +212,7 @@ weclone-cli server --inference --port 8005   # 启动 OpenAI 兼容接口
 
 ## 💬 问题解决
 
-- 先查阅[官方文档 FAQ](https://docs.weclone.love/zh/docs/introduce/FAQ)，也可以使用 [DeepWiki](https://deepwiki.com/xming521/WeClone) 解决问题。
+- 请查阅[官方文档 FAQ](https://docs.weclone.love/zh/docs/introduce/FAQ)。
 - 欢迎加入页面顶部的 QQ 群和 Telegram 群交流。
 
 ## ❤️ 贡献代码

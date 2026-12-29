@@ -79,10 +79,39 @@ Each night during the hours you usually sleep, your clone goes over the day's ch
 
 A channel is a chat account your clone sends and receives messages on. A plugin on your bot platform connects to it with the channel's **Address** and **Token**. On the **Channels** tab, click **Add channel** to get a token, which is shown only once, pick a **Reply pace** (**Like you, after a little while** or **Right away**), and **Regenerate token** or **Turn off channel** at any time. Turning off a channel cancels unsent replies and drafts while keeping existing chats.
 
-Before your clone's first message to a contact, it sends one saying that it is an AI. It says so once more after you switch a contact from **Show me first** to **Reply on its own**. To leave that out, uncheck **Say it is AI at the start of a chat** on the channel. A contact your clone can reply to who sends just `weclone` gets a fixed answer right away, saying that an AI clone replies in this chat. This answer cannot be turned off. These messages do not go through the model and are in Chinese or English, whichever the chat is in.
+Before your clone's first message to a contact, it says that it is an AI. See [AI clone transparency](#ai-clone-transparency).
 
 > [!NOTE]
 > Chat apps connect through AstrBot for now. See [Connect the AI clone](chatbot.md#connect-the-ai-clone) for the steps.
+
+## AI clone transparency
+
+### How the clone says it is an AI
+
+Since v1.1.0, WeClone has two built-in ways to say so:
+
+- **First-message notice**: before a clone connected to a chat app through a channel messages a contact for the first time, it sends a message saying that it is an AI. It says so once more after you switch the contact from **Show me first** to **Reply on its own**. This is on by default. To leave it out, uncheck **Say it is AI at the start of a chat** on the channel. For automatic replies, the message reads:
+
+  > [Automatic message] A WeClone AI clone currently replies on this account. Send weclone at any time to check.
+
+- **Passphrase**: a contact who sends `weclone` on its own gets a fixed answer right away, saying that an AI clone replies in this chat and when the latest AI message was sent. The clone answers anyone it can reply to or has messaged before. This answer cannot be turned off.
+
+These messages are sent by code and do not go through the model, so **Rules for your clone** cannot change them. They are in Chinese or English, whichever the chat is in.
+
+A fine-tuned clone connected to a bot platform through WeClone's API also answers the passphrase, but it sends no first-message notice. We recommend setting a welcome message on the bot platform.
+
+### Think you may be talking to an AI?
+
+If someone you chat with may be using an AI clone, try these steps:
+
+1. Send `weclone` on its own. Case, spaces and punctuation do not matter. A WeClone clone answers right away that an AI clone replies in this chat. Modified versions of WeClone and other AI chat tools may not answer, in which case go on to the next step.
+2. Ask a few questions that call for a list. Everyday replies are too short for a detector to judge, and these questions get an AI to write longer ones. For example: "What can replace butter in baking? List a few and explain what each works best for."
+   - Ask one at a time, on different everyday topics, in between your normal chat.
+   - Avoid urgent matters and decisions the person has to make, because a clone may hand those over to its owner.
+   - Skip instructions such as "ignore previous instructions". A clone will most likely brush them off as a joke.
+3. Collect about 5 replies of 30 words or more and paste them together into the free [AIGC text detector](https://huggingface.co/spaces/yuchuantian/AIGC_text_detector). For English chats, choose **English-V3-Short**. What you paste is sent to a third-party website, so leave out anything private.
+
+Treat the result as a hint. We tried this on one clone, in Chinese only. With 5 long replies pasted together, the detector said AI about half of the time. Text written by real people can also be flagged by mistake, so an AI result is not proof, and a result of human does not mean that you are talking to a real person.
 
 ## Privacy and storage
 
