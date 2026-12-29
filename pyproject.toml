@@ -114,7 +114,7 @@ explicit = true
 [tool.setuptools.packages.find]
 where = ["."]                      
 include = ["weclone*"]             
-exclude = ["*tests*", "*archive*", "weclone-cloud*"]
+exclude = ["*tests*", "*archive*"]
 
 [tool.setuptools.package-data]
 "weclone.web" = ["dist/*", "dist/assets/*"]
