@@ -416,10 +416,10 @@ def test_the_shape_table_counts_an_utterance_the_way_a_reply_is_counted():
 
 
 def test_clone_only_labels_consumed_traits_and_reuses_answers(workspace, tmp_path, monkeypatch):
-    from weclone.data.agent.distill_style import clone
     from weclone.core.inference.llm_client import LLMResponse
     from weclone.data.agent import distill_profile
-    from weclone.prompts.clone_style import PROMPT, QUOTES, FLAGS, CONDITIONAL
+    from weclone.data.agent.distill_style import clone
+    from weclone.prompts.clone_style import CONDITIONAL, FLAGS, PROMPT, QUOTES
 
     path = tmp_path / "in/chat_with_a.json"
     chats = json.loads(path.read_text())

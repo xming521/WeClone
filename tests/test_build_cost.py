@@ -451,7 +451,7 @@ def test_clone_trial_shares_style_batches_and_keeps_style_prices_separate(config
 
 def test_style_preview_uses_the_snapshot_selection_and_does_not_register_contacts(configured, tmp_path):
     from weclone.data.agent import chat_snapshot
-    from weclone.data.agent.distill_style import run, clone
+    from weclone.data.agent.distill_style import clone, run
     from weclone.utils import secure_storage
 
     registry = tmp_path / "contacts.json"

@@ -1010,8 +1010,8 @@ def test_tool_calls_and_the_message_to_send_back(api):
 
 def test_budget_guards_parallel_requests_and_validation_retries(api, monkeypatch):
     from weclone.core.inference import llm_client
-    from weclone.core.inference.usage import Meter, CostLimitReached, CostUnknown
     from weclone.core.inference.model_prices import Price
+    from weclone.core.inference.usage import CostLimitReached, CostUnknown, Meter
 
     meter = Meter()
     monkeypatch.setattr(llm_client, "METER", meter)
@@ -1054,8 +1054,8 @@ def test_budget_guards_parallel_requests_and_validation_retries(api, monkeypatch
 
 def test_a_rejected_request_releases_the_budget_before_retry(api, monkeypatch):
     from weclone.core.inference import llm_client
-    from weclone.core.inference.usage import Meter, CostLimitReached
     from weclone.core.inference.model_prices import Price
+    from weclone.core.inference.usage import CostLimitReached, Meter
 
     meter = Meter()
     monkeypatch.setattr(llm_client, "METER", meter)
