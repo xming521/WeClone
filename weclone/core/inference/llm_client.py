@@ -697,6 +697,10 @@ class OpenAICompatibleClient(BaseBatchMixin):
             reserved = METER.reserve(
                 params, openai=urlparse(self.base_url or "").hostname == "api.openai.com"
             )
+            # Closing the client can interrupt a request waiting for another attempt's budget.
+            if self._stop_event.is_set():
+                METER.release(reserved)
+                raise CancelledError("request interrupted")
             raw = None
             try:
                 call.start_attempt(attempt, parameters={k: v for k, v in params.items() if k != "messages"})

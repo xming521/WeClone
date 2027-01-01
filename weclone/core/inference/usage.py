@@ -197,6 +197,15 @@ class Meter:
                     return amount
                 self._available.wait()
 
+    def _release_locked(self, reserved: float) -> None:
+        self._reserved = max(0.0, self._reserved - reserved)
+        self._available.notify_all()
+
+    def release(self, reserved: float) -> None:
+        """Return a reservation for a request cancelled before dispatch, without recording usage."""
+        with self._available:
+            self._release_locked(reserved)
+
     def ended(self, failure: tuple[str, int | None] | None) -> None:
         """A request ended: answered, or failed with what the service said and its HTTP status. A request cancelled
         before it ended is not reported."""
@@ -238,8 +247,7 @@ class Meter:
         usage = read_usage(raw_usage)
         with self._available:
             if self._ceiling is not None:
-                self._reserved = max(0.0, self._reserved - reserved)
-                self._available.notify_all()
+                self._release_locked(reserved)
                 # A 4xx rejection can be retried without charging an answer. An interrupted
                 # response or a timeout leaves the bill unknown.
                 if (usage is None and not refused) or (

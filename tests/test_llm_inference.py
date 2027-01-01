@@ -1052,6 +1052,45 @@ def test_budget_guards_parallel_requests_and_validation_retries(api, monkeypatch
     assert client.chat("c", max_tokens=None).ok and "max_tokens" not in create.call_args.kwargs
 
 
+def test_close_cancels_a_request_waiting_for_budget(api, monkeypatch):
+    from weclone.core.inference import llm_client
+    from weclone.core.inference.model_prices import Price
+    from weclone.core.inference.usage import Meter
+
+    meter = Meter()
+    monkeypatch.setattr(llm_client, "METER", meter)
+    meter.price = Price(0, 0.001, 0, "official", "fake", "today")
+    # Two 0.010 reservations cannot coexist. The first spends 0.003, leaving room for the second.
+    meter.watch(2, 0.015)
+    client, create = api
+    entered, blocked, release = threading.Event(), threading.Event(), threading.Event()
+    wait = meter._available.wait
+
+    def waiting(*args, **kwargs):
+        blocked.set()
+        return wait(*args, **kwargs)
+
+    def respond(**params):
+        entered.set()
+        assert release.wait(5)
+        return completion()
+
+    monkeypatch.setattr(meter._available, "wait", waiting)
+    create.side_effect = respond
+    first = client.chat_async("first", max_tokens=10)
+    try:
+        assert entered.wait(5)
+        second = client.chat_async("second", max_tokens=10)
+        assert blocked.wait(5)
+        client.close(wait=False, cancel_futures=True)
+    finally:
+        release.set()
+    assert first.result(5).ok
+    assert second.result(5).metadata.get("error_type") == "CancelledError"
+    assert create.call_count == 1 and meter._reserved == 0
+    assert meter.totals()["requests"] == 1 and meter.totals()["unmetered"] == 0
+
+
 def test_a_rejected_request_releases_the_budget_before_retry(api, monkeypatch):
     from weclone.core.inference import llm_client
     from weclone.core.inference.model_prices import Price
