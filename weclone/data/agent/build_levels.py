@@ -1,8 +1,8 @@
 """How much a clone's build reads, which its owner picks: each level adds to the one before.
 
 - quick: the chats as they are and the owner's typing habits, counted from their text. No model is asked.
-- standard: also a profile, from the chats that say the most about the owner (standard_sessions).
-- full: the profile of every chat, and the whole speaking style.
+- standard: a profile and events from selected chats, and speaking style from a separate sample.
+- full: a profile, events and speaking style from all eligible chats.
 
 A build for personal assistants is always full, without the speaking style."""
 
@@ -11,12 +11,15 @@ from typing import Literal
 
 Level = Literal["quick", "standard", "full"]
 LEVELS: tuple[Level, ...] = ("quick", "standard", "full")
-# A session goes out in about one request for the profile and one for the events, so this sets what the standard
-# level costs however long the history is: some 400 requests, against thousands for a full one.
+# Profile and events share one selection. Speaking style samples up to the same number independently.
 STANDARD_SESSIONS = 200
 # A contact's sessions are picked among the latest ones, this many times as many as it gives: the longest of all
 # time would tell more, but of a life that may be years old.
 RECENT_TIMES = 4
+
+
+def extracts_style(purpose: str, level: Level) -> bool:
+    return purpose == "clone" and level in ("standard", "full")
 
 
 def shares(counts: list[int], total: int) -> list[int]:

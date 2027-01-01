@@ -56,10 +56,10 @@ type Output = 'typing' | 'profile' | 'summary' | 'style';
 const ASSISTANT_OUTPUTS: readonly Output[] = ['profile', 'summary'];
 const CLONE_OUTPUTS: Record<Level, readonly Output[]> = {
   quick: ['typing'],
-  standard: ['profile', 'summary', 'typing'],
+  standard: ['profile', 'summary', 'style'],
   full: ['profile', 'summary', 'style'],
 };
-// What only the full level of a clone needs, shown under the levels with what installs it instead of in the list.
+// Both levels that extract speaking style show installation instructions under the level picker.
 const STYLE_PROBLEM = 'style_deps_missing';
 // No chats uploaded yet, which the reminder under the start button says.
 const CHATS_PROBLEM = 'chats_missing';
@@ -358,7 +358,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
 
   // The estimate waits for a check that found nothing, and is made again after each check and after a retry, which is
   // also what changing the purpose or saving the model settings leads to.
-  const estimable = Boolean(check) && !check?.problems.some(({ code }) => code !== STYLE_PROBLEM) && !checking;
+  const estimable = Boolean(check) && !check?.problems.length && !checking;
   useEffect(() => {
     setEstimates(null);
     setEstimateError('');
@@ -438,7 +438,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
   // What the check found about the saved model service is out of date while the form has changes, which starting
   // saves and checks again.
   const problems = (check?.problems ?? []).filter(
-    (problem) => !(pendingBackend && problem.backend) && !(problem.code === STYLE_PROBLEM && level !== 'full'),
+    (problem) => !(pendingBackend && problem.backend) && !(problem.code === STYLE_PROBLEM && quick),
   );
   const listed = problems.filter((problem) => problem.code !== STYLE_PROBLEM && problem.code !== CHATS_PROBLEM);
   const styleProblems = problems.filter((problem) => problem.code === STYLE_PROBLEM);

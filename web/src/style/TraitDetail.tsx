@@ -117,11 +117,7 @@ export function TraitDetail({ trait: open, onClose }: { trait: Trait | null; onC
             </section>
           )}
 
-          <p className="trait-source">
-            {trait.sampled
-              ? t(($) => $.style.detail.sampled, { amount })
-              : t(($) => $.style.detail.counted, { amount })}
-          </p>
+          <p className="trait-source">{t(($) => $.style.detail[trait.basis], { amount })}</p>
         </div>
       )}
       <div className="detail-footer">

@@ -7,15 +7,16 @@ from pathlib import Path
 
 from weclone.core.inference.llm_client import LLMRequest, generate_each
 from weclone.data.agent import distill_profile
+from weclone.data.agent.build_levels import STANDARD_SESSIONS, Level
 from weclone.data.agent.llm_cache import LLMCache, cache_key
 from weclone.prompts.clone_style import CONDITIONAL, FLAGS, PROMPT, QUOTES
 
 from . import affective_style, interactional_style, orthographic_style, paralinguistic_style, stats
 from .batching import DEFAULT_LLM_BATCH_INPUT_CHARS, DEFAULT_LLM_BATCH_OUTPUT_CHARS, DEFAULT_LLM_BATCH_SIZE
-from .data import UNITS, apply_time_window, chat_records, write_json
+from .data import DEFAULT_WINDOW_DAYS, UNITS, apply_time_window, chat_records, write_json
 from .grouping import assign_groups, build_corpora, corpus_of, corpus_scope, public
 from .reporting import metric_values, reliability_table
-from .sampling import DEFAULT_CLONE_SAMPLES, DEFAULT_GROUP_FLOOR, DEFAULT_SAMPLE_SEED, sample_records
+from .sampling import DEFAULT_GROUP_FLOOR, DEFAULT_SAMPLE_SEED, sample_records
 from .taxonomy import CATEGORIES, metadata
 from .variation import RATE_KEYS, group_variation
 
@@ -89,7 +90,7 @@ class Plan:
 def plan(
     records,
     grouping,
-    count=DEFAULT_CLONE_SAMPLES,
+    count,
     seed=DEFAULT_SAMPLE_SEED,
     floor=DEFAULT_GROUP_FLOOR,
     *,
@@ -104,12 +105,22 @@ def plan(
     return Plan(sampling, parts, answers, pending)
 
 
-def pending_batches(chats):
+def style_limits(level: Level) -> tuple[int, int]:
+    """Semantic sample count and lookback days for both the trial and the build. Zero disables each limit."""
+    if level == "full":
+        return 0, 0
+    if level == "standard":
+        return STANDARD_SESSIONS, DEFAULT_WINDOW_DAYS
+    raise ValueError("Quick builds only count typing habits")
+
+
+def pending_batches(chats, level: Level):
     files = (
         (Path(f"{items[0].get('chat_with_id') or i}.json"), items) for i, items in enumerate(chats) if items
     )
-    records, _ = apply_time_window(chat_records(files))
-    return plan(records, assign_groups(records)).pending if records else []
+    samples, days = style_limits(level)
+    records, _ = apply_time_window(chat_records(files), days)
+    return plan(records, assign_groups(records), samples).pending if records else []
 
 
 def request(batch, args):

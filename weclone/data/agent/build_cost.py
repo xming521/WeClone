@@ -19,7 +19,7 @@ from weclone.core.inference._common import CODEX_REQUEST_INTERVAL_SECONDS
 from weclone.core.inference.model_prices import Price, lookup
 from weclone.core.inference.usage import BUDGET_PARAMETERS, UsageLimitReached, read_usage
 from weclone.data.agent import distill_profile
-from weclone.data.agent.build_levels import Level, standard_sessions
+from weclone.data.agent.build_levels import Level, extracts_style, standard_sessions
 from weclone.data.agent.distill_style import clone
 from weclone.data.agent.distill_windows import (
     Window,
@@ -184,6 +184,8 @@ def count(
     """The requests of each stage, and the extraction windows still to send, by task, of a standard or a full build.
     Windows answered already are not requests. The later stages scale by the windows still to send, or by all of them
     when `whole`, for a build that organizes from scratch."""
+    if level == "quick":
+        return dict.fromkeys((*TASKS.values(), "later", "later_chars", "style"), 0), {}
     cache = LLMCache()
     read = standard_sessions(chats) if level == "standard" else None
     plan: dict[str, Any] = {}
@@ -217,9 +219,8 @@ def count(
         plan[stage] = len(pending[task])
     plan["later"] = later_count(later_requests, whole)
     plan["later_chars"] = round(later_chars * LATER_CHARS)
-    styled = purpose == "clone" and level == "full"
-    if styled:
-        pending["style"] = clone.pending_batches(chats)
+    if extracts_style(purpose, level):
+        pending["style"] = clone.pending_batches(chats, level)
     plan["style"] = len(pending.get("style", []))
     return plan, pending
 
@@ -262,7 +263,7 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
         "cost": None,
         "seconds": None,
     }
-    # An assistant or standard trial cannot price a clone's pending style work.
+    # An assistant trial cannot price a clone's pending style work.
     if need_memory or need_style:
         return result
     windows = memory_probe + (style_probe if style or not memory_probe else [])

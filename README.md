@@ -144,7 +144,7 @@ Purely API-driven, with no training or GPU needed. Your clone calls a large mode
 weclone-cli server
 ```
 
-1. Open http://127.0.0.1:5175, go to the Build portrait page, choose **AI clone** as the purpose, and pick a level: **Quick** makes no model calls and is ready to chat in about a minute, **Standard** builds a portrait from part of your chats, and **Full** reads every chat and extracts your speaking style too (install the [speaking style dependencies](docs/en/installation.md#speaking-style-dependencies) first). You can raise the level later without calling the model again for parts already processed.
+1. Open http://127.0.0.1:5175, go to the Build portrait page, choose **AI clone** as the purpose, and pick a level. **Quick** makes no model calls and is ready to chat in about a minute. **Standard** uses up to 200 conversations for your portrait and events and samples up to 200 for your speaking style. **Full** uses all eligible conversations for both. Standard and Full require the [speaking style dependencies](docs/en/installation.md#speaking-style-dependencies). You can raise the level later without calling the model again for parts already processed.
 2. When the build finishes, click **Create your AI clone** on the completion page, or go to the AI clone page, enter a **Name**, and click **Create clone**.
 3. On the **Chats** tab, click **New trial chat** to test replies, set each contact's **Relationship** and **Replies** mode, and handle waiting replies on the **To do** tab.
 4. On the **Channels** tab, click **Add channel** and **Download the AstrBot plugin**, then connect chat apps through AstrBot. See [Connect the AI clone](docs/en/chatbot.md#connect-the-ai-clone).

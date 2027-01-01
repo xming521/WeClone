@@ -2,8 +2,8 @@
 import type { Vendor } from '../settings/modelSettings';
 
 export type Purpose = 'assistant' | 'clone';
-/** How much a clone's build reads: `quick` no more than the chats and typing habits, `standard` also a portrait from
- * part of the chats, `full` a portrait of them all and the speaking style. A build for assistants is full. */
+/** Quick uses chats and typing habits. Standard samples chats for the portrait and speaking style.
+ * Full uses all eligible chats. Assistant builds always use full, without speaking style. */
 export type Level = 'quick' | 'standard' | 'full';
 export const LEVELS: Level[] = ['quick', 'standard', 'full'];
 export type StageKey =

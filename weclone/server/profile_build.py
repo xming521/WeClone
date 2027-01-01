@@ -139,7 +139,7 @@ class Builds:
             self.runs.switch(run)
 
     def check(self, purpose: str) -> dict:
-        """Of a full build, so with what the speaking style needs, which the page leaves out for the other levels."""
+        """Of a full build, so with what the speaking style needs, which the page leaves out for Quick."""
         return pipeline.check(config_path(), purpose)
 
     def estimate(self, purpose: str, reorganize: bool) -> dict:

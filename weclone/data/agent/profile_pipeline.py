@@ -23,7 +23,7 @@ from filelock import FileLock, Timeout
 
 from weclone.core.inference import usage
 from weclone.core.inference.usage import METER, RequestsFailing
-from weclone.data.agent.build_levels import LEVELS, Level, standard_sessions
+from weclone.data.agent.build_levels import LEVELS, Level, extracts_style, standard_sessions
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
@@ -54,8 +54,7 @@ PROFILE_FILE = Path("profile_hierarchy") / "profile_hierarchy.json"
 WEB_SETTINGS_FILE = "web.sqlite3"
 # The owner's interaction rhythm, computed from the raw chats at the first step (interaction_rhythm).
 RHYTHM_FILE = "interaction.json"
-# The whole speaking style, of a full build for a clone, and the typing habits every other build has instead, so that
-# a clone can be made from it: an extraction of the same shape with only what the text itself shows.
+# Standard and full clones include typing habits in style. Quick and assistant runs store them separately.
 STYLE_DIR = "style"
 TYPING_DIR = "typing"
 
@@ -195,7 +194,7 @@ def stage_list(purpose: str, level: Level = "full") -> list[tuple[int, str, str]
         keys = ["snapshot", "typing"]
     else:
         # The whole speaking style has the typing habits in it.
-        left_out = "typing" if purpose == "clone" and level == "full" else "style"
+        left_out = "typing" if extracts_style(purpose, level) else "style"
         keys = [key for key in STAGES if key != left_out]
     return [(step, key, STAGES[key]) for step, key in enumerate(keys, 1)]
 
@@ -452,7 +451,7 @@ def _style_problems(config_path: Path) -> list[dict]:
     return [
         _problem(
             "style_deps_missing",
-            f"完整的 AI 分身要抽取语言风格，请先执行 {'，再执行 '.join(commands)}",
+            f"标准和完整档需要抽取语言风格，请先执行 {'，再执行 '.join(commands)}",
             commands=commands,
         )
     ]
@@ -468,7 +467,7 @@ def check(
     backend, backend_problems = _backend_problems(config_path, max_context_tokens)
     # Marked for the web page, where unsaved changes to the model service make them out of date.
     problems += [{**problem, "backend": True} for problem in backend_problems]
-    if purpose == "clone" and level == "full":
+    if extracts_style(purpose, level):
         problems += _style_problems(config_path)
     if build_running():
         problems.append(_problem("build_running", "已经有一次构建在运行"))
@@ -496,6 +495,7 @@ def run(
     previous version; without one the profile is organized from scratch anyway. `cutoff` builds the profile from the
     messages before it alone, for replay."""
     from weclone.data.agent import build_cost, distill_profile
+    from weclone.data.agent.distill_style import clone
     from weclone.data.agent.distill_style import run as distill_style
 
     secure_storage.configure(config_path)
@@ -657,8 +657,10 @@ def run(
 
             if "style" in stages:
                 with build.stage("style"):
+                    samples, days = clone.style_limits(level)
+                    style_argv += ["--clone", "--llm-samples", str(samples), "--window-days", str(days)]
                     distill_style.main(
-                        [*style_argv, "--output", str(output_dir / STYLE_DIR), "--clone"],
+                        [*style_argv, "--output", str(output_dir / STYLE_DIR)],
                         on_progress=build.progress,
                     )
 

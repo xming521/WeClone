@@ -13,6 +13,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
+from weclone.data.agent.build_levels import STANDARD_SESSIONS
 from weclone.data.agent.distill_style import (
     affective_style,
     information_density,
@@ -71,7 +72,6 @@ from weclone.data.agent.distill_style.lexical_choice import (
 )
 from weclone.data.agent.distill_style.reporting import write_report
 from weclone.data.agent.distill_style.sampling import (
-    DEFAULT_CLONE_SAMPLES,
     DEFAULT_GROUP_FLOOR,
     DEFAULT_LLM_SAMPLES,
     DEFAULT_SAMPLE_SEED,
@@ -173,7 +173,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--llm-samples",
         type=int,
-        help=f"Semantic sample size (clone: {DEFAULT_CLONE_SAMPLES}, checklist: {DEFAULT_LLM_SAMPLES}); 0 uses all replies",
+        help=f"Semantic sample size (clone: {STANDARD_SESSIONS}, checklist: {DEFAULT_LLM_SAMPLES}); 0 uses all replies",
     )
     parser.add_argument("--sample-seed", type=int, default=DEFAULT_SAMPLE_SEED)
     parser.add_argument(
@@ -233,7 +233,7 @@ def parse_args(argv=None):
     if args.workers is None:
         args.workers = DEFAULT_WORKERS
     if args.llm_samples is None:
-        args.llm_samples = DEFAULT_CLONE_SAMPLES if args.clone else DEFAULT_LLM_SAMPLES
+        args.llm_samples = STANDARD_SESSIONS if args.clone else DEFAULT_LLM_SAMPLES
     if args.clone and (args.llm_provider or args.base_url or args.judge_model):
         parser.error("--clone uses the build model from --settings")
     if args.clone and not args.llm:

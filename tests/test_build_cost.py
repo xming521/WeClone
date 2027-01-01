@@ -147,12 +147,11 @@ def test_the_standard_level_reads_the_sessions_that_tell_the_most(monkeypatch):
     assert len(chosen) == 3 and "0-37" in chosen and not chosen & {"0-0", "0-38"}
     assert any(sid.startswith("1-") for sid in chosen)
 
-    monkeypatch.setattr(build_cost.clone, "pending_batches", lambda chats: [[]] * 5)
     standard, pending = build_cost.count(chats, settings(), "clone", True, "standard")
     full, _ = build_cost.count(chats, settings(), "clone", True)
     asked = {sample.item["id"] for window in pending["state"] for sample in window}
     assert asked == chosen and standard["later"] < full["later"]
-    assert (standard["style"], full["style"]) == (0, 5)
+    assert standard["style"] > 0 and full["style"] > 0
 
 
 def probe_windows(seconds=4.0, output=200, reasoning=0, metered=True):
@@ -404,7 +403,8 @@ def test_the_status_keeps_what_each_stage_used(tmp_path, monkeypatch, storage):
     assert status["stages"][0]["usage"] is None
 
 
-def test_clone_trial_shares_style_batches_and_keeps_style_prices_separate(configured, monkeypatch):
+@pytest.mark.parametrize("level", ["standard", "full"])
+def test_clone_trial_shares_style_batches_and_keeps_style_prices_separate(configured, monkeypatch, level):
     from weclone.prompts.clone_style import PROMPT
 
     class PricedClient(FakeClient):
@@ -426,20 +426,22 @@ def test_clone_trial_shares_style_batches_and_keeps_style_prices_separate(config
     monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **k: client)
     monkeypatch.setattr(build_cost, "chats_of_sources", lambda: [chat(120)])
     assert build_cost.estimate(configured, "clone")["full"]["probe_requests"] == 15
-    # An earlier trial without style must not silently price a full build.
+    # An earlier trial without style cannot price either level.
     build_cost.probe(configured, "assistant")
     before = build_cost.estimate(configured, "clone")
-    assert before["full"]["probe"] is None and before["standard"]["probe"]
+    assert before["full"]["probe"] is None and before["standard"]["probe"] is None
     client.sent.clear()
-    trial = build_cost.probe(configured, "clone")
-    full = trial["full"]
-    assert len(client.sent) == 15 and full["probe"]["requests"] == 15
+    trial = build_cost.probe(configured, "clone", level=level)
+    priced = trial[level]
+    assert len(client.sent) == 15 and priced["probe"]["requests"] == 15
     assert sum(r.metadata["task"] == "clone_style" for r in client.sent) == 5
-    assert before["full"]["plan"]["style"] == 15
-    assert full["plan"]["style"] == 10
-    assert full["output_tokens"] - trial["standard"]["output_tokens"] == 10 * 20000
-    assert full["style_unit_cost"] > 0 and full["cost"]["low"] > trial["standard"]["cost"]["high"]
-    work = build_cost.clone.pending_batches([chat(120)])
+    assert before[level]["plan"]["style"] == 15
+    # Both selections include all 120 sessions. A full build reuses a standard trial's answers.
+    assert trial["standard"]["plan"]["style"] == trial["full"]["plan"]["style"] == 10
+    assistant = build_cost.estimate(configured, "assistant")["full"]
+    assert priced["output_tokens"] - assistant["output_tokens"] == 10 * 20000
+    assert priced["style_unit_cost"] > 0 and priced["cost"]["low"] > assistant["cost"]["high"]
+    work = build_cost.clone.pending_batches([chat(120)], level)
     assert len(work) == 10
     assert sum(len(batch) for batch in work) == 80
     # The remaining style batches can be priced even when every memory already has an answer.
@@ -449,7 +451,12 @@ def test_clone_trial_shares_style_batches_and_keeps_style_prices_separate(config
     assert style["output_tokens"] == 200000 and style["cost"]["low"] > 0
 
 
-def test_style_preview_uses_the_snapshot_selection_and_does_not_register_contacts(configured, tmp_path):
+@pytest.mark.parametrize(
+    "level, samples, days, population", [("standard", 200, 365, 638), ("full", 0, 0, 640)]
+)
+def test_style_preview_uses_the_snapshot_selection_and_does_not_register_contacts(
+    configured, tmp_path, level, samples, days, population
+):
     from weclone.data.agent import chat_snapshot
     from weclone.data.agent.distill_style import clone, run
     from weclone.utils import secure_storage
@@ -460,24 +467,42 @@ def test_style_preview_uses_the_snapshot_selection_and_does_not_register_contact
     contacts = {}
     for who in ("b", "a"):
         sessions = [[dict(item["messages"][0], time=item["time"])] for item in chat(320, who)]
+        sessions[0][0]["time"] = "2020-01-01T10:00:00"
         contacts[who] = (who, sessions, 0)
     ids = chat_snapshot.contact_ids(contacts, registry, preview=True)
     assert not registry.exists() and ids == {"a": "P1", "b": "P2"}
     chats = [
         chat_snapshot.session_items(k, sessions, who, ids[k]) for k, (who, sessions, _) in contacts.items()
     ]
-    preview = clone.pending_batches(chats)
+    preview = clone.pending_batches(chats, level)
     assert chat_snapshot.contact_ids(contacts, registry) == ids
     for items in chats:
         secure_storage.write_json(people / (items[0]["chat_with_id"] + ".json"), items)
-    args = run.parse_args(["--input-dir", str(people), "--clone"])
+    args = run.parse_args(
+        ["--input-dir", str(people), "--clone", "--llm-samples", str(samples), "--window-days", str(days)]
+    )
     inputs = run.prepare_inputs(args)
     actual = clone.plan(inputs["records"], inputs["grouping"], args.llm_samples)
-    assert actual.sampling["selected"] == 500
+    assert actual.sampling["population"] == population
+    assert actual.sampling["selected"] == (samples or population)
     assert preview == actual.pending
     # A changed ordering on disk or a cached answer must not force another paid request.
     LLMCache().put_many([(preview[0][0].key, "clone_style", [{}], "test")])
-    assert clone.pending_batches(chats[::-1]) == clone.plan(inputs["records"], inputs["grouping"]).pending
+    assert (
+        clone.pending_batches(chats[::-1], level)
+        == clone.plan(inputs["records"], inputs["grouping"], args.llm_samples).pending
+    )
+
+    if level == "standard":
+        LLMCache().put_many((p.key, "clone_style", [{}], "test") for p in actual.parts)
+        assert not clone.pending_batches(chats, "standard")
+        remaining = clone.pending_batches(chats, "full")
+        assert sum(map(len, remaining)) == 640 - 200
+
+
+def test_quick_build_has_no_model_requests(configured):
+    plan, pending = build_cost.count([chat(20)], settings(), "clone", level="quick")
+    assert not pending and not any(plan.values())
     assert build_cost.probe(configured, "clone", level="quick") == {}
 
 

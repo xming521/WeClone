@@ -313,7 +313,7 @@ export default interface Resources {
       "levels": {
         "covered": "当前画像已包含",
         "full": {
-          "hint": "整理全部聊天，并学习你的说话方式",
+          "hint": "用全部有效聊天整理画像、学习说话方式，不限时间和段数",
           "label": "完整"
         },
         "hint": "之后可随时提高，已处理的部分不会重复处理",
@@ -323,7 +323,7 @@ export default interface Resources {
           "label": "快速"
         },
         "standard": {
-          "hint": "从最能体现你的一部分聊天中整理画像，了解你的主要情况",
+          "hint": "精选最多 200 段整理画像，抽样最多 200 段学习说话方式",
           "label": "标准"
         },
         "times": {
@@ -371,7 +371,7 @@ export default interface Resources {
         "codex_logged_out": "Codex CLI 未登录，请在终端中登录后重新检查",
         "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
         "config_invalid": "设置文件有误，请按错误详情修改后重新检查",
-        "style_deps_missing": "「完整」强度需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>"
+        "style_deps_missing": "「标准」和「完整」都需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>"
       },
       "purposes": {
         "assistant": {
@@ -777,7 +777,7 @@ export default interface Resources {
       "settings_unreadable": "设置文件格式有误，请检查后重试",
       "source_not_found": "来源不存在",
       "storage_locked": "数据尚未解锁，请重新输入密码",
-      "style_missing": "此画像版本未抽取语言风格。如需使用 AI 分身，请在「构建画像」页选择「AI 分身」重新构建",
+      "style_missing": "此画像没有语言风格。请选择「AI 分身」的「标准」或「完整」档重新构建",
       "summary_batch_changed": "总结已被修改，整批操作未保存，请刷新后重试",
       "summary_batch_stale": "部分板块的画像已变更，或 WeClone 更新了总结写法，请先重新生成总结再确认",
       "summary_changed": "总结已被修改，请刷新后核对并重试",
@@ -1109,14 +1109,15 @@ export default interface Resources {
         "almostAll": "几乎每条都有",
         "contacts": "聊天对象",
         "contactsNote": "竖线是整体水平。各人的数字已按消息长短校正。",
-        "counted": "依据：全部 {{amount}}",
+        "counted": "本地统计了全部 {{amount}}",
         "examples": "常见写法",
         "frequency": "<b>{{tier}}</b>{{rate}}",
         "frequencyWhen": "<b>{{tier}}</b>{{when}}，{{rate}}",
         "kicker": "风格特点",
+        "modeled": "模型根据 {{amount}} 判断",
         "onceEvery": "约每 {{every}} 条中有 1 条",
         "outOfTen": "约每 10 条中有 {{count}} 条",
-        "sampled": "依据：抽样的 {{amount}}，由模型判断"
+        "sampled": "模型根据抽样的 {{amount}} 判断"
       },
       "empty": "暂无足够明显的风格特点",
       "eyebrow": "HOW YOU TALK",
@@ -1147,7 +1148,7 @@ export default interface Resources {
       "loading": "正在读取语言风格",
       "main": "主要特点",
       "missing": {
-        "hint": "构建时选择「AI 分身」才会分析语言风格。",
+        "hint": "构建 AI 分身时，选择「标准」或「完整」即可分析语言风格。",
         "title": "暂无语言风格"
       },
       "quoted": "「{{title}}」",

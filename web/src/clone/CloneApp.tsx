@@ -107,7 +107,7 @@ function CreateClone({ run, onCreated }: { run: RunInfo; onCreated: () => Promis
               </div>
               <p className="wc-field__hint">{t(($) => $.clone.create.nameHint)}</p>
             </div>
-            {(run.clone.level === 'quick' || (run.clone.level === 'full' && !run.style)) && (
+            {(run.clone.level === 'quick' || !run.style) && (
               <p className="summary-hint">
                 <Trans
                   i18nKey={run.clone.level === 'quick' ? ($) => $.clone.create.quick : ($) => $.clone.create.noStyle}

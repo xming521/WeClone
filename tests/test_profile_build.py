@@ -415,9 +415,8 @@ def test_check_wants_the_style_parser_for_a_clone(monkeypatch, storage, chats):
     install, download = found["problems"][0]["params"]["commands"]
     assert install.startswith("uv pip install --group style") and download.startswith("hf download LTP/base")
     assert codes(pipeline.check(settings, "assistant", 64000)) == []
-    # Only the full level analyses the style.
     assert codes(pipeline.check(settings, "clone", 64000, "quick")) == []
-    assert codes(pipeline.check(settings, "clone", 64000, "standard")) == []
+    assert codes(pipeline.check(settings, "clone", 64000, "standard")) == ["style_deps_missing"]
 
 
 def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage):
@@ -529,16 +528,15 @@ def test_each_level_of_a_clone_adds_to_the_one_before(stages, tmp_path, chats, m
     assert result == tmp_path / "quick" and stages_run == ["snapshot", "typing"]
     assert not read and not saved and "--typing" in styles[-1]
     result, stages_run = build("standard")
-    assert result.is_file() and stages_run == ["snapshot", "typing", *profile]
-    assert read == [{"s1"}] * 2 and len(saved) == 1 and "--typing" in styles[-1]
+    assert result.is_file() and stages_run == ["snapshot", *profile, "style"]
+    assert read == [{"s1"}] * 2 and len(saved) == 1
+    args = distill_style.parse_args(styles[-1])
+    assert args.clone and not args.typing and (args.llm_samples, args.window_days) == (200, 365)
     _, stages_run = build("full")
     assert stages_run == ["snapshot", *profile, "style"]
-    assert (
-        read[2:] == [None] * 2
-        and len(styles) == 3
-        and "--clone" in styles[-1]
-        and "--typing" not in styles[-1]
-    )
+    assert read[2:] == [None] * 2 and len(styles) == 3
+    args = distill_style.parse_args(styles[-1])
+    assert args.clone and not args.typing and (args.llm_samples, args.window_days) == (0, 0)
 
 
 def test_a_portrait_for_assistants_has_the_typing_habits_a_clone_made_from_it_uses():
