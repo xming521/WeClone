@@ -220,6 +220,7 @@ export default interface Resources {
         "tokens": "输入约 {{input}}、输出约 {{output}} token"
       },
       "estimate": {
+        "belowEstimate": "低于预计费用上限，构建可能提前停止。",
         "codex": "Codex 使用订阅额度，不额外收费。",
         "estimating": "正在估算",
         "figures": {
@@ -229,9 +230,14 @@ export default interface Resources {
           "requests": "请求次数",
           "time": "用时"
         },
-        "invite": "试算会将 {{count, number}} 段聊天发送给模型服务，结果将用于本次构建。",
-        "inviteCodex": "试算会将 {{count, number}} 段聊天发送给 Codex，估算本次构建的 token 用量和用时。试算使用 Codex 额度，不额外收费，结果将用于本次构建。",
+        "includesStyle": "其中包含语言风格抽取。",
+        "invite": "试算预计发送 {{count, number}} 次请求，重试可能额外计费。构建会复用试算结果。",
+        "inviteCodex": "试算预计向 Codex 发送 {{count, number}} 次请求，使用订阅额度。构建会复用试算结果。",
         "label": "预计",
+        "limit": "本次构建费用上限（元）",
+        "limitHint": "不含试算。按估算单价为请求预留费用，预算不足时停止并保留已完成的结果。",
+        "noLimit": "不限",
+        "noLimitAvailable": "当前模型或请求参数不支持费用上限。请确认单价和用量可用。",
         "noPrice": "价格表中没有此模型，费用按服务商单价 × token 数计算。",
         "offPeakAll": "，现在开始全程按错峰价计费",
         "offPeakNone": "，现在开始全程按高峰价计费，错峰时段便宜 {{saving}}%",
@@ -256,6 +262,8 @@ export default interface Resources {
           "hint": "重新构建时将沿用已处理的部分，无需重新处理。",
           "title": "构建已取消"
         },
+        "costLimit": "剩余预算不足，构建已停止。已缓存的结果可在下次构建时复用。",
+        "costUnknown": "模型服务未返回有效用量，构建已停止。",
         "failed": {
           "hint": "重新构建时将沿用已处理的部分，无需重新处理。",
           "title": "构建失败"
@@ -428,11 +436,13 @@ export default interface Resources {
         "estimated": "预计共 {{parts}}",
         "keep": "继续构建",
         "leave": "关闭网页不会停止构建。",
+        "limit": "上限 {{amount}}",
         "overspent": "实际花费远高于开始前的估计。可以取消构建，调整设置后重新构建，已完成的请求不会重复计费。",
         "remaining": "预计还需 {{time}}",
         "remainingCost": "预计还需 {{time}}、约 {{amount}}",
         "state": "构建中",
-        "step": "第 {{step}} 步，共 {{steps}} 步"
+        "step": "第 {{step}} 步，共 {{steps}} 步",
+        "totalSpent": "累计 {{amount}}"
       },
       "sources": {
         "confirmDelete": "这个来源的 {{count}} 个聊天将从本机删除，且无法恢复。",
@@ -733,6 +743,7 @@ export default interface Resources {
       "codex_unavailable": "Codex 用不了，请在运行 WeClone 的电脑上安装并登录 Codex",
       "consent_required": "请先勾选同意把聊天内容发送给模型服务",
       "contact_not_found": "画像里没有这个联系人",
+      "cost_limit_unavailable": "无法为当前模型或请求设置启用费用上限。请检查模型单价和请求参数。",
       "demo_password_fixed": "演示模式的密码固定，无法修改",
       "draft_handled": "这条回复已经处理过了",
       "draft_not_found": "这条回复不存在",

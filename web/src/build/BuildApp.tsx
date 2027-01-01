@@ -17,6 +17,7 @@ import { useRun } from '../settings/useRun';
 import { useProfileStore } from '../store';
 import { useBuildStatus, useBuildStore } from './buildState';
 import { ChatUpload } from './ChatUpload';
+import { budgetAmount, currencyRate } from './cost';
 import { EstimateRow, trialNeeded } from './EstimateRow';
 import { ProblemText } from './problems';
 import { Party } from './Party';
@@ -95,6 +96,8 @@ function progressText(stage: BuildStage): string {
 
 /** Why a build stopped, in the owner's words, for the stops the page knows. */
 function stopText(error: NonNullable<BuildStatus['error']>): string | null {
+  if (error.type === 'CostLimitReached') return i18n.t(($) => $.build.finished.costLimit);
+  if (error.type === 'CostUnknown') return i18n.t(($) => $.build.finished.costUnknown);
   if (error.type === 'UsageLimitReached') return i18n.t(($) => $.build.finished.usageLimit);
   if (error.type !== 'RequestsFailing') return null;
   if (error.status === 402) return i18n.t(($) => $.build.finished.requestsFailing.balance);
@@ -302,6 +305,14 @@ function Prepare({ last }: { last: BuildStatus | null }) {
   const [check, setCheck] = useState<BuildCheck | null>(null);
   const [checking, setChecking] = useState(true);
   const [consent, setConsent] = useState(false);
+  const limitId = useId();
+  const rate = currencyRate(i18n.language);
+  // Preserve the amount the owner entered, including when they change the page language.
+  const [budget, setBudget] = useState({ value: '', rate });
+  const limit =
+    budget.rate === rate || !budget.value
+      ? budget.value
+      : String(Number(((Number(budget.value) / budget.rate) * rate).toFixed(6)));
   const [busy, setBusy] = useState(false);
   // The backend in the model form while it has changes not saved yet, and the form's save.
   const [pendingBackend, setPendingBackend] = useState<Provider | null>(null);
@@ -397,6 +408,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
 
   async function start(event: FormEvent) {
     event.preventDefault();
+    if (!startable || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -410,7 +422,7 @@ function Prepare({ last }: { last: BuildStatus | null }) {
           if (trialNeeded(fresh[level] ?? null, false)) return;
         }
       }
-      const body = { purpose, level, consent, reorganize };
+      const body = { purpose, level, consent, reorganize, cost_limit_usd: limitUsd };
       useBuildStore.setState({ status: await api.post<BuildStatus>('build', body) });
       void useBuildStore.getState().refresh();
     } catch (reason) {
@@ -436,7 +448,16 @@ function Prepare({ last }: { last: BuildStatus | null }) {
   // A build starts once a trial has priced it, unless it has nothing to try or the estimate could not be made. A quick
   // one costs nothing.
   const trialMissing = trialNeeded(estimate, Boolean(pendingBackend));
-  const startable = ready && consent && !trialMissing && Boolean(quick || estimate || estimateError);
+  const apiBuild = !quick && (pendingBackend ?? estimate?.backend ?? backend?.provider) === 'api';
+  const limitUsd = apiBuild && budget.value ? Number(budget.value) / budget.rate : undefined;
+  const canLimit = Boolean(estimate?.can_limit && !estimate.unmetered);
+  const startable =
+    ready &&
+    consent &&
+    !trialMissing &&
+    !probing &&
+    Boolean(quick || estimate || estimateError) &&
+    (limitUsd === undefined || (canLimit && Number.isFinite(limitUsd) && limitUsd > 0));
   // What starting waits for, said under the button; the check and the estimate in progress say so themselves.
   const needs = [
     ...(!checking && problems.some((problem) => problem.code === CHATS_PROBLEM)
@@ -634,6 +655,37 @@ function Prepare({ last }: { last: BuildStatus | null }) {
             />
           )}
 
+          {apiBuild && !trialMissing && !pendingBackend && !estimating && (
+            <div className="settings-row build-budget">
+              <div className="settings-row__text">
+                <label className="settings-row__label" htmlFor={limitId}>
+                  {t(($) => $.build.estimate.limit)}
+                </label>
+                <span className="settings-row__hint" id={limitId + '-hint'}>
+                  {t(($) => (canLimit ? $.build.estimate.limitHint : $.build.estimate.noLimitAvailable))}
+                </span>
+                {limitUsd !== undefined && estimate?.cost && limitUsd < estimate.cost.high && (
+                  <span className="wc-field__hint" data-tone="danger" role="status">
+                    {t(($) => $.build.estimate.belowEstimate)}
+                  </span>
+                )}
+              </div>
+              <div className="wc-input">
+                <input
+                  id={limitId}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  aria-describedby={limitId + '-hint'}
+                  placeholder={t(($) => $.build.estimate.noLimit)}
+                  value={limit}
+                  onChange={(event) => setBudget({ value: event.target.value, rate })}
+                  disabled={busy || (!canLimit && !limit)}
+                />
+              </div>
+            </div>
+          )}
           {error && (
             <div className="summary-error" role="alert">
               <span>{error}</span>
@@ -715,7 +767,12 @@ function Now({ status }: { status: BuildStatus }) {
           <span>
             {t(($) => $.build.running.elapsed, { time: clock((now - Date.parse(status.started_at)) / 1000) })}
           </span>
-          {spent && <span>{spent.text}</span>}
+          {spent && <span>{t(($) => $.build.running.totalSpent, { amount: spent.text })}</span>}
+          {status.cost_limit_usd != null && (
+            <span>
+              {t(($) => $.build.running.limit, { amount: budgetAmount(status.cost_limit_usd, i18n.language) })}
+            </span>
+          )}
           {forecast && <span>{forecast}</span>}
         </span>
         {overspent(status, projection) && (

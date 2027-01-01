@@ -186,3 +186,18 @@ test('roughTime goes by the requests, and by the level while they are not counte
   assert.equal(roughTime('standard', requests(295)), 'tens');
   assert.equal(roughTime('full', requests(7823)), 'hours');
 });
+
+test('style is priced from the combined trial, then by completed batches, including retries', () => {
+  const plan = { ...estimate(), style_unit_cost: 0.5 };
+  const stages = [
+    { ...stage(1, 'distill_profile', 'succeeded'), started_at: START },
+    stage(2, 'distill_event', 'succeeded'),
+    stage(3, 'summaries', 'succeeded'),
+    stage(4, 'style', 'pending'),
+  ];
+  assert.equal(projectBuild(building(stages, usage(1000, 10), plan), at(1000))!.cost, 30);
+  stages[3] = { ...stage(4, 'style', 'running'), done: 10, total: 60, usage: usage(13, 3) };
+  const current = projectBuild(building(stages, usage(1013, 13), plan), at(1013))!;
+  assert.equal(current.requests, 50);
+  assert.equal(current.totalCost, 28);
+});

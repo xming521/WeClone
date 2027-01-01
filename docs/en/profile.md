@@ -26,11 +26,16 @@ The page checks your setup and lists any missing settings with how to fix them. 
 
 A build without speaking style counts your typing habits after step 1, for an AI clone to use. A clone's build at the Quick level ends there.
 
+A Full clone build samples up to 500 conversations by contact and month for traits that need context. It counts punctuation, message lengths and other typing habits locally across all eligible chats in the time window. One trial covers the portrait, events and speaking style. The estimate covers the remaining work, and the build reuses successful trial answers.
+
+For APIs with known prices and usage reports, you can set a spending limit for this build. Leave it blank for no limit. The limit excludes the trial. WeClone reserves funds for each request and retry using the bundled price table. With a limit enabled, an unspecified completion length defaults to 8,192 tokens. The build stops if the next request would exceed the remaining budget or the service stops reporting valid usage. Your provider determines the actual charge.
+
 | Option | Description |
 |---|---|
 | `--output-dir <dir>` | Result directory, which must be new. Defaults to a timestamped directory under `dataset/res_csv/agent/profile_runs/` |
 | `--max-context-tokens <limit>` | Input token limit for memory organization and the hierarchy. Defaults to 95% of the model's context window, read from the model catalog for Codex and from `agent_distill_args.context_window` for the API, or 128000 when neither tells |
 | `--level <level>` | Level of an AI clone: `quick`, `standard` or `full`, `full` by default |
+| `--cost-limit-usd <amount>` | Spending limit for this API build in US dollars, for example `--cost-limit-usd 5` |
 | `--reorganize` | Regroup domains from scratch, see [Update the portrait](#update-the-portrait) |
 | `--yes` | Skip the confirmation to send, for scripts |
 

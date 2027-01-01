@@ -185,13 +185,18 @@ def all_speaker_replies(records):
 def load_profile_chats(path, person_id, limit=None):
     """Read the same source files and A/B turns as profile distillation."""
     from weclone.data.agent.distill_profile import iter_chat_files
-    from weclone.data.agent.distill_windows import chat_messages
 
     path = Path(path)
     files = list(iter_chat_files(path)) if path.is_dir() else [path]
+    return chat_records(((source, read_rows(source)) for source in files), person_id, limit)
+
+
+def chat_records(files, person_id="p0", limit=None):
+    from weclone.data.agent.distill_windows import chat_messages
+
     records = []
-    for source in files:
-        for index, item in enumerate(read_rows(source)):
+    for source, items in files:
+        for index, item in enumerate(items):
             dialogue = [
                 {"message_id": f"m{i}", "role": role, "text": text}
                 for i, (role, text) in enumerate(chat_messages(item))

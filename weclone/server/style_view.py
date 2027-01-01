@@ -63,11 +63,17 @@ def rate_cell(measurements: dict, path: str, hits: int, messages: int, strata) -
     return cell
 
 
+def is_counter(value, path):
+    # Even a single distinct example is meaningful for a trait's forms.
+    minimum = 1 if path and path[-1] in ("forms", "expressions") else 2
+    return len(value) >= minimum and all(type(count) is int for count in value.values())
+
+
 def counters(value, path=(), depth=0):
     """Yield (path, counter) for every dict of integer counts below `value`."""
     if not isinstance(value, dict) or depth > 6:
         return
-    if len(value) >= 2 and all(type(count) is int for count in value.values()):
+    if is_counter(value, path):
         if not set(value) <= STATE_KEYS:
             yield "/".join(path), value
         return
@@ -78,7 +84,7 @@ def counters(value, path=(), depth=0):
 
 def scalars(value, path=(), depth=0):
     if isinstance(value, dict) and depth <= 4:
-        if len(value) >= 2 and all(type(count) is int for count in value.values()):
+        if is_counter(value, path):
             return
         for key, child in value.items():
             if key not in SKIP_KEYS:

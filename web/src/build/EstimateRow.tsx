@@ -51,6 +51,7 @@ function estimateHint(estimate: Estimate, unsaved: Provider | null): string[] {
         codex ? t(($) => $.build.estimate.inviteCodex, { count }) : t(($) => $.build.estimate.invite, { count }),
       );
     else sentences.push(t(($) => $.build.estimate.processed));
+    if (count > 0 && estimate.plan.style) sentences.push(t(($) => $.build.estimate.includesStyle));
   } else {
     if (codex) sentences.push(t(($) => $.build.estimate.codex));
     else if (estimate.unmetered) sentences.push(t(($) => $.build.estimate.unmetered));

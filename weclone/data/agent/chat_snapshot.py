@@ -182,6 +182,15 @@ def session_items(
     return items
 
 
+def contact_ids(contacts, registry_path=DEFAULT_REGISTRY_PATH, *, preview=False):
+    """Use the same identifiers in a trial and its build, without registering a preview's contacts."""
+    return assign_contact_ids(
+        sorted(contacts, key=lambda key: (contacts[key][1][0][0]["time"], key)),
+        registry_path,
+        preview=preview,
+    )
+
+
 def build_snapshot(
     output_dir: Path,
     *,
@@ -200,9 +209,7 @@ def build_snapshot(
     chats = read_chats(found, cutoff)
     contacts = contact_sessions(found, chats)
     # New contacts are numbered in the order they first appear.
-    ids = assign_contact_ids(
-        sorted(contacts, key=lambda key: (contacts[key][1][0][0]["time"], key)), registry_path
-    )
+    ids = contact_ids(contacts, registry_path)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     summary = []

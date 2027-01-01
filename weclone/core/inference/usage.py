@@ -1,6 +1,8 @@
 """Tokens the model calls of this process used, as the services report them, and their cost when the model has a
 price. Every attempt counts, retries and failed validation included, since a service bills every answer it sends."""
 
+import json
+import math
 import threading
 from collections import deque
 from datetime import datetime, timezone
@@ -31,6 +33,19 @@ FAILING_ROUNDS = 10
 # these, at once, so the refused windows of one chat can fail many times in a row before another request returns.
 # They count toward neither rule. A service that refuses every request this way fails every window of the stage.
 REQUEST_FAULTS = frozenset({400, 413, 422, 451})
+
+
+# A budget needs a finite bound on the completion, including thinking tokens.
+DEFAULT_BUDGET_OUTPUT = 8192
+BUDGET_PARAMETERS = frozenset({"model", "messages", "max_tokens", "max_completion_tokens", "n"})
+
+
+class CostLimitReached(RuntimeError):
+    """The current build cannot pay for another request out of its remaining budget."""
+
+
+class CostUnknown(CostLimitReached):
+    """The model stopped reporting usage, so a budget cannot be enforced."""
 
 
 class UsageLimitReached(RuntimeError):
@@ -112,6 +127,10 @@ class Meter:
 
     def __init__(self):
         self.lock = threading.Lock()
+        self._available = threading.Condition(self.lock)
+        self._ceiling: float | None = None
+        self._reserved = 0.0
+        self._budget_error: CostLimitReached | None = None
         self.price: Price | None = None
         self.limit: str | None = None
         self._totals = empty()
@@ -124,12 +143,59 @@ class Meter:
         self._streak = 0
         self._failing: tuple[str, int | None] | None = None
 
-    def watch(self, workers: int | None) -> None:
+    def watch(self, workers: int | None, cost_limit_usd: float | None = None) -> None:
         """Tells from now on when requests keep failing, for a build that keeps `workers` requests out at once; None
         stops telling."""
         with self.lock:
+            if cost_limit_usd is not None and (
+                not math.isfinite(cost_limit_usd) or cost_limit_usd <= 0 or not self.price
+            ):
+                raise ValueError("构建费用上限必须为正数，且模型须有可用单价。")
+            self._ceiling = self._totals["cost"] + cost_limit_usd if cost_limit_usd is not None else None
+            self._reserved = 0.0
+            self._budget_error = None
             self._workers = workers
             self._forget()
+
+    def reserve(self, params: dict, *, openai: bool = False) -> float:
+        """Reserve one API attempt before dispatch, including retries. Wait if an in-flight request
+        can still free enough money. Reserve uncached input at one token per UTF-8 byte with room
+        for the chat template, and a bounded completion. The provider's billing remains authoritative."""
+        if self._ceiling is None:
+            return 0.0
+        price = self.price
+        extra = params.get("extra_body", {})
+        if BUDGET_PARAMETERS.intersection(extra):
+            with self._available:
+                self._available.notify_all()
+                self._budget_error = CostUnknown(
+                    "启用费用上限时不能用 extra_body 覆盖模型、消息、回答长度或数量。"
+                )
+                raise self._budget_error
+        output_bound = (
+            params.pop("max_tokens", None) or params.get("max_completion_tokens") or DEFAULT_BUDGET_OUTPUT
+        )
+        params["max_completion_tokens" if openai else "max_tokens"] = output_bound
+        input_bound = len(json.dumps(params, ensure_ascii=False).encode("utf-8")) + 128
+        assert price is not None  # checked in watch()
+        amount = max(
+            price.cost(input_bound, cached, output_bound, off_peak=off)
+            for off in (False, True)
+            for cached in (0, input_bound)
+        )
+        with self._available:
+            while True:
+                if self._budget_error:
+                    raise self._budget_error
+                remaining = self._ceiling - self._totals["cost"]
+                if amount > remaining + 1e-12:
+                    self._budget_error = CostLimitReached("剩余预算不足以支付下一次请求，已停止构建。")
+                    self._available.notify_all()
+                    raise self._budget_error
+                if amount + self._reserved <= remaining + 1e-12:
+                    self._reserved += amount
+                    return amount
+                self._available.wait()
 
     def ended(self, failure: tuple[str, int | None] | None) -> None:
         """A request ended: answered, or failed with what the service said and its HTTP status. A request cancelled
@@ -155,8 +221,10 @@ class Meter:
             ) or self._streak >= FAILING_ROUNDS * self._workers:
                 self._failing = failure
 
-    def failing(self) -> RequestsFailing | None:
+    def failing(self) -> RuntimeError | None:
         with self.lock:
+            if self._budget_error is not None:
+                return self._budget_error
             failing = self._failing
         return None if failing is None else RequestsFailing(*failing)
 
@@ -164,9 +232,27 @@ class Meter:
         """Why the build sends no more requests: the account's usage limit, or requests that keep failing."""
         return UsageLimitReached(self.limit) if self.limit is not None else self.failing()
 
-    def record(self, raw_usage: Any, at: datetime | None = None) -> None:
+    def record(
+        self, raw_usage: Any, at: datetime | None = None, *, reserved: float = 0.0, refused: bool = False
+    ) -> None:
         usage = read_usage(raw_usage)
-        with self.lock:
+        with self._available:
+            if self._ceiling is not None:
+                self._reserved = max(0.0, self._reserved - reserved)
+                self._available.notify_all()
+                # A 4xx rejection can be retried without charging an answer. An interrupted
+                # response or a timeout leaves the bill unknown.
+                if (usage is None and not refused) or (
+                    usage is not None
+                    and (
+                        min(usage) < 0
+                        or usage.cached_tokens > usage.input_tokens
+                        or usage.reasoning_tokens > usage.output_tokens
+                        or not (usage.input_tokens or usage.output_tokens)
+                    )
+                ):
+                    self._budget_error = CostUnknown("模型服务没有返回有效用量，无法核算费用，已停止构建。")
+                    usage = None
             self._totals["requests"] += 1
             if usage is None:
                 self._totals["unmetered"] += 1
@@ -178,6 +264,9 @@ class Meter:
                 self._totals["cost"] += self.price.cost(
                     usage.input_tokens, usage.cached_tokens, usage.output_tokens, off_peak=off_peak
                 )
+                # Spending exactly the limit can finish a build. Any next request must reserve again.
+                if self._ceiling is not None and self._totals["cost"] > self._ceiling + 1e-12:
+                    self._budget_error = CostLimitReached("已达到本次构建费用上限。")
 
     def totals(self) -> dict[str, Any]:
         with self.lock:

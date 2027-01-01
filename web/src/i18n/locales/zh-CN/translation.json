@@ -78,6 +78,7 @@
     "model_settings_required": "有必填项未填写",
     "probe_running": "已有试算正在运行",
     "probe_failed": "试算失败，模型服务返回错误，请检查模型设置后重试",
+    "cost_limit_unavailable": "无法为当前模型或请求设置启用费用上限。请检查模型单价和请求参数。",
     "estimate_failed": "估算失败，请检查聊天记录和模型设置后重试",
     "usage_limit": "模型服务的使用额度已用完，请在额度恢复后重试",
     "character_not_found": "分身不存在",
@@ -1110,8 +1111,14 @@
         "input": "输入 token",
         "output": "输出 token"
       },
-      "invite_other": "试算会将 {{count, number}} 段聊天发送给模型服务，结果将用于本次构建。",
-      "inviteCodex_other": "试算会将 {{count, number}} 段聊天发送给 Codex，估算本次构建的 token 用量和用时。试算使用 Codex 额度，不额外收费，结果将用于本次构建。",
+      "invite_other": "试算预计发送 {{count, number}} 次请求，重试可能额外计费。构建会复用试算结果。",
+      "inviteCodex_other": "试算预计向 Codex 发送 {{count, number}} 次请求，使用订阅额度。构建会复用试算结果。",
+      "includesStyle": "其中包含语言风格抽取。",
+      "limit": "本次构建费用上限（元）",
+      "limitHint": "不含试算。按估算单价为请求预留费用，预算不足时停止并保留已完成的结果。",
+      "noLimit": "不限",
+      "noLimitAvailable": "当前模型或请求参数不支持费用上限。请确认单价和用量可用。",
+      "belowEstimate": "低于预计费用上限，构建可能提前停止。",
       "probe": "试算费用",
       "probeUsage": "试算用量",
       "unsaved": "模型设置未保存，试算前会先保存。",
@@ -1220,6 +1227,8 @@
       "remaining": "预计还需 {{time}}",
       "remainingCost": "预计还需 {{time}}、约 {{amount}}",
       "estimated": "预计共 {{parts}}",
+      "totalSpent": "累计 {{amount}}",
+      "limit": "上限 {{amount}}",
       "overspent": "实际花费远高于开始前的估计。可以取消构建，调整设置后重新构建，已完成的请求不会重复计费。"
     },
     "quips": {
@@ -1291,6 +1300,8 @@
       },
       "stoppedAt": "停止于「{{stage}}」",
       "stoppedBefore": "在第一个阶段开始前停止",
+      "costLimit": "剩余预算不足，构建已停止。已缓存的结果可在下次构建时复用。",
+      "costUnknown": "模型服务未返回有效用量，构建已停止。",
       "usageLimit": "模型服务的使用额度已用完，请在额度恢复后重新构建。",
       "requestsFailing": {
         "balance": "模型服务余额不足，请充值后重新构建，已完成的请求不会重复计费。",

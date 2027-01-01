@@ -71,6 +71,7 @@ from weclone.data.agent.distill_style.lexical_choice import (
 )
 from weclone.data.agent.distill_style.reporting import write_report
 from weclone.data.agent.distill_style.sampling import (
+    DEFAULT_CLONE_SAMPLES,
     DEFAULT_GROUP_FLOOR,
     DEFAULT_LLM_SAMPLES,
     DEFAULT_SAMPLE_SEED,
@@ -139,6 +140,9 @@ def parse_args(argv=None):
         action="store_true",
         help="Only the typing habits the text itself shows, such as punctuation and message lengths: no LTP, no LLM",
     )
+    parser.add_argument(
+        "--clone", action="store_true", help="Extract just the traits used by a clone and its style page"
+    )
     parser.add_argument("--format", choices=("canonical", "chat"), default="chat")
     parser.add_argument(
         "--input-dir", type=Path, required=True, help="Chat snapshot, such as the people directory of a run"
@@ -155,7 +159,7 @@ def parse_args(argv=None):
     parser.add_argument("--ltp-model", type=Path, default=ROOT / "models/LTPbase")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
-    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    parser.add_argument("--workers", type=int)
     parser.add_argument("--settings", type=Path, default=secure_storage.HOME / "settings.jsonc")
     parser.add_argument("--judge-model", default=None)
     parser.add_argument(
@@ -169,8 +173,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--llm-samples",
         type=int,
-        default=DEFAULT_LLM_SAMPLES,
-        help="Semantic sample size; 0 uses all replies",
+        help=f"Semantic sample size (clone: {DEFAULT_CLONE_SAMPLES}, checklist: {DEFAULT_LLM_SAMPLES}); 0 uses all replies",
     )
     parser.add_argument("--sample-seed", type=int, default=DEFAULT_SAMPLE_SEED)
     parser.add_argument(
@@ -225,6 +228,16 @@ def parse_args(argv=None):
     )
     args = parser.parse_args(argv)
     args.llm = args.llm and not args.typing
+    # A clone uses the same service concurrency as the profile, unless explicitly overridden.
+    args.clone_workers = args.workers
+    if args.workers is None:
+        args.workers = DEFAULT_WORKERS
+    if args.llm_samples is None:
+        args.llm_samples = DEFAULT_CLONE_SAMPLES if args.clone else DEFAULT_LLM_SAMPLES
+    if args.clone and (args.llm_provider or args.base_url or args.judge_model):
+        parser.error("--clone uses the build model from --settings")
+    if args.clone and not args.llm:
+        parser.error("--clone requires LLM annotations")
     for key in (
         "short_words",
         "long_characters",
@@ -537,7 +550,7 @@ def run_jobs(jobs, after):
         return {key: future.result() for key, future in futures.items()}
 
 
-def main(argv=None):
+def main(argv=None, *, on_progress=None):
     args = parse_args(argv)
     # Inputs, caches and outputs all go through secure storage, so unlock before any worker thread needs the key.
     secure_storage.configure(args.settings)
@@ -548,6 +561,10 @@ def main(argv=None):
     output = args.output or timestamped(args.chapter)
     output.mkdir(parents=True, exist_ok=False)
     inputs = prepare_inputs(args)
+    if args.clone:
+        from . import clone
+
+        return clone.build(args, output, inputs, on_progress or (lambda *counts: None))
     records, grouping = inputs["records"], inputs["grouping"]
     logger.info(
         "Input: {counts[windows]} windows, time window {state}; {counts[corpora]} group corpora with "

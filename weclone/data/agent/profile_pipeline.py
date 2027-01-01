@@ -240,7 +240,14 @@ class Build:
     """The status file of one build, rewritten at every change, and every second while the model calls of the build
     use more. `workers` is how many requests the build keeps out at once, which tells when they keep failing."""
 
-    def __init__(self, run_dir: Path, purpose: str, workers: int | None = None, level: Level = "full"):
+    def __init__(
+        self,
+        run_dir: Path,
+        purpose: str,
+        workers: int | None = None,
+        level: Level = "full",
+        cost_limit_usd: float | None = None,
+    ):
         self.run_dir = run_dir
         self.stages = stage_list(purpose, level)
         self.steps = len(self.stages)
@@ -251,7 +258,8 @@ class Build:
         self.lock = threading.RLock()
         self.started = self.stage_started = self.saved = METER.totals()
         METER.limit = None
-        METER.watch(workers)
+        METER.watch(workers, cost_limit_usd)
+        self.status["cost_limit_usd"] = cost_limit_usd
         self.saved_at = 0.0
         self.save()
 
@@ -326,6 +334,7 @@ class Build:
             self.finish("succeeded")
         finally:
             stop.set()
+            METER.watch(None)
             signal.signal(signal.SIGTERM, previous)
 
     def finish(self, state: str, exc: BaseException | None = None) -> None:
@@ -480,6 +489,7 @@ def run(
     confirmed: bool = False,
     reorganize: bool = False,
     cutoff: datetime | None = None,
+    cost_limit_usd: float | None = None,
 ) -> Path:
     """Returns the profile file, or the result directory of a quick build, which makes no profile. `reorganize`
     divides the domains anew and organizes every memory again, instead of updating the profile shown now, the
@@ -499,6 +509,8 @@ def run(
         raise ValueError(
             "\n".join(["运行前检查没有通过："] + [f"- {item['message']}" for item in found["problems"]])
         )
+    settings = build_cost.llm_settings(config_path)
+    build_cost.validate_limit(settings, level, cost_limit_usd)
     shown_level = level_of(read_status(previous)) if previous is not None else None
     if shown_level is not None and LEVELS.index(level) < LEVELS.index(shown_level):
         raise ValueError(
@@ -539,9 +551,10 @@ def run(
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
         record_build(output_dir)
-        settings = build_cost.llm_settings(config_path)
         METER.price = build_cost.price_of(settings)
-        build = Build(output_dir, purpose, workers=args.batch_size, level=level)
+        build = Build(
+            output_dir, purpose, workers=args.batch_size, level=level, cost_limit_usd=cost_limit_usd
+        )
         build.status["cutoff"] = cutoff.isoformat() if cutoff is not None else None
         with build.running():
             with _stage("启动：加载抽取与整理模块"):
@@ -644,7 +657,10 @@ def run(
 
             if "style" in stages:
                 with build.stage("style"):
-                    distill_style.main([*style_argv, "--output", str(output_dir / STYLE_DIR)])
+                    distill_style.main(
+                        [*style_argv, "--output", str(output_dir / STYLE_DIR), "--clone"],
+                        on_progress=build.progress,
+                    )
 
             # Only now: until the build has succeeded the version shown is the previous one, whose summaries these
             # replace.

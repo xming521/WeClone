@@ -5,6 +5,15 @@ export const USD_TO_CNY = 7.0;
 
 const isChinese = (language: string) => language.toLowerCase().startsWith('zh');
 
+export function currencyRate(language: string): number {
+  return isChinese(language) ? USD_TO_CNY : 1;
+}
+
+/** Keep the user's limit precise even when the cost estimate rounds to whole units. */
+export function budgetAmount(usd: number, language: string): string {
+  return symbol(language) + number(usd * currencyRate(language), language, { maximumFractionDigits: 6 });
+}
+
 function number(value: number, language: string, options: Intl.NumberFormatOptions = {}): string {
   return new Intl.NumberFormat(language, options).format(value);
 }

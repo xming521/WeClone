@@ -190,6 +190,11 @@ def distill_style(ctx: click.Context):
     "--yes", is_flag=True, help="Skip the confirmation that chat content goes to the model service."
 )
 @click.option(
+    "--cost-limit-usd",
+    type=click.FloatRange(min=0, min_open=True),
+    help="Maximum estimated API spend in US dollars for this build. Requires a priced model and usage reports.",
+)
+@click.option(
     "--cutoff",
     type=click.DateTime(),
     help="Build from the messages before this time only, such as 2026-06-01, to replay the chats after it.",
@@ -202,6 +207,7 @@ def build_profile(
     max_context_tokens: int | None,
     reorganize: bool,
     yes: bool,
+    cost_limit_usd: float | None,
     cutoff,
 ):
     from weclone.data.agent.profile_pipeline import run
@@ -231,6 +237,7 @@ def build_profile(
             confirmed=yes,
             reorganize=reorganize,
             cutoff=cutoff,
+            cost_limit_usd=cost_limit_usd,
         )
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc

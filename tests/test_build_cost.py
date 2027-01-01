@@ -147,7 +147,7 @@ def test_the_standard_level_reads_the_sessions_that_tell_the_most(monkeypatch):
     assert len(chosen) == 3 and "0-37" in chosen and not chosen & {"0-0", "0-38"}
     assert any(sid.startswith("1-") for sid in chosen)
 
-    monkeypatch.setattr(build_cost, "style_requests", lambda config, sessions: 5)
+    monkeypatch.setattr(build_cost.clone, "pending_batches", lambda chats: [[]] * 5)
     standard, pending = build_cost.count(chats, settings(), "clone", True, "standard")
     full, _ = build_cost.count(chats, settings(), "clone", True)
     asked = {sample.item["id"] for window in pending["state"] for sample in window}
@@ -177,6 +177,7 @@ def test_the_estimate_shows_only_what_is_known():
     before = build_cost.describe(plan, None, args)
     assert before["requests"] == 124 and before["probe_requests"] == 5 + 2
     assert before["probe"] is None and before["cost"] is None and before["seconds"] is None
+    assert before["can_limit"] and not build_cost.can_limit(settings(extra_body={"max_tokens": 2000}))
     probe = {"at": "2026-11-09T00:00:00+00:00", "windows": probe_windows(reasoning=100)}
     # DeepSeek's weekday peak runs 01:00–04:00 UTC, a Saturday is off-peak all day.
     after = build_cost.describe(plan, probe, args, start=datetime(2026, 11, 9, 1, tzinfo=timezone.utc))
@@ -401,3 +402,97 @@ def test_the_status_keeps_what_each_stage_used(tmp_path, monkeypatch, storage):
     assert stage["usage"]["requests"] == status["usage"]["requests"] == 2
     assert stage["usage"]["unmetered"] == 1 and stage["usage"]["cost"] > 0
     assert status["stages"][0]["usage"] is None
+
+
+def test_clone_trial_shares_style_batches_and_keeps_style_prices_separate(configured, monkeypatch):
+    from weclone.prompts.clone_style import PROMPT
+
+    class PricedClient(FakeClient):
+        def generate(self, request):
+            if request.metadata["task"] != "clone_style":
+                return super().generate(request)
+            self.sent.append(request)
+            chats = json.loads(request.messages[0]["content"].removeprefix(PROMPT))
+            answers = {who[1:]: {} for chat in chats for who, _ in chat if who.startswith("B")}
+            return LLMResponse(
+                ok=True,
+                parsed_json={"results": answers},
+                elapsed_s=10,
+                metadata={"usage": {"prompt_tokens": 10000, "completion_tokens": 20000}},
+                model="deepseek-flash",
+            )
+
+    client = PricedClient()
+    monkeypatch.setattr(llm_client, "build_llm_client", lambda *a, **k: client)
+    monkeypatch.setattr(build_cost, "chats_of_sources", lambda: [chat(120)])
+    assert build_cost.estimate(configured, "clone")["full"]["probe_requests"] == 15
+    # An earlier trial without style must not silently price a full build.
+    build_cost.probe(configured, "assistant")
+    before = build_cost.estimate(configured, "clone")
+    assert before["full"]["probe"] is None and before["standard"]["probe"]
+    client.sent.clear()
+    trial = build_cost.probe(configured, "clone")
+    full = trial["full"]
+    assert len(client.sent) == 15 and full["probe"]["requests"] == 15
+    assert sum(r.metadata["task"] == "clone_style" for r in client.sent) == 5
+    assert before["full"]["plan"]["style"] == 15
+    assert full["plan"]["style"] == 10
+    assert full["output_tokens"] - trial["standard"]["output_tokens"] == 10 * 20000
+    assert full["style_unit_cost"] > 0 and full["cost"]["low"] > trial["standard"]["cost"]["high"]
+    work = build_cost.clone.pending_batches([chat(120)])
+    assert len(work) == 10
+    assert sum(len(batch) for batch in work) == 80
+    # The remaining style batches can be priced even when every memory already has an answer.
+    args = build_cost.llm_settings(configured)
+    plan = {"distill_profile": 0, "distill_event": 0, "later": 0, "later_chars": 0, "style": 10}
+    style = build_cost.describe(plan, {"at": "x", "style": build_cost.saved_probe(args)["style"]}, args)
+    assert style["output_tokens"] == 200000 and style["cost"]["low"] > 0
+
+
+def test_style_preview_uses_the_snapshot_selection_and_does_not_register_contacts(configured, tmp_path):
+    from weclone.data.agent import chat_snapshot
+    from weclone.data.agent.distill_style import run, clone
+    from weclone.utils import secure_storage
+
+    registry = tmp_path / "contacts.json"
+    people = tmp_path / "people"
+    people.mkdir()
+    contacts = {}
+    for who in ("b", "a"):
+        sessions = [[dict(item["messages"][0], time=item["time"])] for item in chat(320, who)]
+        contacts[who] = (who, sessions, 0)
+    ids = chat_snapshot.contact_ids(contacts, registry, preview=True)
+    assert not registry.exists() and ids == {"a": "P1", "b": "P2"}
+    chats = [
+        chat_snapshot.session_items(k, sessions, who, ids[k]) for k, (who, sessions, _) in contacts.items()
+    ]
+    preview = clone.pending_batches(chats)
+    assert chat_snapshot.contact_ids(contacts, registry) == ids
+    for items in chats:
+        secure_storage.write_json(people / (items[0]["chat_with_id"] + ".json"), items)
+    args = run.parse_args(["--input-dir", str(people), "--clone"])
+    inputs = run.prepare_inputs(args)
+    actual = clone.plan(inputs["records"], inputs["grouping"], args.llm_samples)
+    assert actual.sampling["selected"] == 500
+    assert preview == actual.pending
+    # A changed ordering on disk or a cached answer must not force another paid request.
+    LLMCache().put_many([(preview[0][0].key, "clone_style", [{}], "test")])
+    assert clone.pending_batches(chats[::-1]) == clone.plan(inputs["records"], inputs["grouping"]).pending
+    assert build_cost.probe(configured, "clone", level="quick") == {}
+
+
+def test_a_limit_stops_the_stage_and_resets_for_the_next_run(tmp_path, monkeypatch, storage):
+    from weclone.core.inference.usage import CostLimitReached
+
+    storage()
+    meter = Meter()
+    monkeypatch.setattr(pipeline, "METER", meter)
+    meter.price = lookup(DEEPSEEK, "deepseek-flash")
+    build = pipeline.Build(tmp_path, "clone", workers=2, cost_limit_usd=0.000001)
+    with pytest.raises(CostLimitReached), build.running(), build.stage("style"):
+        meter.reserve({"messages": []})
+    status = pipeline.read_status(tmp_path)
+    assert status["cost_limit_usd"] == 0.000001
+    assert status["error"]["type"] == "CostLimitReached" and status["error"]["key"] == "style"
+    assert status["usage"]["requests"] == 0
+    assert meter.stopped() is None and meter.reserve({}) == 0

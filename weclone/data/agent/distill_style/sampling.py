@@ -5,6 +5,7 @@ from collections import defaultdict
 from .data import digest, record_time
 
 DEFAULT_LLM_SAMPLES = 2000
+DEFAULT_CLONE_SAMPLES = 500
 DEFAULT_SAMPLE_SEED = 42
 DEFAULT_GROUP_FLOOR = 100
 
