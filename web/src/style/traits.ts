@@ -71,7 +71,7 @@ export interface Trait extends TraitSpec {
   key: string;
   rate: number;
   messages: number;
-  sampled: boolean;
+  basis: 'counted' | 'sampled' | 'modeled';
   examples: string[];
   variation: VariationClass | null;
   /** Tested contacts, most frequent first, rates adjusted for message length. */
@@ -102,7 +102,9 @@ function contactRates(data: StyleInput, leaf: StyleLeaf, rate: number): ContactR
 
 /** Traits the person shows often enough, most frequent first. */
 export function selectTraits(data: StyleInput): Trait[] {
-  return SPECS.flatMap((spec) => {
+  const { surface, semantic } = data.run.scope;
+  const modelBasis = surface && semantic && semantic.windows < surface.windows ? 'sampled' : 'modeled';
+  return SPECS.flatMap<Trait>((spec) => {
     const leaves = spec.paths.map((path) => data.items[spec.item]?.leaves.find((leaf) => leaf.path === path));
     if (!leaves.every(Boolean)) return [];
     const found = leaves as StyleLeaf[];
@@ -120,7 +122,7 @@ export function selectTraits(data: StyleInput): Trait[] {
         key: `${spec.item}:${spec.paths.join('+')}`,
         rate,
         messages,
-        sampled: found[0].source === 'contextual',
+        basis: found[0].source === 'contextual' ? modelBasis : 'counted',
         examples: examplesOf(data, spec),
         variation: single?.test?.class ?? null,
         contacts: single ? contactRates(data, single, rate) : [],

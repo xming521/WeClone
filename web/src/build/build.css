@@ -2745,3 +2745,8 @@
   margin-top: 2px;
   color: var(--danger);
 }
+
+.build-budget .wc-input {
+  width: 9rem;
+  flex-shrink: 0;
+}

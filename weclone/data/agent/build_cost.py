@@ -17,11 +17,11 @@ import pyjson5
 
 from weclone.core.inference._common import CODEX_REQUEST_INTERVAL_SECONDS
 from weclone.core.inference.model_prices import Price, lookup
-from weclone.core.inference.usage import UsageLimitReached, read_usage
+from weclone.core.inference.usage import BUDGET_PARAMETERS, UsageLimitReached, read_usage
 from weclone.data.agent import distill_profile
-from weclone.data.agent.build_levels import Level, standard_sessions
+from weclone.data.agent.build_levels import Level, extracts_style, standard_sessions
+from weclone.data.agent.distill_style import clone
 from weclone.data.agent.distill_windows import (
-    ChatSample,
     Window,
     check_window,
     group_samples,
@@ -78,6 +78,27 @@ def price_of(args: SimpleNamespace) -> Price | None:
     return lookup(args.base_url, args.model_name) if args.llm_provider == "api" else None
 
 
+def can_limit(args: SimpleNamespace) -> bool:
+    price = price_of(args)
+    return bool(
+        price
+        and price.input > 0
+        and price.output > 0
+        and not BUDGET_PARAMETERS.intersection(args.extra_body or {})
+    )
+
+
+def validate_limit(args: SimpleNamespace, level: Level, cost_limit_usd: float | None) -> None:
+    if cost_limit_usd is None:
+        return
+    if not math.isfinite(cost_limit_usd) or cost_limit_usd <= 0:
+        raise ValueError("构建费用上限须为正数。")
+    if level == "quick" or not can_limit(args):
+        raise ValueError(
+            "费用上限需要可用的 API 输入和输出单价，且 extra_body 不能覆盖模型、消息、回答长度或数量。"
+        )
+
+
 def settings_key(args: SimpleNamespace) -> str:
     """What a probe's usage depends on: the service, the model, how it is asked to think, and how much each request
     sends and may answer."""
@@ -99,7 +120,11 @@ def saved_probe(args: SimpleNamespace) -> dict | None:
     except (OSError, ValueError):
         return None
     found = probes.get(settings_key(args)) if isinstance(probes, dict) else None
-    return found if isinstance(found, dict) else None
+    if not isinstance(found, dict):
+        return None
+    if found.get("style_key") != clone.probe_key():
+        found.pop("style", None)
+    return found
 
 
 def save_probe(args: SimpleNamespace, probe: dict) -> None:
@@ -122,8 +147,9 @@ def chats_of_sources() -> list[list[dict]]:
     from weclone.data.agent import chat_snapshot
 
     contacts = chat_snapshot.contact_sessions(sources.list_sources())
+    ids = chat_snapshot.contact_ids(contacts, preview=True)
     return [
-        chat_snapshot.session_items(key, kept, chat_with, None)
+        chat_snapshot.session_items(key, kept, chat_with, ids[key])
         for key, (chat_with, kept, _) in contacts.items()
     ]
 
@@ -133,23 +159,6 @@ def chats_of_snapshot(people_dir: Path) -> list[list[dict]]:
         distill_profile.chat_items(distill_profile.load_json(path))
         for path in distill_profile.iter_chat_files(people_dir)
     ]
-
-
-def style_requests(config_path: Path, sessions: int) -> int:
-    """One request per batch of the sessions style samples, for each style group that asks the model; the groups
-    batched jointly share their requests."""
-    from weclone.data.agent.distill_style import run as distill_style
-    from weclone.data.agent.distill_style.batching import JOINT_LABELS
-    from weclone.data.agent.distill_style.taxonomy import extractors_for, selected_categories
-
-    style = distill_style.parse_args(["--input-dir", ".", "--output", ".", "--settings", str(config_path)])
-    if not style.llm:
-        return 0
-    asking = {
-        m for m in extractors_for(selected_categories(style.chapter)) if m not in distill_style.LOCAL_ONLY
-    }
-    streams = len(asking - set(JOINT_LABELS)) + bool(asking & set(JOINT_LABELS))
-    return streams * math.ceil(min(style.llm_samples, sessions) / style.llm_batch_size)
 
 
 def from_scratch(reorganize: bool) -> bool:
@@ -171,14 +180,16 @@ def count(
     purpose: str,
     whole: bool = False,
     level: Level = "full",
-) -> tuple[dict, dict[str, list[list[ChatSample]]]]:
+) -> tuple[dict, dict[str, list[list]]]:
     """The requests of each stage, and the extraction windows still to send, by task, of a standard or a full build.
     Windows answered already are not requests. The later stages scale by the windows still to send, or by all of them
     when `whole`, for a build that organizes from scratch."""
+    if level == "quick":
+        return dict.fromkeys((*TASKS.values(), "later", "later_chars", "style"), 0), {}
     cache = LLMCache()
     read = standard_sessions(chats) if level == "standard" else None
     plan: dict[str, Any] = {}
-    pending: dict[str, list[list[ChatSample]]] = {}
+    pending: dict[str, list[list]] = {}
     later_requests = later_chars = 0
     for task, stage in TASKS.items():
         pending[task] = []
@@ -208,9 +219,9 @@ def count(
         plan[stage] = len(pending[task])
     plan["later"] = later_count(later_requests, whole)
     plan["later_chars"] = round(later_chars * LATER_CHARS)
-    sessions = sum(len(items) for items in chats)
-    styled = purpose == "clone" and level == "full"
-    plan["style"] = style_requests(args.config_path, sessions) if styled else 0
+    if extracts_style(purpose, level):
+        pending["style"] = clone.pending_batches(chats, level)
+    plan["style"] = len(pending.get("style", []))
     return plan, pending
 
 
@@ -232,11 +243,18 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
     """`probe_requests` is how many requests a probe would send now: none when every extraction window has an
     answer. The cost is for a build that starts at `start`, now unless given, at the price of each period its time
     falls in."""
-    extraction = plan["distill_profile"] + plan["distill_event"] + plan["style"]
+    extraction = plan["distill_profile"] + plan["distill_event"]
+    style = plan["style"]
+    memory_probe = (probe or {}).get("windows") or []
+    style_probe = (probe or {}).get("style") or []
+    need_style = style and not style_probe
+    need_memory = extraction and not memory_probe
     result: dict[str, Any] = {
         "backend": args.llm_provider,
-        "requests": extraction + plan["later"],
-        "probe_requests": sum(min(PROBE_WINDOWS, plan[stage]) for stage in TASKS.values()),
+        "can_limit": can_limit(args),
+        "requests": extraction + style + plan["later"],
+        "probe_requests": sum(min(PROBE_WINDOWS, plan[stage]) for stage in TASKS.values())
+        + min(PROBE_WINDOWS, style),
         "plan": {key: plan[key] for key in ("distill_profile", "distill_event", "later", "style")},
         "probe": None,
         "unmetered": False,
@@ -245,55 +263,73 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
         "cost": None,
         "seconds": None,
     }
-    windows = (probe or {}).get("windows") or []
+    # An assistant trial cannot price a clone's pending style work.
+    if need_memory or need_style:
+        return result
+    windows = memory_probe + (style_probe if style or not memory_probe else [])
     if not windows:
         return result
-    seconds, rel_seconds = _interval([w["seconds"] for w in windows])
+    seconds, rel_seconds = _interval([w["seconds"] for w in memory_probe or windows])
+    style_seconds, style_rel = _interval([w["seconds"] for w in style_probe or windows])
 
-    def wall(per_request: float) -> float:
-        """Concurrent requests share their time, but none starts sooner than the launch interval after the last.
-        Each step ends with the wait for its last answer."""
-        each = [(plan[stage], 1, per_request) for stage in ("distill_profile", "distill_event", "style")]
-        each.append((plan["later"], LATER_STEPS, per_request * LATER_SECONDS))
+    def wall(direction: int) -> float:
+        per_request = seconds * max(0, 1 + direction * rel_seconds)
+        per_style = style_seconds * max(0, 1 + direction * style_rel)
+        each = [(plan[stage], 1, per_request) for stage in ("distill_profile", "distill_event")]
+        each.extend([(style, 1, per_style), (plan["later"], LATER_STEPS, per_request * LATER_SECONDS)])
         return sum(
             n * max(s / max(1, args.batch_size), args.launch_interval) + min(n, steps) * s
             for n, steps, s in each
         )
 
-    result["seconds"] = {
-        "low": round(wall(seconds * max(0.0, 1 - rel_seconds))),
-        "high": round(wall(seconds * (1 + rel_seconds))),
-    }
-    metered = [w for w in windows if w["metered"]]
-    means = {
-        key: statistics.fmean(w[key] for w in metered) if metered else 0.0
-        for key in ("input_tokens", "cached_tokens", "output_tokens", "reasoning_tokens")
-    }
-    result["probe"] = {"requests": len(windows), "at": probe["at"], **means, "seconds": seconds}
-    if not metered:
+    result["seconds"] = {"low": round(wall(-1)), "high": round(wall(1))}
+
+    def averages(rows):
+        return {
+            key: statistics.fmean(w[key] for w in rows) if rows else 0.0
+            for key in ("input_tokens", "cached_tokens", "output_tokens", "reasoning_tokens", "seconds")
+        }
+
+    memory = [w for w in memory_probe if w["metered"]]
+    styled = [w for w in style_probe if w["metered"]]
+    result["probe"] = {"requests": len(windows), "at": probe["at"], **averages(windows)}
+    if (style and not styled) or (extraction and not memory) or not (memory or styled):
         result["unmetered"] = True
         return result
-    chars = sum(w["chars"] for w in metered)
-    later_input = plan["later_chars"] * (sum(w["input_tokens"] for w in metered) / chars if chars else 0.0)
+    if plan["later"] and not memory:
+        # An all-cached extraction may still have organization work. No style surrogate for its price.
+        return result
+    means, style_means = averages(memory), averages(styled)
+    chars = sum(w["chars"] for w in memory)
+    later_input = plan["later_chars"] * (sum(w["input_tokens"] for w in memory) / chars if chars else 0.0)
     later_output = plan["later"] * (means["reasoning_tokens"] + LATER_ANSWER_TOKENS)
-    result["input_tokens"] = round(extraction * means["input_tokens"] + later_input)
-    result["output_tokens"] = round(extraction * means["output_tokens"] + later_output)
+    result["input_tokens"] = round(
+        extraction * means["input_tokens"] + style * style_means["input_tokens"] + later_input
+    )
+    result["output_tokens"] = round(
+        extraction * means["output_tokens"] + style * style_means["output_tokens"] + later_output
+    )
     price = price_of(args)
     if price is None:
         return result
 
-    def costs(off_peak: bool) -> tuple[list[float], float]:
-        return [
-            price.cost(w["input_tokens"], w["cached_tokens"], w["output_tokens"], off_peak=off_peak)
-            for w in metered
-        ], price.cost(round(later_input), 0, round(later_output), off_peak=off_peak)
+    def total(share: float) -> tuple[float, float, float, float]:
+        def cost(i, c, o):
+            return (1 - share) * price.cost(i, c, o) + share * price.cost(i, c, o, off_peak=True)
 
-    (peak, later_peak), (off, later_off) = costs(False), costs(True)
+        def unit(rows):
+            return (
+                _interval([cost(w["input_tokens"], w["cached_tokens"], w["output_tokens"]) for w in rows])
+                if rows
+                else (0.0, 0.0)
+            )
 
-    def total(share: float) -> tuple[float, float, float]:
-        """The mean cost of a request, its relative half width, and the build's, with `share` of it off-peak."""
-        mean, rel = _interval([share * o + (1 - share) * p for o, p in zip(off, peak)])
-        return mean, rel, extraction * mean + share * later_off + (1 - share) * later_peak
+        mean, rel = unit(memory)
+        rate, err = unit(styled)
+        base = extraction * mean + cost(round(later_input), 0, round(later_output))
+        amount = base + style * rate
+        uncertainty = (base * rel + style * rate * err) / amount if amount else 0.0
+        return amount / max(1, result["requests"]), uncertainty, amount, rate
 
     start = start or datetime.now(timezone.utc)
     # A longer or a shorter build reaches into other periods, so each end of the range takes the period mix that
@@ -301,11 +337,13 @@ def describe(plan: dict, probe: dict | None, args: SimpleNamespace, start: datet
     ends = [total(off_peak_share(price, start, result["seconds"][end])) for end in ("low", "high")]
     low, high = min(ends, key=lambda end: end[2]), max(ends, key=lambda end: end[2])
     full_peak, full_off = total(0.0)[2], total(1.0)[2]
+    if style:
+        result["style_unit_cost"] = total(off_peak_share(price, start, wall(0)))[3]
     result["cost"] = {
         "low": low[2] * max(0.0, 1 - low[1]),
         "high": high[2] * (1 + high[1]),
         "per_request": {"low": low[0] * max(0.0, 1 - low[1]), "high": high[0] * (1 + high[1])},
-        "off_peak_share": off_peak_share(price, start, wall(seconds)) if price.off_peak is not None else None,
+        "off_peak_share": off_peak_share(price, start, wall(0)) if price.off_peak is not None else None,
         "off_peak_saving": 1 - full_off / full_peak if price.off_peak is not None and full_peak else None,
         "source": price.source,
         "vendor": price.vendor,
@@ -355,6 +393,8 @@ def probe(
     and returns the estimates with what they used. Raises RuntimeError when no window got an answer."""
     from weclone.core.inference.llm_client import RetryPolicy, generate_each
 
+    if level == "quick":
+        return {}
     args = llm_settings(config_path)
     chats, whole = chats_of_sources(), from_scratch(reorganize)
     _, pending = count(chats, args, purpose, whole, level)
@@ -367,6 +407,10 @@ def probe(
     jobs = []
     for task, windows in chosen.items():
         for window in windows:
+            if task == "style":
+                request = clone.request(window, args)
+                jobs.append((Window(task, window, request), request))
+                continue
             request = make_window_request(
                 window,
                 task=task,
@@ -380,11 +424,13 @@ def probe(
             jobs.append((Window(task, window, request), request))
     # A service that keeps failing says so now rather than after the build's long retries.
     client = distill_profile.build_client(args, retry_policy=RetryPolicy(max_retries=2))
+
+    def check(job, response):
+        return clone.check(job.samples, response) if job.task == "style" else check_window(job, response)
+
     outcomes, stopped = [], None
     try:
-        # Both tasks at once, every window going out as in a build.
-        for settled in generate_each(client, jobs, check_window):
-            outcomes.append(settled)
+        outcomes.extend(generate_each(client, jobs, check))
     except UsageLimitReached as exc:
         # The answers got before the limit are kept below.
         stopped = exc
@@ -399,6 +445,8 @@ def probe(
             errors.append(outcome.error)
             if not measured["metered"]:
                 continue
+        elif task == "style":
+            answered.extend(clone.cache_rows(outcome))
         else:
             for sample in samples:
                 answer = distill_profile.written_answer(task, outcome.result[sample.sample_id])
@@ -414,13 +462,24 @@ def probe(
     LLMCache().put_many(answered)
     if stopped is not None:
         raise stopped
+    if chosen.get("style") and not any(o.job.task == "style" and not o.error for o in outcomes):
+        raise RuntimeError("语言风格试算没有得到有效回答，请检查模型设置。")
     if not windows:
         raise RuntimeError(errors[0] if errors else "试算没有得到回答")
     logger.info(
         "Usage probe: {counts[windows]} windows, {counts[failed]} failed",
         counts={"windows": len(windows), "failed": len(errors)},
     )
-    result = {"at": datetime.now(timezone.utc).isoformat(), "windows": windows}
+    result = saved_probe(args) or {}
+    result["at"] = datetime.now(timezone.utc).isoformat()
+    for key, tasks in (("windows", TASKS), ("style", {"style"})):
+        measured = [w for w in windows if w["task"] in tasks]
+        if measured:
+            result[key] = measured
+            if key == "style":
+                result["style_key"] = clone.probe_key()
+        elif any(chosen.get(task) for task in tasks):
+            raise RuntimeError(errors[0] if errors else "试算没有得到回答")
     save_probe(args, result)
     # Counted again, as the answered windows are cached now.
     return _describe_levels(chats, args, purpose, whole, result)

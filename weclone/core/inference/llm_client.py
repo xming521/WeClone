@@ -13,6 +13,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Condition, Event, Lock, Thread
 from typing import Any, Callable, Iterable, Iterator, Literal, Protocol
+from urllib.parse import urlparse
 
 import httpx
 import pyjson5
@@ -37,7 +38,7 @@ from ._common import (
 )
 from .audit import LLMAuditCall, LLMAuditLogger
 from .codex_home import CODEX_EXEC_RUN_DIR, CODEX_MINIMAL_SETTINGS, CODEX_QUIET_SETTINGS, CodexHome
-from .usage import METER, RequestsFailing, UsageLimitReached
+from .usage import METER, CostLimitReached, RequestsFailing, UsageLimitReached
 
 ProviderName = Literal["codex_exec", "api"]
 Message = dict[str, Any]
@@ -495,7 +496,9 @@ class BaseBatchMixin:
                 except Exception as exc:
                     result = self._error_response(request, exc)
                     # A request stopped before the service answered says nothing about the service.
-                    if not isinstance(exc, (CancelledError, UsageLimitReached, RequestsFailing)):
+                    if not isinstance(
+                        exc, (CancelledError, UsageLimitReached, RequestsFailing, CostLimitReached)
+                    ):
                         METER.ended((result.error or "", result.metadata.get("http_status")))
                 result.elapsed_s = round(time.monotonic() - started, 3)
                 return _finish_audit(call, result)
@@ -691,15 +694,29 @@ class OpenAICompatibleClient(BaseBatchMixin):
             if self._stop_event.is_set():
                 raise CancelledError("request interrupted")
             attempt = index + 1
-            call.start_attempt(attempt, parameters={k: v for k, v in params.items() if k != "messages"})
+            reserved = METER.reserve(
+                params, openai=urlparse(self.base_url or "").hostname == "api.openai.com"
+            )
+            # Closing the client can interrupt a request waiting for another attempt's budget.
+            if self._stop_event.is_set():
+                METER.release(reserved)
+                raise CancelledError("request interrupted")
             raw = None
             try:
+                call.start_attempt(attempt, parameters={k: v for k, v in params.items() if k != "messages"})
                 raw = self.client.chat.completions.create(**params)
                 result = self._read_response(raw, request, model)
             except Exception as exc:
                 usages.append(getattr(exc, "partial_metadata", {}).get("usage"))
-                METER.record(usages[-1])
-                retry = index < policy.max_retries and policy.accepts(exc) and not self._stop_event.is_set()
+                status = getattr(exc, "status_code", None)
+                refused = isinstance(status, int) and 400 <= status < 500 and status != 408
+                METER.record(usages[-1], reserved=reserved, refused=refused)
+                retry = (
+                    index < policy.max_retries
+                    and policy.accepts(exc)
+                    and not self._stop_event.is_set()
+                    and METER.failing() is None
+                )
                 delay = policy.delay(index) if retry else None
                 call.finish_attempt(
                     attempt,
@@ -729,8 +746,11 @@ class OpenAICompatibleClient(BaseBatchMixin):
                 if self._stop_event.wait(delay or 0):
                     raise CancelledError("retry interrupted")
                 continue
+            usages.append(result.metadata.get("usage"))
+            METER.record(usages[-1], reserved=reserved)
             retry_empty = (
                 not result.ok
+                and METER.failing() is None
                 and bool(request.json_schema or request.json_mode or request.response_model)
                 and empty_retries < 1
                 and index < policy.max_retries
@@ -743,8 +763,6 @@ class OpenAICompatibleClient(BaseBatchMixin):
                 will_retry=retry_empty,
                 retry_reason="empty_json" if retry_empty else None,
             )
-            usages.append(result.metadata.get("usage"))
-            METER.record(usages[-1])
             if retry_empty:
                 empty_retries += 1
                 continue

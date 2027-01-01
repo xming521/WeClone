@@ -2,8 +2,8 @@
 import type { Vendor } from '../settings/modelSettings';
 
 export type Purpose = 'assistant' | 'clone';
-/** How much a clone's build reads: `quick` no more than the chats and typing habits, `standard` also a portrait from
- * part of the chats, `full` a portrait of them all and the speaking style. A build for assistants is full. */
+/** Quick uses chats and typing habits. Standard samples chats for the portrait and speaking style.
+ * Full uses all eligible chats. Assistant builds always use full, without speaking style. */
 export type Level = 'quick' | 'standard' | 'full';
 export const LEVELS: Level[] = ['quick', 'standard', 'full'];
 export type StageKey =
@@ -33,6 +33,8 @@ export interface Estimate {
   requests: number;
   /** The requests a trial would send now: none when every extraction request has its answer already. */
   probe_requests: number;
+  can_limit?: boolean;
+  style_unit_cost?: number;
   /** `later` is organizing, hierarchy and summaries together. */
   plan: { distill_profile: number; distill_event: number; later: number; style: number };
   probe: {
@@ -110,6 +112,7 @@ export interface BuildStatus {
   log: string;
   /** The build so far, and what it was expected to be after its first step. Absent in older status files. */
   usage?: Usage | null;
+  cost_limit_usd?: number | null;
   estimate?: Estimate | null;
 }
 
@@ -232,11 +235,17 @@ export function projectBuild(status: BuildStatus, now: number): Projection | nul
     find('summaries')?.state === 'succeeded'
       ? 0
       : Math.max(0, estimate.plan.later - sent('organize', 'hierarchy', 'summaries'));
+  const styleStage = find('style');
   const style =
-    !find('style') || find('style')?.state === 'succeeded' ? 0 : Math.max(0, estimate.plan.style - sent('style'));
+    !styleStage || styleStage.state === 'succeeded'
+      ? 0
+      : Math.max(0, (styleStage.total ?? estimate.plan.style) - (styleStage.done ?? sent('style')));
 
   const requests = extraction + later + style;
-  const cost = usage.cost === null ? null : (usage.cost / usage.requests) * requests;
+  const styleCost = styleStage?.usage?.cost;
+  const styleRate = styleStage?.done && styleCost != null ? styleCost / styleStage.done : estimate.style_unit_cost;
+  const average = (usage.cost ?? 0) / usage.requests;
+  const cost = usage.cost === null ? null : average * (extraction + later) + (styleRate ?? average) * style;
   return {
     requests,
     seconds: (extraction + style + later * LATER_SLOWDOWN) * perRequest,

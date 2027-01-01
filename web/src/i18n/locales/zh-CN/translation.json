@@ -39,7 +39,7 @@
     "source_not_found": "来源不存在",
     "chat_unavailable": "这条来源未记录在聊天中的位置，无法查看原文",
     "chat_missing": "找不到这段原始聊天，聊天记录可能已被移动、删除或修改",
-    "style_missing": "此画像版本未抽取语言风格。如需使用 AI 分身，请在「构建画像」页选择「AI 分身」重新构建",
+    "style_missing": "此画像没有语言风格。请选择「AI 分身」的「标准」或「完整」档重新构建",
     "summary_generating": "正在生成画像总结，请稍候",
     "summary_not_found": "板块总结不存在",
     "summary_changed": "总结已被修改，请刷新后核对并重试",
@@ -78,6 +78,7 @@
     "model_settings_required": "有必填项未填写",
     "probe_running": "已有试算正在运行",
     "probe_failed": "试算失败，模型服务返回错误，请检查模型设置后重试",
+    "cost_limit_unavailable": "无法为当前模型或请求设置启用费用上限。请检查模型单价和请求参数。",
     "estimate_failed": "估算失败，请检查聊天记录和模型设置后重试",
     "usage_limit": "模型服务的使用额度已用完，请在额度恢复后重试",
     "character_not_found": "分身不存在",
@@ -388,7 +389,7 @@
     "loading": "正在读取语言风格",
     "missing": {
       "title": "暂无语言风格",
-      "hint": "构建时选择「AI 分身」才会分析语言风格。"
+      "hint": "构建 AI 分身时，选择「标准」或「完整」即可分析语言风格。"
     },
     "eyebrow": "HOW YOU TALK",
     "tagline": "你怎么聊天，<br/><em>一眼就能看出来。</em>",
@@ -452,8 +453,9 @@
       "examples": "常见写法",
       "contacts": "聊天对象",
       "contactsNote": "竖线是整体水平。各人的数字已按消息长短校正。",
-      "sampled": "依据：抽样的 {{amount}}，由模型判断",
-      "counted": "依据：全部 {{amount}}"
+      "sampled": "模型根据抽样的 {{amount}} 判断",
+      "modeled": "模型根据 {{amount}} 判断",
+      "counted": "本地统计了全部 {{amount}}"
     },
     "traits": {
       "lineBreakPunctuation": {
@@ -1110,8 +1112,14 @@
         "input": "输入 token",
         "output": "输出 token"
       },
-      "invite_other": "试算会将 {{count, number}} 段聊天发送给模型服务，结果将用于本次构建。",
-      "inviteCodex_other": "试算会将 {{count, number}} 段聊天发送给 Codex，估算本次构建的 token 用量和用时。试算使用 Codex 额度，不额外收费，结果将用于本次构建。",
+      "invite_other": "试算预计发送 {{count, number}} 次请求，重试可能额外计费。构建会复用试算结果。",
+      "inviteCodex_other": "试算预计向 Codex 发送 {{count, number}} 次请求，使用订阅额度。构建会复用试算结果。",
+      "includesStyle": "其中包含语言风格抽取。",
+      "limit": "本次构建费用上限（元）",
+      "limitHint": "不含试算。按估算单价为请求预留费用，预算不足时停止并保留已完成的结果。",
+      "noLimit": "不限",
+      "noLimitAvailable": "当前模型或请求参数不支持费用上限。请确认单价和用量可用。",
+      "belowEstimate": "低于预计费用上限，构建可能提前停止。",
       "probe": "试算费用",
       "probeUsage": "试算用量",
       "unsaved": "模型设置未保存，试算前会先保存。",
@@ -1220,6 +1228,8 @@
       "remaining": "预计还需 {{time}}",
       "remainingCost": "预计还需 {{time}}、约 {{amount}}",
       "estimated": "预计共 {{parts}}",
+      "totalSpent": "累计 {{amount}}",
+      "limit": "上限 {{amount}}",
       "overspent": "实际花费远高于开始前的估计。可以取消构建，调整设置后重新构建，已完成的请求不会重复计费。"
     },
     "quips": {
@@ -1291,6 +1301,8 @@
       },
       "stoppedAt": "停止于「{{stage}}」",
       "stoppedBefore": "在第一个阶段开始前停止",
+      "costLimit": "剩余预算不足，构建已停止。已缓存的结果可在下次构建时复用。",
+      "costUnknown": "模型服务未返回有效用量，构建已停止。",
       "usageLimit": "模型服务的使用额度已用完，请在额度恢复后重新构建。",
       "requestsFailing": {
         "balance": "模型服务余额不足，请充值后重新构建，已完成的请求不会重复计费。",
@@ -1316,7 +1328,7 @@
       "api_config_missing": "API 的接口地址、Key 或模型未填写，请在上方填写后保存",
       "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
       "codex_logged_out": "Codex CLI 未登录，请在终端中登录后重新检查",
-      "style_deps_missing": "「完整」强度需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>",
+      "style_deps_missing": "「标准」和「完整」都需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>",
       "build_running": "已有构建正在运行"
     },
     "levels": {
@@ -1330,11 +1342,11 @@
       },
       "standard": {
         "label": "标准",
-        "hint": "从最能体现你的一部分聊天中整理画像，了解你的主要情况"
+        "hint": "精选最多 200 段整理画像，抽样最多 200 段学习说话方式"
       },
       "full": {
         "label": "完整",
-        "hint": "整理全部聊天，并学习你的说话方式"
+        "hint": "用全部有效聊天整理画像、学习说话方式，不限时间和段数"
       },
       "times": {
         "minute": "约 1 分钟",

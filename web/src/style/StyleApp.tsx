@@ -142,11 +142,9 @@ export function StyleApp() {
         </nav>
         <div className="left-bottom">
           <div className="data-footnote">
-            {t(($) => $.style.footnote, {
-              start: start?.slice(0, 7) ?? '',
-              end: end?.slice(0, 7) ?? '',
-              count: messages ?? 0,
-            })}
+            {start && end
+              ? t(($) => $.style.footnote, { start: start.slice(0, 7), end: end.slice(0, 7), count: messages ?? 0 })
+              : t(($) => $.style.units.messages, { count: messages ?? 0 })}
           </div>
         </div>
       </aside>

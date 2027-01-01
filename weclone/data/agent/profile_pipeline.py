@@ -23,7 +23,7 @@ from filelock import FileLock, Timeout
 
 from weclone.core.inference import usage
 from weclone.core.inference.usage import METER, RequestsFailing
-from weclone.data.agent.build_levels import LEVELS, Level, standard_sessions
+from weclone.data.agent.build_levels import LEVELS, Level, extracts_style, standard_sessions
 from weclone.utils import secure_storage
 from weclone.utils.log import logger
 
@@ -54,8 +54,7 @@ PROFILE_FILE = Path("profile_hierarchy") / "profile_hierarchy.json"
 WEB_SETTINGS_FILE = "web.sqlite3"
 # The owner's interaction rhythm, computed from the raw chats at the first step (interaction_rhythm).
 RHYTHM_FILE = "interaction.json"
-# The whole speaking style, of a full build for a clone, and the typing habits every other build has instead, so that
-# a clone can be made from it: an extraction of the same shape with only what the text itself shows.
+# Standard and full clones include typing habits in style. Quick and assistant runs store them separately.
 STYLE_DIR = "style"
 TYPING_DIR = "typing"
 
@@ -195,7 +194,7 @@ def stage_list(purpose: str, level: Level = "full") -> list[tuple[int, str, str]
         keys = ["snapshot", "typing"]
     else:
         # The whole speaking style has the typing habits in it.
-        left_out = "typing" if purpose == "clone" and level == "full" else "style"
+        left_out = "typing" if extracts_style(purpose, level) else "style"
         keys = [key for key in STAGES if key != left_out]
     return [(step, key, STAGES[key]) for step, key in enumerate(keys, 1)]
 
@@ -240,7 +239,14 @@ class Build:
     """The status file of one build, rewritten at every change, and every second while the model calls of the build
     use more. `workers` is how many requests the build keeps out at once, which tells when they keep failing."""
 
-    def __init__(self, run_dir: Path, purpose: str, workers: int | None = None, level: Level = "full"):
+    def __init__(
+        self,
+        run_dir: Path,
+        purpose: str,
+        workers: int | None = None,
+        level: Level = "full",
+        cost_limit_usd: float | None = None,
+    ):
         self.run_dir = run_dir
         self.stages = stage_list(purpose, level)
         self.steps = len(self.stages)
@@ -251,7 +257,8 @@ class Build:
         self.lock = threading.RLock()
         self.started = self.stage_started = self.saved = METER.totals()
         METER.limit = None
-        METER.watch(workers)
+        METER.watch(workers, cost_limit_usd)
+        self.status["cost_limit_usd"] = cost_limit_usd
         self.saved_at = 0.0
         self.save()
 
@@ -326,6 +333,7 @@ class Build:
             self.finish("succeeded")
         finally:
             stop.set()
+            METER.watch(None)
             signal.signal(signal.SIGTERM, previous)
 
     def finish(self, state: str, exc: BaseException | None = None) -> None:
@@ -443,7 +451,7 @@ def _style_problems(config_path: Path) -> list[dict]:
     return [
         _problem(
             "style_deps_missing",
-            f"完整的 AI 分身要抽取语言风格，请先执行 {'，再执行 '.join(commands)}",
+            f"标准和完整档需要抽取语言风格，请先执行 {'，再执行 '.join(commands)}",
             commands=commands,
         )
     ]
@@ -459,7 +467,7 @@ def check(
     backend, backend_problems = _backend_problems(config_path, max_context_tokens)
     # Marked for the web page, where unsaved changes to the model service make them out of date.
     problems += [{**problem, "backend": True} for problem in backend_problems]
-    if purpose == "clone" and level == "full":
+    if extracts_style(purpose, level):
         problems += _style_problems(config_path)
     if build_running():
         problems.append(_problem("build_running", "已经有一次构建在运行"))
@@ -480,12 +488,14 @@ def run(
     confirmed: bool = False,
     reorganize: bool = False,
     cutoff: datetime | None = None,
+    cost_limit_usd: float | None = None,
 ) -> Path:
     """Returns the profile file, or the result directory of a quick build, which makes no profile. `reorganize`
     divides the domains anew and organizes every memory again, instead of updating the profile shown now, the
     previous version; without one the profile is organized from scratch anyway. `cutoff` builds the profile from the
     messages before it alone, for replay."""
     from weclone.data.agent import build_cost, distill_profile
+    from weclone.data.agent.distill_style import clone
     from weclone.data.agent.distill_style import run as distill_style
 
     secure_storage.configure(config_path)
@@ -499,6 +509,8 @@ def run(
         raise ValueError(
             "\n".join(["运行前检查没有通过："] + [f"- {item['message']}" for item in found["problems"]])
         )
+    settings = build_cost.llm_settings(config_path)
+    build_cost.validate_limit(settings, level, cost_limit_usd)
     shown_level = level_of(read_status(previous)) if previous is not None else None
     if shown_level is not None and LEVELS.index(level) < LEVELS.index(shown_level):
         raise ValueError(
@@ -539,9 +551,10 @@ def run(
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
         record_build(output_dir)
-        settings = build_cost.llm_settings(config_path)
         METER.price = build_cost.price_of(settings)
-        build = Build(output_dir, purpose, workers=args.batch_size, level=level)
+        build = Build(
+            output_dir, purpose, workers=args.batch_size, level=level, cost_limit_usd=cost_limit_usd
+        )
         build.status["cutoff"] = cutoff.isoformat() if cutoff is not None else None
         with build.running():
             with _stage("启动：加载抽取与整理模块"):
@@ -644,7 +657,12 @@ def run(
 
             if "style" in stages:
                 with build.stage("style"):
-                    distill_style.main([*style_argv, "--output", str(output_dir / STYLE_DIR)])
+                    samples, days = clone.style_limits(level)
+                    style_argv += ["--clone", "--llm-samples", str(samples), "--window-days", str(days)]
+                    distill_style.main(
+                        [*style_argv, "--output", str(output_dir / STYLE_DIR)],
+                        on_progress=build.progress,
+                    )
 
             # Only now: until the build has succeeded the version shown is the previous one, whose summaries these
             # replace.

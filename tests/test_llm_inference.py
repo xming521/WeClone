@@ -1006,3 +1006,105 @@ def test_tool_calls_and_the_message_to_send_back(api):
     ]
     assert result.message["reasoning_content"] == "想想" and result.message["tool_calls"][0]["id"] == "c1"
     assert create.call_args.kwargs["tools"] == tools and create.call_args.kwargs["tool_choice"] == "auto"
+
+
+def test_budget_guards_parallel_requests_and_validation_retries(api, monkeypatch):
+    from weclone.core.inference import llm_client
+    from weclone.core.inference.model_prices import Price
+    from weclone.core.inference.usage import CostLimitReached, CostUnknown, Meter
+
+    meter = Meter()
+    monkeypatch.setattr(llm_client, "METER", meter)
+    meter.price = Price(0, 0.001, 0, "official", "fake", "today")
+    client, create = api
+    # A completion can cost at most 0.003. Only one fits at a time.
+    meter.watch(3, 0.005)
+    entered, release = threading.Event(), threading.Event()
+
+    def respond(**params):
+        entered.set()
+        assert release.wait(5)
+        return completion()
+
+    create.side_effect = respond
+    futures = [client.chat_async("q", max_tokens=3) for _ in range(3)]
+    assert entered.wait(5)
+    release.set()
+    assert sum(f.result(5).ok for f in futures) == 1
+    assert create.call_count == 1 and isinstance(client.stopped, CostLimitReached)
+    assert meter.totals()["cost"] == pytest.approx(0.003)
+    # An empty completion can be billed too. A retry has to fit the remaining budget.
+    meter.watch(1, 0.005)
+    create.side_effect = None
+    create.return_value = completion("")
+    result = client.chat(
+        "q", json_mode=True, max_tokens=3, retry_policy=RetryPolicy(max_retries=1, base_delay=0)
+    )
+    assert not result.ok and create.call_count == 2 and isinstance(client.stopped, CostLimitReached)
+    assert not client.chat("retry", max_tokens=3).ok and create.call_count == 2
+    # An answer without usage stops dispatch, even though the answer itself is usable.
+    meter.watch(1, 1)
+    create.return_value = completion().model_copy(update={"usage": None})
+    assert client.chat("a", max_tokens=3).ok
+    assert isinstance(client.stopped, CostUnknown)
+    assert not client.chat("b", max_tokens=3).ok and create.call_count == 3
+    meter.watch(None)
+    assert client.chat("c", max_tokens=None).ok and "max_tokens" not in create.call_args.kwargs
+
+
+def test_close_cancels_a_request_waiting_for_budget(api, monkeypatch):
+    from weclone.core.inference import llm_client
+    from weclone.core.inference.model_prices import Price
+    from weclone.core.inference.usage import Meter
+
+    meter = Meter()
+    monkeypatch.setattr(llm_client, "METER", meter)
+    meter.price = Price(0, 0.001, 0, "official", "fake", "today")
+    # Two 0.010 reservations cannot coexist. The first spends 0.003, leaving room for the second.
+    meter.watch(2, 0.015)
+    client, create = api
+    entered, blocked, release = threading.Event(), threading.Event(), threading.Event()
+    wait = meter._available.wait
+
+    def waiting(*args, **kwargs):
+        blocked.set()
+        return wait(*args, **kwargs)
+
+    def respond(**params):
+        entered.set()
+        assert release.wait(5)
+        return completion()
+
+    monkeypatch.setattr(meter._available, "wait", waiting)
+    create.side_effect = respond
+    first = client.chat_async("first", max_tokens=10)
+    try:
+        assert entered.wait(5)
+        second = client.chat_async("second", max_tokens=10)
+        assert blocked.wait(5)
+        client.close(wait=False, cancel_futures=True)
+    finally:
+        release.set()
+    assert first.result(5).ok
+    assert second.result(5).metadata.get("error_type") == "CancelledError"
+    assert create.call_count == 1 and meter._reserved == 0
+    assert meter.totals()["requests"] == 1 and meter.totals()["unmetered"] == 0
+
+
+def test_a_rejected_request_releases_the_budget_before_retry(api, monkeypatch):
+    from weclone.core.inference import llm_client
+    from weclone.core.inference.model_prices import Price
+    from weclone.core.inference.usage import CostLimitReached, Meter
+
+    meter = Meter()
+    monkeypatch.setattr(llm_client, "METER", meter)
+    meter.price = Price(0, 0.001, 0, "official", "fake", "today")
+    client, create = api
+    client.base_url = "https://api.openai.com/v1"
+    meter.watch(1, 0.005)
+    create.side_effect = [status_error(429), completion()]
+    result = client.chat("q", max_tokens=3, retry_policy=RetryPolicy(max_retries=1, base_delay=0))
+    assert result.ok and [call.kwargs["max_completion_tokens"] for call in create.call_args_list] == [3, 3]
+    assert meter.totals()["cost"] == pytest.approx(0.003)
+    assert not client.chat("q", max_tokens=3).ok and isinstance(client.stopped, CostLimitReached)
+    assert create.call_count == 2

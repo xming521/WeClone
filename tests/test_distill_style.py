@@ -413,3 +413,61 @@ def test_the_shape_table_counts_an_utterance_the_way_a_reply_is_counted():
         "3-4": {"2": 1},
         "1-2": {"2": 1},
     }
+
+
+def test_clone_only_labels_consumed_traits_and_reuses_answers(workspace, tmp_path, monkeypatch):
+    from weclone.core.inference.llm_client import LLMResponse
+    from weclone.data.agent import distill_profile
+    from weclone.data.agent.distill_style import clone
+    from weclone.prompts.clone_style import CONDITIONAL, FLAGS, PROMPT, QUOTES
+
+    path = tmp_path / "in/chat_with_a.json"
+    chats = json.loads(path.read_text())
+    chats[0]["messages"][-1]["content"] = "哈哈，可以吗？"
+    path.write_text(json.dumps(chats, ensure_ascii=False))
+    sent = []
+
+    class Client:
+        max_workers = 1
+        stopped = None
+
+        def close(self):
+            pass
+
+        def generate(self, request):
+            assert request.metadata["task"] == "clone_style"
+            chats = json.loads(request.messages[0]["content"].removeprefix(PROMPT))
+            sent.append(chats)
+            results = {}
+            for chat in chats:
+                for who, text in chat:
+                    if who.startswith("B"):
+                        result = {"questions": "？" in text, "direct": True, "suggestions": False}
+                        if "哈哈" in text:
+                            result["laughter"] = "哈哈"
+                        results[who[1:]] = result
+            return LLMResponse(ok=True, parsed_json={"results": results})
+
+    def client(args):
+        assert args.batch_size == 4
+        return Client()
+
+    monkeypatch.setattr(distill_profile, "build_client", client)
+    catalog = json.loads(clone.CATALOG.read_text())
+    used = catalog["traits"] + catalog["extra"]
+    assert {
+        s["id"] for s in used if "contextual" in s["paths"][0]
+    } == QUOTES.keys() | FLAGS.keys() | CONDITIONAL.keys()
+    workspace("lean", "--clone", "--llm-batch-size", "2")
+    view = style_view.build_view(tmp_path / "lean")
+    assert max(map(len, sent)) == 2
+    assert set(view["items"]) == {s["item"] for s in used}
+    for s in used:
+        assert set(s["paths"]) <= {leaf["path"] for leaf in view["items"][s["item"]]["leaves"]}, s["id"]
+    assert view["items"]["052,211"]["leaves"][0]["person"]["hits"] > 0
+    assert view["items"]["099-105"]["distributions"][0]["top"][0][0] == "哈哈"
+    assert view["items"]["138"]["leaves"][0]["person"]["messages"] > 0
+    assert view["items"]["136-137"]["leaves"][0]["person"]["hits"] == 0
+    sent.clear()
+    workspace("again", "--clone")
+    assert sent == []

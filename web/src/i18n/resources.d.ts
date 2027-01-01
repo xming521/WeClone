@@ -220,6 +220,7 @@ export default interface Resources {
         "tokens": "输入约 {{input}}、输出约 {{output}} token"
       },
       "estimate": {
+        "belowEstimate": "低于预计费用上限，构建可能提前停止。",
         "codex": "Codex 使用订阅额度，不额外收费。",
         "estimating": "正在估算",
         "figures": {
@@ -229,9 +230,14 @@ export default interface Resources {
           "requests": "请求次数",
           "time": "用时"
         },
-        "invite": "试算会将 {{count, number}} 段聊天发送给模型服务，结果将用于本次构建。",
-        "inviteCodex": "试算会将 {{count, number}} 段聊天发送给 Codex，估算本次构建的 token 用量和用时。试算使用 Codex 额度，不额外收费，结果将用于本次构建。",
+        "includesStyle": "其中包含语言风格抽取。",
+        "invite": "试算预计发送 {{count, number}} 次请求，重试可能额外计费。构建会复用试算结果。",
+        "inviteCodex": "试算预计向 Codex 发送 {{count, number}} 次请求，使用订阅额度。构建会复用试算结果。",
         "label": "预计",
+        "limit": "本次构建费用上限（元）",
+        "limitHint": "不含试算。按估算单价为请求预留费用，预算不足时停止并保留已完成的结果。",
+        "noLimit": "不限",
+        "noLimitAvailable": "当前模型或请求参数不支持费用上限。请确认单价和用量可用。",
         "noPrice": "价格表中没有此模型，费用按服务商单价 × token 数计算。",
         "offPeakAll": "，现在开始全程按错峰价计费",
         "offPeakNone": "，现在开始全程按高峰价计费，错峰时段便宜 {{saving}}%",
@@ -256,6 +262,8 @@ export default interface Resources {
           "hint": "重新构建时将沿用已处理的部分，无需重新处理。",
           "title": "构建已取消"
         },
+        "costLimit": "剩余预算不足，构建已停止。已缓存的结果可在下次构建时复用。",
+        "costUnknown": "模型服务未返回有效用量，构建已停止。",
         "failed": {
           "hint": "重新构建时将沿用已处理的部分，无需重新处理。",
           "title": "构建失败"
@@ -305,7 +313,7 @@ export default interface Resources {
       "levels": {
         "covered": "当前画像已包含",
         "full": {
-          "hint": "整理全部聊天，并学习你的说话方式",
+          "hint": "用全部有效聊天整理画像、学习说话方式，不限时间和段数",
           "label": "完整"
         },
         "hint": "之后可随时提高，已处理的部分不会重复处理",
@@ -315,7 +323,7 @@ export default interface Resources {
           "label": "快速"
         },
         "standard": {
-          "hint": "从最能体现你的一部分聊天中整理画像，了解你的主要情况",
+          "hint": "精选最多 200 段整理画像，抽样最多 200 段学习说话方式",
           "label": "标准"
         },
         "times": {
@@ -363,7 +371,7 @@ export default interface Resources {
         "codex_logged_out": "Codex CLI 未登录，请在终端中登录后重新检查",
         "codex_missing": "本机未找到 Codex CLI，请先安装或改用 API",
         "config_invalid": "设置文件有误，请按错误详情修改后重新检查",
-        "style_deps_missing": "「完整」强度需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>"
+        "style_deps_missing": "「标准」和「完整」都需要先安装语言风格组件。在终端进入 WeClone 目录，激活虚拟环境后执行下面的命令，说明见<a>文档</a>"
       },
       "purposes": {
         "assistant": {
@@ -428,11 +436,13 @@ export default interface Resources {
         "estimated": "预计共 {{parts}}",
         "keep": "继续构建",
         "leave": "关闭网页不会停止构建。",
+        "limit": "上限 {{amount}}",
         "overspent": "实际花费远高于开始前的估计。可以取消构建，调整设置后重新构建，已完成的请求不会重复计费。",
         "remaining": "预计还需 {{time}}",
         "remainingCost": "预计还需 {{time}}、约 {{amount}}",
         "state": "构建中",
-        "step": "第 {{step}} 步，共 {{steps}} 步"
+        "step": "第 {{step}} 步，共 {{steps}} 步",
+        "totalSpent": "累计 {{amount}}"
       },
       "sources": {
         "confirmDelete": "这个来源的 {{count}} 个聊天将从本机删除，且无法恢复。",
@@ -733,6 +743,7 @@ export default interface Resources {
       "codex_unavailable": "Codex 用不了，请在运行 WeClone 的电脑上安装并登录 Codex",
       "consent_required": "请先勾选同意把聊天内容发送给模型服务",
       "contact_not_found": "画像里没有这个联系人",
+      "cost_limit_unavailable": "无法为当前模型或请求设置启用费用上限。请检查模型单价和请求参数。",
       "demo_password_fixed": "演示模式的密码固定，无法修改",
       "draft_handled": "这条回复已经处理过了",
       "draft_not_found": "这条回复不存在",
@@ -766,7 +777,7 @@ export default interface Resources {
       "settings_unreadable": "设置文件格式有误，请检查后重试",
       "source_not_found": "来源不存在",
       "storage_locked": "数据尚未解锁，请重新输入密码",
-      "style_missing": "此画像版本未抽取语言风格。如需使用 AI 分身，请在「构建画像」页选择「AI 分身」重新构建",
+      "style_missing": "此画像没有语言风格。请选择「AI 分身」的「标准」或「完整」档重新构建",
       "summary_batch_changed": "总结已被修改，整批操作未保存，请刷新后重试",
       "summary_batch_stale": "部分板块的画像已变更，或 WeClone 更新了总结写法，请先重新生成总结再确认",
       "summary_changed": "总结已被修改，请刷新后核对并重试",
@@ -1098,14 +1109,15 @@ export default interface Resources {
         "almostAll": "几乎每条都有",
         "contacts": "聊天对象",
         "contactsNote": "竖线是整体水平。各人的数字已按消息长短校正。",
-        "counted": "依据：全部 {{amount}}",
+        "counted": "本地统计了全部 {{amount}}",
         "examples": "常见写法",
         "frequency": "<b>{{tier}}</b>{{rate}}",
         "frequencyWhen": "<b>{{tier}}</b>{{when}}，{{rate}}",
         "kicker": "风格特点",
+        "modeled": "模型根据 {{amount}} 判断",
         "onceEvery": "约每 {{every}} 条中有 1 条",
         "outOfTen": "约每 10 条中有 {{count}} 条",
-        "sampled": "依据：抽样的 {{amount}}，由模型判断"
+        "sampled": "模型根据抽样的 {{amount}} 判断"
       },
       "empty": "暂无足够明显的风格特点",
       "eyebrow": "HOW YOU TALK",
@@ -1136,7 +1148,7 @@ export default interface Resources {
       "loading": "正在读取语言风格",
       "main": "主要特点",
       "missing": {
-        "hint": "构建时选择「AI 分身」才会分析语言风格。",
+        "hint": "构建 AI 分身时，选择「标准」或「完整」即可分析语言风格。",
         "title": "暂无语言风格"
       },
       "quoted": "「{{title}}」",

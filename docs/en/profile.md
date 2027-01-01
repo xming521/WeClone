@@ -13,7 +13,7 @@ weclone-cli server
 Open http://127.0.0.1:5175, set a password and go to the Build portrait page. The home page leads there while you have no portrait, and later you reach it from Settings → Portrait versions. First choose what the portrait is for:
 
 - Personal assistant: extracts the portrait and events.
-- AI clone: then choose a level. Quick makes no model calls, Standard extracts a portrait from part of your chats, and Full extracts it from every chat along with your speaking style, which needs the [speaking style dependencies](installation.md#speaking-style-dependencies).
+- For an AI clone, Quick counts typing habits locally without calling a model. Standard and Full both extract your portrait, events and speaking style and require the [speaking style dependencies](installation.md#speaking-style-dependencies).
 
 The page checks your setup and lists any missing settings with how to fix them. Telegram and WhatsApp chats, and chats in the generic CSV format, can be uploaded on this page, and each upload becomes a source, see [Preparing Data](data.md). The model backend is chosen on this page too, the API by default when the Codex CLI isn't installed. For the Codex CLI, set the model and reasoning effort. For an API, choose the provider, paste the key, test the connection and pick one of the models the endpoint lists; for a service not in the list, choose "Another OpenAI-compatible service" and enter its base URL. Saved choices also show under Model service on the Settings page and apply to later builds. Agree to send your chats to the model service and start the build. It runs in a background process, so closing the page doesn't stop it. The page shows the progress of each stage, and the top bar of other pages shows "Building n/N". The stages are:
 
@@ -22,15 +22,22 @@ The page checks your setup and lists any missing settings with how to fix them. 
 3. Induce domains, then classify and summarize the memories, giving every fact a privacy level and a time scope
 4. Group each domain's facts into topics and build the portrait hierarchy
 5. Write the portrait summary
-6. Extract speaking style (AI clone at the Full level only)
+6. Extract speaking style (Standard and Full AI clones)
 
 A build without speaking style counts your typing habits after step 1, for an AI clone to use. A clone's build at the Quick level ends there.
+
+Standard selects up to 200 conversations for your portrait and events, favoring recent conversations where you wrote more. For speaking style, it separately samples up to 200 conversations by contact and month from the 365 days ending at your latest message. The two sets can overlap. Punctuation, message lengths and other typing habits are counted locally across all eligible conversations in that period.
+
+Full uses all eligible conversations for your portrait, events and speaking style, with no limit on count or age. Long conversations can span multiple requests and short ones can share a request. One trial covers the portrait, events and speaking style. The estimate covers the remaining work, and the build reuses successful trial answers.
+
+For APIs with known prices and usage reports, you can set a spending limit for this build. Leave it blank for no limit. The limit excludes the trial. WeClone reserves funds for each request and retry using the bundled price table. With a limit enabled, an unspecified completion length defaults to 8,192 tokens. The build stops if the next request would exceed the remaining budget or the service stops reporting valid usage. Your provider determines the actual charge.
 
 | Option | Description |
 |---|---|
 | `--output-dir <dir>` | Result directory, which must be new. Defaults to a timestamped directory under `dataset/res_csv/agent/profile_runs/` |
 | `--max-context-tokens <limit>` | Input token limit for memory organization and the hierarchy. Defaults to 95% of the model's context window, read from the model catalog for Codex and from `agent_distill_args.context_window` for the API, or 128000 when neither tells |
 | `--level <level>` | Level of an AI clone: `quick`, `standard` or `full`, `full` by default |
+| `--cost-limit-usd <amount>` | Spending limit for this API build in US dollars, for example `--cost-limit-usd 5` |
 | `--reorganize` | Regroup domains from scratch, see [Update the portrait](#update-the-portrait) |
 | `--yes` | Skip the confirmation to send, for scripts |
 
@@ -70,7 +77,7 @@ Open http://127.0.0.1:5175 and sign in with the shared password (see [Security](
 | Page | Purpose |
 |---|---|
 | Portrait (`#/`) | Browse the portrait by domain and topic, adopt, edit or reject each fact, and see the chat each fact came from |
-| Style (`#/style`) | View the speaking style extracted by an AI clone build at the Full level |
+| Style (`#/style`) | View the speaking style extracted by a Standard or Full AI clone build |
 | Portrait summary (`#/summary`) | Generate and approve a summary per domain and privacy level, and copy them for a personal assistant |
 | Assistants (`#/assistant`) | Choose the level and domains assistants can read, and generate their token |
 | Bots (`#/bots`) | Generate the token chat bots call the clone with. See [Chat bots](chatbot.md) |

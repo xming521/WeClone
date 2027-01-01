@@ -42,7 +42,7 @@
     "source_not_found": "Source not found",
     "chat_unavailable": "This source doesn't record where it is in the chat, so the original can't be shown",
     "chat_missing": "The original chat can't be found. The chat history may have been moved, deleted or changed",
-    "style_missing": "This portrait version has no speaking style. For a clone, build again on the Build portrait page with Clone chosen",
+    "style_missing": "This portrait has no speaking style. Rebuild your AI clone at the Standard or Full level.",
     "summary_generating": "Summaries are being generated. Please wait",
     "summary_not_found": "Summary not found",
     "summary_changed": "This summary was changed elsewhere. Refresh, check it and try again",
@@ -81,6 +81,7 @@
     "model_settings_required": "Some required fields are empty",
     "probe_running": "A cost trial is already running",
     "probe_failed": "The trial failed: the model service returned an error. Check the model settings and try again",
+    "cost_limit_unavailable": "A spending limit needs a priced API model and compatible request settings.",
     "estimate_failed": "Couldn't estimate. Check your chats and model settings, then try again",
     "usage_limit": "Your model service's usage limit is used up. Try again after it resets",
     "character_not_found": "This clone doesn't exist",
@@ -420,7 +421,7 @@
     "loading": "Reading your speaking style",
     "missing": {
       "title": "No speaking style yet",
-      "hint": "A build analyzes your speaking style when AI clone is chosen."
+      "hint": "Choose Standard or Full when building your AI clone to analyze your speaking style."
     },
     "eyebrow": "HOW YOU TALK",
     "tagline": "How you text,<br/><em>at a glance.</em>",
@@ -493,6 +494,7 @@
       "contacts": "By contact",
       "contactsNote": "The vertical line is the overall level. Each person's figure is adjusted for message length.",
       "sampled": "Based on a sample of {{amount}}, judged by a model",
+      "modeled": "Based on {{amount}}, judged by a model",
       "counted": "Based on all {{amount}}"
     },
     "traits": {
@@ -1166,10 +1168,16 @@
         "input": "Input tokens",
         "output": "Output tokens"
       },
-      "invite_one": "A cost trial sends {{count, number}} chat excerpt to the model service, and the result is used in this build.",
-      "invite_other": "A cost trial sends {{count, number}} chat excerpts to the model service, and the results are used in this build.",
-      "inviteCodex_one": "A trial sends {{count, number}} chat excerpt to Codex to work out roughly how many tokens and how long this build takes. It uses your Codex quota, costs nothing extra, and its result is used in this build.",
-      "inviteCodex_other": "A trial sends {{count, number}} chat excerpts to Codex to work out roughly how many tokens and how long this build takes. It uses your Codex quota, costs nothing extra, and its results are used in this build.",
+      "invite_one": "The trial needs one request. Retries may cost extra. The build reuses the result.",
+      "invite_other": "The trial needs about {{count, number}} requests. Retries may cost extra. The build reuses the results.",
+      "inviteCodex_one": "The trial uses one request from your Codex quota. The build reuses the result.",
+      "inviteCodex_other": "The trial uses {{count, number}} requests from your Codex quota. The build reuses the results.",
+      "includesStyle": "This includes speaking style.",
+      "limit": "Build spending limit (USD)",
+      "limitHint": "Excludes the trial. The build reserves the estimated cost before each request and stops with saved results if funds run short.",
+      "noLimit": "No limit",
+      "noLimitAvailable": "This model or request configuration cannot use a spending limit. Check for pricing and usage reports.",
+      "belowEstimate": "Below the high estimate. The build may stop early.",
       "probe": "Run cost trial",
       "probeUsage": "Run usage trial",
       "unsaved": "The model settings have unsaved changes, which the trial saves first.",
@@ -1284,6 +1292,8 @@
       "remaining": "About {{time}} left",
       "remainingCost": "About {{time}} and {{amount}} left",
       "estimated": "Estimated {{parts}} in all",
+      "totalSpent": "Total spent {{amount}}",
+      "limit": "Limit {{amount}}",
       "overspent": "The actual cost is well above the estimate made before the build. You can cancel, change the settings and build again. Requests already done aren't billed twice."
     },
     "quips": {
@@ -1370,6 +1380,8 @@
       },
       "stoppedAt": "Stopped at “{{stage}}”",
       "stoppedBefore": "Stopped before the first stage",
+      "costLimit": "The remaining budget was insufficient. Your next build can reuse cached results.",
+      "costUnknown": "The build stopped because the service did not report valid usage.",
       "usageLimit": "Your model service's usage limit is used up. Build again after it resets.",
       "requestsFailing": {
         "balance": "Your model service is out of balance. Top it up and build again; requests already done aren't billed again.",
@@ -1395,7 +1407,7 @@
       "api_config_missing": "The API's base URL, key or model is missing. Fill them in above and save",
       "codex_missing": "Codex CLI isn't on this computer. Install it first, or use the API",
       "codex_logged_out": "Codex CLI isn't signed in. Sign in from a terminal, then check again",
-      "style_deps_missing": "The Full level needs the speaking style components installed first. In a terminal, go to the WeClone folder, activate its virtual environment and run the commands below. See the <a>docs</a> for more",
+      "style_deps_missing": "Standard and Full both require the speaking style components. In a terminal, go to the WeClone folder, activate its virtual environment and run the commands below. See the <a>docs</a> for more",
       "build_running": "A build is already running"
     },
     "levels": {
@@ -1409,11 +1421,11 @@
       },
       "standard": {
         "label": "Standard",
-        "hint": "Adds a portrait from the chats that say the most about you, enough for the main facts"
+        "hint": "Uses up to 200 chats for your portrait and samples up to 200 for your speaking style"
       },
       "full": {
         "label": "Full",
-        "hint": "Reads every chat and learns your way of talking"
+        "hint": "Uses all eligible chats for your portrait and speaking style, with no date or sample limit"
       },
       "times": {
         "minute": "About 1 min",

@@ -61,6 +61,7 @@ class BuildProbe(BaseModel):
 
 class BuildStart(BuildProbe):
     consent: bool
+    cost_limit_usd: float | None = Field(default=None, gt=0, allow_inf_nan=False, strict=True)
 
 
 class RunChoice(BaseModel):
@@ -138,7 +139,7 @@ class Builds:
             self.runs.switch(run)
 
     def check(self, purpose: str) -> dict:
-        """Of a full build, so with what the speaking style needs, which the page leaves out for the other levels."""
+        """Of a full build, so with what the speaking style needs, which the page leaves out for Quick."""
         return pipeline.check(config_path(), purpose)
 
     def estimate(self, purpose: str, reorganize: bool) -> dict:
@@ -180,14 +181,25 @@ class Builds:
             found = pipeline.check(config_path(), request.purpose, level=request.level)
             if found["problems"]:
                 raise ApiError(422, "build_check_failed", "运行前检查没有通过", problems=found["problems"])
+            if request.cost_limit_usd is not None:
+                try:
+                    build_cost.validate_limit(
+                        build_cost.llm_settings(config_path()), request.level, request.cost_limit_usd
+                    )
+                except ValueError as exc:
+                    raise ApiError(422, "cost_limit_unavailable", str(exc)) from exc
             run = pipeline.new_run_dir()
             run.mkdir(parents=True)
             # Shown until the build process writes its own status.
-            pipeline.write_status(run, pipeline.new_status(request.purpose, level=request.level))
+            status = pipeline.new_status(request.purpose, level=request.level)
+            status["cost_limit_usd"] = request.cost_limit_usd
+            pipeline.write_status(run, status)
             pipeline.record_build(run)
             args = ["build-profile", "--purpose", request.purpose, "--level", request.level]
             args += ["--output-dir", str(run), "--yes"]
             args += ["--reorganize"] if request.reorganize else []
+            if request.cost_limit_usd is not None:
+                args += ["--cost-limit-usd", str(request.cost_limit_usd)]
             self.process = self.spawn(run, args)
             self.cancelled = None
         return self.latest()

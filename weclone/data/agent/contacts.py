@@ -40,20 +40,21 @@ def _load_registry(path: Path) -> dict[str, str]:
 
 
 def assign_contact_ids(
-    keys: Iterable[str], registry_path: Path | str = DEFAULT_REGISTRY_PATH
+    keys: Iterable[str], registry_path: Path | str = DEFAULT_REGISTRY_PATH, *, preview: bool = False
 ) -> dict[str, str]:
     """P ids for the keys. Known keys keep theirs, new keys take the next numbers in the given order."""
     keys = list(dict.fromkeys(keys))
     path = Path(registry_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(f"{path}.lock"):
-        secure_storage.set_aside_other_generation(path)
-        registry = _load_registry(path)
+        if not preview:
+            secure_storage.set_aside_other_generation(path)
+        registry = {} if preview and secure_storage.other_generation(path) else _load_registry(path)
         number = max((int(cid[1:]) for cid in registry.values()), default=0)
         new_keys = [key for key in keys if key not in registry]
         for key in new_keys:
             number += 1
             registry[key] = f"P{number}"
-        if new_keys:
+        if new_keys and not preview:
             secure_storage.write_json(path, registry)
     return {key: registry[key] for key in keys}

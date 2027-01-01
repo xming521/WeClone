@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-from weclone.data.agent.build_levels import LEVELS
+from weclone.data.agent.build_levels import LEVELS, STANDARD_SESSIONS
 from weclone.utils.config import load_config
 from weclone.utils.config_models import CliArgs
 from weclone.utils.log import capture_output, configure_log_level_from_config, logger
@@ -165,8 +165,9 @@ def distill_style(ctx: click.Context):
     "--level",
     type=click.Choice(LEVELS),
     help="How much a clone's build reads. quick: no portrait, only the chats and your typing habits, in about "
-    "a minute. standard: also a portrait from the chats that say the most about you. full: a portrait of every "
-    "chat and your speaking style, which needs the ltp package and LTP model. Defaults to full.",
+    f"a minute. standard: up to {STANDARD_SESSIONS} chats for the portrait and events, and up to "
+    f"{STANDARD_SESSIONS} for speaking style. full: all eligible chats for both. Standard and full require "
+    "the ltp package and LTP model. Defaults to full.",
 )
 @click.option(
     "--output-dir",
@@ -190,6 +191,11 @@ def distill_style(ctx: click.Context):
     "--yes", is_flag=True, help="Skip the confirmation that chat content goes to the model service."
 )
 @click.option(
+    "--cost-limit-usd",
+    type=click.FloatRange(min=0, min_open=True),
+    help="Maximum estimated API spend in US dollars for this build. Requires a priced model and usage reports.",
+)
+@click.option(
     "--cutoff",
     type=click.DateTime(),
     help="Build from the messages before this time only, such as 2026-06-01, to replay the chats after it.",
@@ -202,6 +208,7 @@ def build_profile(
     max_context_tokens: int | None,
     reorganize: bool,
     yes: bool,
+    cost_limit_usd: float | None,
     cutoff,
 ):
     from weclone.data.agent.profile_pipeline import run
@@ -213,8 +220,9 @@ def build_profile(
         if purpose == "clone" and level is None:
             click.echo(
                 "1. 快速：直接用聊天记录聊天，模仿你打字的习惯，构建不调用模型\n"
-                "2. 标准：另外从最能体现你的一部分聊天里抽取画像\n"
-                "3. 完整：抽取全部聊天的画像和语言风格，需要 ltp 包和 LTP 模型"
+                f"2. 标准：精选最多 {STANDARD_SESSIONS} 段整理画像和事件，抽样最多 {STANDARD_SESSIONS} 段学习说话方式\n"
+                "3. 完整：用全部有效聊天整理画像和事件、学习说话方式\n"
+                "标准和完整档都需要 ltp 包和 LTP 模型"
             )
             choice = click.prompt("请选择分身的强度", type=click.Choice(["1", "2", "3"]), default="1")
             level = LEVELS[int(choice) - 1]
@@ -231,6 +239,7 @@ def build_profile(
             confirmed=yes,
             reorganize=reorganize,
             cutoff=cutoff,
+            cost_limit_usd=cost_limit_usd,
         )
     except (OSError, ValueError, RuntimeError) as exc:
         raise click.ClickException(str(exc)) from exc

@@ -6,7 +6,7 @@ The AI clone runs on WeClone Harness, purely through APIs. It replies using a la
 
 ## Start and create
 
-Start with a build as described in [Life portrait and assistants](profile.md). Choose **AI clone** as the purpose, then a level: **Quick** is ready to chat in about a minute but knows little about your life, **Standard** builds a portrait from part of your chats, and **Full** reads every chat and extracts your speaking style too (install the [speaking style dependencies](installation.md#speaking-style-dependencies) first; the web page lists the install commands you still need). You can go up a level at any time without asking the model again for the parts already processed. A portrait built for **Personal assistant** also works for creating a clone, though without speaking style.
+Start with a build as described in [Life portrait and assistants](profile.md). Choose **AI clone** as the purpose, then a level. **Quick** is ready to chat in about a minute but knows little about your life. **Standard** uses up to 200 conversations for your portrait and events and samples up to 200 for your speaking style. **Full** uses all eligible conversations for both. Standard and Full require the [speaking style dependencies](installation.md#speaking-style-dependencies). The web page lists any installation commands you still need. You can go up a level at any time without asking the model again for the parts already processed. A portrait built for **Personal assistant** also works for creating a clone, though without speaking style.
 
 Start the server from the project root:
 

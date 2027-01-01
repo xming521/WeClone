@@ -415,9 +415,8 @@ def test_check_wants_the_style_parser_for_a_clone(monkeypatch, storage, chats):
     install, download = found["problems"][0]["params"]["commands"]
     assert install.startswith("uv pip install --group style") and download.startswith("hf download LTP/base")
     assert codes(pipeline.check(settings, "assistant", 64000)) == []
-    # Only the full level analyses the style.
     assert codes(pipeline.check(settings, "clone", 64000, "quick")) == []
-    assert codes(pipeline.check(settings, "clone", 64000, "standard")) == []
+    assert codes(pipeline.check(settings, "clone", 64000, "standard")) == ["style_deps_missing"]
 
 
 def test_the_command_line_lists_every_problem_before_asking(monkeypatch, storage):
@@ -495,7 +494,7 @@ def test_a_build_that_fails_after_its_summaries_leaves_the_shown_ones(stages, tm
 
     settings, _, saved = stages
 
-    def style(argv):
+    def style(argv, **kwargs):
         raise RuntimeError("style failed")
 
     monkeypatch.setattr(distill_style, "main", style)
@@ -510,7 +509,7 @@ def test_each_level_of_a_clone_adds_to_the_one_before(stages, tmp_path, chats, m
 
     settings, _, saved = stages
     styles, read = [], []
-    monkeypatch.setattr(distill_style, "main", lambda argv: styles.append(argv))
+    monkeypatch.setattr(distill_style, "main", lambda argv, **kwargs: styles.append(argv))
     monkeypatch.setattr(pipeline, "standard_sessions", lambda chats: {"s1"})
     for module in (distill_profile, distill_event):
         monkeypatch.setattr(module, "main", lambda **kwargs: read.append(kwargs["sessions"]))
@@ -529,11 +528,15 @@ def test_each_level_of_a_clone_adds_to_the_one_before(stages, tmp_path, chats, m
     assert result == tmp_path / "quick" and stages_run == ["snapshot", "typing"]
     assert not read and not saved and "--typing" in styles[-1]
     result, stages_run = build("standard")
-    assert result.is_file() and stages_run == ["snapshot", "typing", *profile]
-    assert read == [{"s1"}] * 2 and len(saved) == 1 and "--typing" in styles[-1]
+    assert result.is_file() and stages_run == ["snapshot", *profile, "style"]
+    assert read == [{"s1"}] * 2 and len(saved) == 1
+    args = distill_style.parse_args(styles[-1])
+    assert args.clone and not args.typing and (args.llm_samples, args.window_days) == (200, 365)
     _, stages_run = build("full")
     assert stages_run == ["snapshot", *profile, "style"]
-    assert read[2:] == [None] * 2 and len(styles) == 3 and "--typing" not in styles[-1]
+    assert read[2:] == [None] * 2 and len(styles) == 3
+    args = distill_style.parse_args(styles[-1])
+    assert args.clone and not args.typing and (args.llm_samples, args.window_days) == (0, 0)
 
 
 def test_a_portrait_for_assistants_has_the_typing_habits_a_clone_made_from_it_uses():
@@ -586,3 +589,21 @@ def test_a_build_up_to_a_cutoff_is_never_opened_by_itself(web):
     pipeline.record_build(limited)
     assert client.get("/api/run").json()["name"] == live.name
     assert pipeline.shown_run() == live and web().get("/api/run").json()["name"] == live.name
+
+
+def test_web_budget_is_checked_and_passed_to_builder(web, monkeypatch):
+    from types import SimpleNamespace
+
+    client = web()
+    args = SimpleNamespace(
+        llm_provider="api", base_url="https://api.deepseek.com", model_name="missing-price", extra_body=None
+    )
+    monkeypatch.setattr(build_cost, "llm_settings", lambda path: args)
+    body = {"purpose": "assistant", "consent": True, "cost_limit_usd": 2.5}
+    for value in (0, -1, True, "nan"):
+        assert client.post("/api/build", json={**body, "cost_limit_usd": value}).status_code == 422
+    assert client.post("/api/build", json=body).json()["code"] == "cost_limit_unavailable"
+    args.model_name = "deepseek-flash"
+    assert client.post("/api/build", json=body).status_code == 202
+    done = wait(client, "succeeded")
+    assert "--cost-limit-usd 2.5" in (pipeline.RUNS_DIR / done["run"] / pipeline.LOG_FILE).read_text()

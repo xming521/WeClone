@@ -39,12 +39,13 @@ def sample_records(
     strata = defaultdict(list)
     for row in records:
         strata[stratum(row)].append(row)
-    strata = {key: ranked(rows, seed) for key, rows in strata.items()}
     members = defaultdict(list)
     for row in records:
         if row["sample_id"] in groups:
             members[groups[row["sample_id"]]].append(row)
-    members = {name: ranked(rows, seed) for name, rows in sorted(members.items())}
+    if budget < total:
+        strata = {key: ranked(rows, seed) for key, rows in strata.items()}
+        members = {name: ranked(rows, seed) for name, rows in sorted(members.items())}
     # Floors may use at most half of the budget, so the person sample keeps the other half.
     floor = min(floor, budget // (2 * len(members))) if members else 0
 
